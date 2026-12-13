@@ -4,6 +4,10 @@ This project uses third-party dependencies that retain their own licenses. Direc
 
 Audit the resolved dependency graph after generating the lockfile. Use package license metadata and bundled license files to verify redistribution obligations before packaging. Retain provenance and original license information for any future third-party site assets, fonts, or model weights.
 
+## Landing page
+
+The web app uses the shadcn/ui button pattern (MIT), Class Variance Authority (Apache-2.0), Lucide React (ISC, with Feather-derived icons under MIT), and a locally served copy of Geist via Fontsource (SIL Open Font License 1.1). See the [Geist license](apps/web/public/geist-license.txt). The GitHub mark links to the project repository.
+
 ## Frontend review tools
 
 - Unslop by Damir Sokolovsky is bundled for development under [CC BY 4.0](apps/web/.agents/skills/unslop/LICENSE). [Pinned upstream source](https://github.com/heydamir/unslop/tree/896748a3220f50b16070b065941d9abba9e9b4f3/skills/unslop).
