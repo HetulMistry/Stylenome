@@ -1,0 +1,21 @@
+{
+  "name": "@stylenome/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "dev": "node --env-file-if-exists=../../.env dist/index.js"
+  },
+  "dependencies": {
+    "@stylenome/config": "workspace:*",
+    "@stylenome/contracts": "workspace:*",
+    "@stylenome/core": "workspace:*",
+    "@stylenome/database": "workspace:*",
+    "@stylenome/queue": "workspace:*",
+    "@stylenome/storage": "workspace:*",
+    "@stylenome/logger": "workspace:*"
+  }
+}
