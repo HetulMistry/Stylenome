@@ -1,0 +1,13 @@
+# Roadmap
+
+1. Foundation verification in a network-enabled environment, including the lockfile, browser, and Compose.
+2. Website ingestion with safe egress, robots and sitemap handling, crawl budgets, and representative page selection.
+3. Brand intelligence with logo and imagery classification, typography, asset provenance, and brand kits.
+4. Design tokens with perceptual palettes, semantic roles, typography and spacing scales, evidence, and themes.
+5. Component families, variants, states, and responsive behavior.
+6. Frontend implementation using the owner’s design resources.
+7. Adaptive, evidence-backed brand guidelines and developer documentation.
+8. Layout, motion, accessibility, and design relationship analysis.
+9. Exports and integrations for DTCG, Penpot, Figma, Storybook, SDK, and MCP.
+10. Optional local AI for interpretation and recommendations.
+11. Scheduled scans, versioning, visual regression, brand drift, and governed overrides.
