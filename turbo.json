@@ -1,0 +1,53 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [".env"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_STYLENOME_API_URL", "NEXT_TELEMETRY_DISABLED"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"],
+      "outputs": []
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "interruptible": true,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_STYLENOME_API_URL",
+        "NEXT_TELEMETRY_DISABLED"
+      ]
+    },
+    "@stylenome/api#dev": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true,
+      "interruptible": true,
+      "passThroughEnv": [
+        "STYLENOME_*",
+        "DATABASE_URL",
+        "STORAGE_ROOT",
+        "WORKER_CONCURRENCY",
+        "LOG_LEVEL",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ]
+    },
+    "@stylenome/worker#dev": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true,
+      "interruptible": true,
+      "passThroughEnv": [
+        "STYLENOME_*",
+        "DATABASE_URL",
+        "STORAGE_ROOT",
+        "WORKER_CONCURRENCY",
+        "LOG_LEVEL",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ]
+    }
+  }
+}

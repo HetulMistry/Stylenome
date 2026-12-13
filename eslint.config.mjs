@@ -1,0 +1,28 @@
+import js from "@eslint/js";
+import tseslint from "typescript-eslint";
+
+export default [
+  {
+    ignores: [
+      "**/dist/**",
+      "**/.next/**",
+      "**/next-env.d.ts",
+      ".turbo/**",
+      "data/**",
+      "playwright-report/**",
+      "test-results/**",
+    ],
+  },
+  {
+    ...js.configs.recommended,
+    files: ["**/*.{js,mjs}"],
+    languageOptions: {
+      globals: {
+        process: "readonly",
+        console: "readonly",
+        performance: "readonly",
+      },
+    },
+  },
+  ...tseslint.configs.recommended,
+];

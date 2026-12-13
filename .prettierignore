@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+LICENSE
+NOTICE
+**/dist
+**/.next
+**/next-env.d.ts
+data
+test-results
+playwright-report
