@@ -1,0 +1,16 @@
+# Architecture decision records
+
+- [pnpm workspaces and Turborepo](0001-monorepo.md)
+- [TypeScript-first implementation](0002-typescript.md)
+- [Modular monolith and isolated worker](0003-worker.md)
+- [Hybrid crawling](0004-crawl.md)
+- [Chromium and deep inspection](0005-chromium.md)
+- [PostgreSQL job infrastructure](0006-postgres.md)
+- [Deterministic design intelligence](0007-deterministic.md)
+- [Optional local AI](0008-local-ai.md)
+- [Versioned canonical representation](0009-design-schema.md)
+- [Evidence and provenance](0010-evidence.md)
+- [Filesystem storage](0011-storage.md)
+- [Browser isolation and destination policy](0012-ssrf.md)
+- [Apache-2.0 licensing](0013-license.md)
+- [Frontend implementation deferred](0014-frontend.md)
