@@ -1,0 +1,121 @@
+name: stylenome
+
+x-service: &service
+  init: true
+  cap_drop: [ALL]
+  restart: unless-stopped
+  stop_grace_period: 60s
+
+x-database-env: &database-env
+  DATABASE_URL: postgresql://stylenome:${POSTGRES_PASSWORD:-stylenome-local}@postgres:5432/stylenome
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: stylenome
+      POSTGRES_USER: stylenome
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stylenome-local}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stylenome -d stylenome"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+  migrate:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/services.Dockerfile
+      target: api
+    command: ["node", "/app/packages/database/dist/migrate.js"]
+    environment: *database-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [backend]
+
+  api:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infrastructure/docker/services.Dockerfile
+      target: api
+    environment:
+      <<: *database-env
+      STYLENOME_HOST: 0.0.0.0
+      STYLENOME_WEB_ORIGIN: ${STYLENOME_WEB_ORIGIN:-http://127.0.0.1:3000}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:4000:4000"
+    networks: [front, backend]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infrastructure/docker/services.Dockerfile
+      target: worker
+    environment:
+      <<: *database-env
+      STORAGE_ROOT: /var/lib/stylenome
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend]
+    volumes:
+      - artifacts:/var/lib/stylenome
+    shm_size: 256mb
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+
+  web:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infrastructure/docker/services.Dockerfile
+      target: web
+      args:
+        NEXT_PUBLIC_STYLENOME_API_URL: ${NEXT_PUBLIC_STYLENOME_API_URL:-http://127.0.0.1:4000}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [front]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  backend:
+    internal: true
+  front:
+
+volumes:
+  postgres:
+  artifacts:

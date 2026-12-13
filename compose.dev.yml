@@ -1,0 +1,21 @@
+name: stylenome-dev
+
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_DB: stylenome
+      POSTGRES_USER: stylenome
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stylenome-local}
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stylenome -d stylenome"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+volumes:
+  postgres:
