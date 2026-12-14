@@ -19,6 +19,8 @@
   "dependencies": {
     "playwright": "^1.57.0",
     "@stylenome/crawler": "workspace:*",
-    "@stylenome/contracts": "workspace:*"
+    "@stylenome/contracts": "workspace:*",
+    "@stylenome/errors": "workspace:*",
+    "@stylenome/security": "workspace:*"
   }
 }

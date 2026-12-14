@@ -1,4 +1,42 @@
-import type { ApiError } from "@stylenome/contracts";
+import type {
+  ApiError,
+  LibraryItem,
+  ScanSummary,
+  SessionState,
+} from "@stylenome/contracts";
+import type { DesignSystem } from "@stylenome/design-schema";
+
+export type {
+  LibraryItem,
+  ScanStatus,
+  ScanSummary,
+  SessionState,
+} from "@stylenome/contracts";
+export type { DesignSystem, Observation } from "@stylenome/design-schema";
+
+export interface LibraryDetail extends LibraryItem {
+  /** The design file as Markdown. */
+  markdown: string | null;
+  /** Link to the text of every page, when it was saved. */
+  content: string | null;
+  principles: {
+    summary: string;
+    design: { name: string; rule: string; evidence: string }[];
+    ux: { name: string; rule: string; evidence: string }[];
+  } | null;
+  colors: { hex: string; role: string }[];
+  type: { role: string; size: number; weight: number }[];
+  pages: { path: string; sections: string[] }[];
+  screenshots: { url: string; path: string; width: number }[];
+  coverage: { discovered: number; scanned: number; notes: string[] } | null;
+  provenance: Record<string, string> | null;
+}
+export interface MashupRequest {
+  name: string;
+  sources: Record<string, string>;
+  accent?: string;
+  hueShift?: number;
+}
 
 export class ApiRequestError extends Error {
   constructor(
@@ -10,17 +48,57 @@ export class ApiRequestError extends Error {
 }
 
 export function createApiClient(origin: string) {
+  async function call<T>(path: string, init?: RequestInit): Promise<T> {
+    const response = await fetch(new URL(`/api/v1${path}`, origin), {
+      ...init,
+      credentials: "include",
+    });
+    if (!response.ok)
+      throw new ApiRequestError(await response.json(), response.status);
+    return response.json();
+  }
+  const post = <T>(path: string, body: unknown) =>
+    call<T>(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const artifactUrl = (scanId: string, format: "json" | "css" | "png") =>
+    new URL(`/api/v1/scans/${scanId}/artifacts/${format}`, origin).href;
+
   return {
-    async version(
-      signal?: AbortSignal,
-    ): Promise<{ version: string; apiVersion: string }> {
-      const response = await fetch(
-        new URL("/api/v1/version", origin),
+    version: (signal?: AbortSignal) =>
+      call<{ version: string; apiVersion: string }>(
+        "/version",
         signal ? { signal } : {},
-      );
-      if (!response.ok)
-        throw new ApiRequestError(await response.json(), response.status);
-      return response.json();
+      ),
+    /** Creates a project for the URL and queues its first scan. */
+    async startScan(url: string): Promise<ScanSummary> {
+      const project = await post<{ id: string }>("/projects", {
+        name: new URL(url).hostname.slice(0, 100) || "Website",
+        url,
+      });
+      return post(`/projects/${project.id}/scans`, { mode: "single-page" });
     },
+    scan: (id: string) => call<ScanSummary>(`/scans/${id}`),
+    designSystem: (id: string) =>
+      call<DesignSystem>(`/scans/${id}/artifacts/json`),
+    artifactUrl,
+    session: () => call<SessionState>("/auth/session"),
+    register: (name: string, email: string, password: string) =>
+      post("/auth/register", { name, email, password }),
+    login: (email: string, password: string) =>
+      post("/auth/login", { email, password }),
+    logout: () => call("/auth/logout", { method: "POST" }),
+    library: () => call<LibraryItem[]>("/library"),
+    libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
+    scanSite: (url: string, maxPages: number, fullText = false) =>
+      post<LibraryItem>("/library/scans", { url, maxPages, fullText }),
+    updateItem: (id: string, change: { name?: string; saved?: boolean }) =>
+      post<LibraryItem>(`/library/${id}`, change),
+    deleteItem: (id: string) =>
+      call(`/library/${id}/delete`, { method: "POST" }),
+    createMashup: (request: MashupRequest) =>
+      post<LibraryItem>("/library/mashups", request),
   };
 }

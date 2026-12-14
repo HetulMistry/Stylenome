@@ -1,7 +1,10 @@
 import { chromium } from "playwright";
-import type { Page } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 import { viewport } from "@stylenome/contracts";
 import type { fixture } from "@stylenome/crawler";
+import { openEgressProxy, resolvePublicDestination } from "@stylenome/security";
+
+export * from "./reveal.js";
 
 export function chromiumExecutable(): string {
   return chromium.executablePath();
@@ -58,5 +61,72 @@ export async function withFixturePage<T>(
   } finally {
     signal.removeEventListener("abort", abort);
     await browser.close();
+  }
+}
+
+/**
+ * Opens a browser for reading a whole public site. Page scripts run, so every
+ * route around the filtering proxy is closed: Chromium resolves no names of its
+ * own, UDP transports are removed, and only GET requests leave the page.
+ */
+export async function withPublicSite<T>(
+  use: (context: BrowserContext) => Promise<T>,
+  signal: AbortSignal,
+  resolve = resolvePublicDestination,
+  { maxBytes = 300 * 1024 * 1024, maxConnections = 5_000 } = {},
+): Promise<T> {
+  signal.throwIfAborted();
+  const proxy = await openEgressProxy({ resolve, maxBytes, maxConnections });
+  try {
+    const browser = await chromium.launch({
+      chromiumSandbox: true,
+      timeout: 15_000,
+      proxy: { server: proxy.url, bypass: "<-loopback>" },
+      args: [
+        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--disable-quic",
+      ],
+    });
+    const abort = () => {
+      void browser.close().catch(() => undefined);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    try {
+      signal.throwIfAborted();
+      const context = await browser.newContext({
+        serviceWorkers: "block",
+        acceptDownloads: false,
+        colorScheme: "light",
+        reducedMotion: "no-preference",
+        viewport: { width: 1440, height: 900 },
+      });
+      // Some bundlers wrap functions sent to the page in this helper.
+      await context.addInitScript("globalThis.__name = (value) => value");
+      await context.addInitScript(() => {
+        for (const name of [
+          "RTCPeerConnection",
+          "webkitRTCPeerConnection",
+          "WebTransport",
+        ])
+          Reflect.deleteProperty(window, name);
+      });
+      await context.route("**/*", async (route) => {
+        const request = route.request();
+        if (request.method() !== "GET" || request.resourceType() === "media")
+          await route.abort("blockedbyclient");
+        else await route.continue();
+      });
+      await context.routeWebSocket(/.*/, (socket) => void socket.close());
+      context.on("page", (page) => {
+        void page.opener().then((opener) => opener && page.close());
+      });
+      return await use(context);
+    } finally {
+      signal.removeEventListener("abort", abort);
+      await browser.close();
+    }
+  } finally {
+    await proxy.close();
   }
 }

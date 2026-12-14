@@ -1,6 +1,10 @@
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
 import { DomainError } from "@stylenome/errors";
+import type { Destination } from "./egress.js";
+
+export { openEgressProxy } from "./egress.js";
+export type { Destination } from "./egress.js";
 
 export function normalizeUrl(input: string): URL {
   let url: URL;
@@ -23,9 +27,10 @@ export function normalizeUrl(input: string): URL {
   return url;
 }
 
-export async function assertPublicDestination(
+/** Resolves a URL to one checked public address on a standard web port. */
+export async function resolvePublicDestination(
   input: string | URL,
-): Promise<void> {
+): Promise<Destination> {
   const url = normalizeUrl(String(input));
   const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (
@@ -40,9 +45,15 @@ export async function assertPublicDestination(
   }
   const addresses = ipaddr.isValid(host)
     ? [{ address: host }]
-    : await lookup(host, { all: true });
+    : await lookup(host, { all: true }).catch(() => {
+        throw new DomainError(
+          "HOST_NOT_FOUND",
+          "That website could not be found. Check the address.",
+        );
+      });
+  const [first] = addresses;
   if (
-    !addresses.length ||
+    !first ||
     addresses.some(
       ({ address }) => ipaddr.process(address).range() !== "unicast",
     )
@@ -52,4 +63,17 @@ export async function assertPublicDestination(
       "Non-public destinations are blocked.",
     );
   }
+  if (url.port) {
+    throw new DomainError(
+      "UNSAFE_PORT",
+      "Only the standard HTTP and HTTPS ports are allowed.",
+    );
+  }
+  return { address: first.address, port: url.protocol === "http:" ? 80 : 443 };
+}
+
+export async function assertPublicDestination(
+  input: string | URL,
+): Promise<void> {
+  await resolvePublicDestination(input);
 }

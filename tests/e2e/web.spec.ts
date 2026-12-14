@@ -146,3 +146,105 @@ test("mobile menu closes on Escape and follows section links", async ({
     375,
   );
 });
+
+test("a right click opens page actions", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const menu = page.getByRole("menu", { name: "Page actions" });
+  const right = { button: "right" } as const;
+
+  // The listener is attached on hydration, which can trail the page load.
+  await expect(async () => {
+    await page.mouse.click(8, 300, right);
+    await expect(menu).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(page.getByRole("menuitem", { name: "Home" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(
+    page.getByRole("menuitem", { name: "Back to top" }),
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+
+  await page.mouse.click(8, 300, right);
+  await page.mouse.click(8, 600);
+  await expect(menu).toBeHidden();
+
+  // A left click does nothing, and links keep the browser's own menu.
+  await page.mouse.click(8, 300);
+  await expect(menu).toBeHidden();
+  await page.getByRole("link", { name: "View sample report" }).click(right);
+  await expect(menu).toBeHidden();
+});
+
+test("a library card opens actions for its design", async ({ page }) => {
+  const item = {
+    id: "one",
+    kind: "scan",
+    name: "example.com",
+    url: "https://example.com/",
+    status: "completed",
+    progress: null,
+    failure: null,
+    saved: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    palette: ["#294dc4"],
+    font: "Arial",
+    link: "http://127.0.0.1:4000/d/one/DESIGN.md",
+    thumbnail: null,
+  };
+  const changes: unknown[] = [];
+  // Answers for the API, so this needs no server behind the web app.
+  await page.route("http://127.0.0.1:4000/api/v1/**", async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const headers = {
+      "access-control-allow-origin": new URL(page.url()).origin,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "content-type",
+    };
+    if (request.method() === "POST")
+      changes.push([pathname, request.postDataJSON()]);
+    const json = pathname.endsWith("/session")
+      ? { email: "a@example.test", name: "A", devLogin: null }
+      : pathname.endsWith("/library")
+        ? [item]
+        : item;
+    await route.fulfill({ headers, json });
+  });
+  await page.goto("/dashboard?tab=library");
+  const card = page.getByRole("link", { name: /example\.com/ });
+  const menu = page.getByRole("menu", { name: "Actions for example.com" });
+
+  // Scrolling closes the menu, so let the page settle before opening it.
+  const openMenu = async () => {
+    await card.scrollIntoViewIfNeeded();
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    await card.click({ button: "right" });
+  };
+
+  await openMenu();
+  await expect(menu).toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "Design name" }).fill("Renamed");
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect
+    .poll(() => changes)
+    .toContainEqual(["/api/v1/library/one", { name: "Renamed" }]);
+
+  // Deleting takes a second click.
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  expect(changes).toHaveLength(1);
+  await page.getByRole("menuitem", { name: "Confirm delete" }).click();
+  await expect
+    .poll(() => changes)
+    .toContainEqual(["/api/v1/library/one/delete", null]);
+});

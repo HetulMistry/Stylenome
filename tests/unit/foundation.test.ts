@@ -27,6 +27,18 @@ describe("foundation contracts", () => {
     });
   });
 
+  it.each([
+    ["oklch(0.627955 0.257683 29.2339)", "#ff0000"],
+    ["oklab(0.452014 -0.032457 -0.311528)", "#0000ff"],
+    ["lab(54.2905 80.8049 69.891)", "#ff0000"],
+    ["lab(100 0 0)", "#ffffff"],
+    ["lch(29.5683 131.201 301.364)", "#0000ff"],
+    ["color(srgb 0.2 0.4 0.6)", "#336699"],
+    ["oklch(0.5 0.1 20 / 0.5)", undefined],
+  ])("normalizes the modern color %s", (value, hex) => {
+    expect(normalizeColor(value)).toBe(hex);
+  });
+
   it("normalizes opaque RGB observations while preserving unsupported values at the observation layer", () => {
     expect(normalizeColor("rgb(41, 77, 196)")).toBe("#294dc4");
     expect(normalizeColor("rgb(256, 0, 0)")).toBeUndefined();

@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "playwright";
 import { viewport } from "@stylenome/contracts";
 import { readMetadata } from "@stylenome/crawler";
-import { properties, snapshotSchema } from "@stylenome/design-schema";
+import {
+  maxElements,
+  properties,
+  snapshotSchema,
+} from "@stylenome/design-schema";
 
 export interface Extractor<TInput, TOutput> {
   readonly id: string;
@@ -22,16 +26,17 @@ export const computedStyles = {
   ) {
     signal.throwIfAborted();
     const observations = await page.evaluate(
-      ({ properties, sourceUrl }) => {
+      ({ maxElements, properties, sourceUrl }) => {
         const walker = document.createTreeWalker(
           document.body,
           NodeFilter.SHOW_ELEMENT,
         );
         const rows = [];
         let node: Node | null = walker.currentNode;
+        let kept = 0;
         for (
           let visited = 0;
-          node instanceof Element && visited < 250;
+          node instanceof Element && visited < 5000 && kept < maxElements;
           visited++, node = walker.nextNode()
         ) {
           const bounds = node.getBoundingClientRect();
@@ -43,6 +48,7 @@ export const computedStyles = {
             !node.checkVisibility({ opacityProperty: true })
           )
             continue;
+          kept++;
           const path = [];
           for (
             let element: Element | null = node;
@@ -82,7 +88,7 @@ export const computedStyles = {
         }
         return rows;
       },
-      { properties, sourceUrl },
+      { maxElements, properties, sourceUrl },
     );
     const metadata = readMetadata(await page.content(), sourceUrl);
     const screenshot = await page.screenshot({

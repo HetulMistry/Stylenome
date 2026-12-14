@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "dev:local": "node --env-file-if-exists=../../.env dist/local.js",
     "dev": "node --env-file-if-exists=../../.env dist/index.js"
   },
   "dependencies": {
@@ -17,10 +18,14 @@
     "zod": "^4.1.0",
     "@stylenome/config": "workspace:*",
     "@stylenome/contracts": "workspace:*",
+    "@stylenome/core": "workspace:*",
     "@stylenome/crawler": "workspace:*",
     "@stylenome/database": "workspace:*",
     "@stylenome/queue": "workspace:*",
     "@stylenome/errors": "workspace:*",
-    "@stylenome/logger": "workspace:*"
+    "@stylenome/logger": "workspace:*",
+    "@stylenome/security": "workspace:*",
+    "@stylenome/storage": "workspace:*",
+    "@stylenome/dna": "workspace:*"
   }
 }

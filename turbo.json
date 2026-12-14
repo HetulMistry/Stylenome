@@ -21,6 +21,26 @@
         "NEXT_TELEMETRY_DISABLED"
       ]
     },
+    "dev:local": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "NEXT_PUBLIC_STYLENOME_API_URL",
+        "NEXT_TELEMETRY_DISABLED"
+      ]
+    },
+    "@stylenome/api#dev:local": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "STYLENOME_*",
+        "STORAGE_ROOT",
+        "LOG_LEVEL",
+        "PLAYWRIGHT_BROWSERS_PATH"
+      ]
+    },
     "@stylenome/api#dev": {
       "dependsOn": ["build"],
       "cache": false,

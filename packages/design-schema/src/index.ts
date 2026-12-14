@@ -8,6 +8,8 @@ export const properties = [
   "font-weight",
   "line-height",
 ] as const;
+// Elements read per page, and so the bound on observations in one snapshot.
+export const maxElements = 1000;
 export const classification = z.enum([
   "declared",
   "observed",
@@ -48,7 +50,7 @@ export const snapshotSchema = z.object({
     canonical: z.url().nullable(),
     assets: z.array(z.url()),
   }),
-  observations: z.array(observationSchema).max(1500),
+  observations: z.array(observationSchema).max(maxElements * properties.length),
 });
 export const aggregateSchema = z.object({
   value: z.string(),
@@ -57,7 +59,7 @@ export const aggregateSchema = z.object({
 });
 export const designSystemSchema = z.object({
   schemaVersion: z.literal("0.1"),
-  kind: z.literal("fixture-design-observations"),
+  kind: z.enum(["fixture-design-observations", "page-design-observations"]),
   snapshot: snapshotSchema,
   colors: z.array(
     aggregateSchema.extend({ value: z.string().regex(/^#[\da-f]{6}$/) }),

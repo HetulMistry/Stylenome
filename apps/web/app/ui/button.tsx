@@ -7,9 +7,10 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-foreground bg-foreground text-white hover:bg-zinc-700",
+        default:
+          "border-foreground bg-foreground text-background hover:bg-foreground/85",
         outline:
-          "border-border bg-white text-foreground shadow-xs hover:bg-zinc-50",
+          "border-border bg-surface text-foreground shadow-xs hover:bg-subtle",
       },
       size: {
         default: "h-12 px-5 text-[15px]",

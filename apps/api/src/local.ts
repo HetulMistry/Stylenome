@@ -1,0 +1,72 @@
+import { join } from "node:path";
+import { loadConfig } from "@stylenome/config";
+import { fixtureUrl } from "@stylenome/contracts";
+import { scanPage, scanSite, scrapeSite } from "@stylenome/core";
+import { createLogger } from "@stylenome/logger";
+import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
+import { LocalStorage } from "@stylenome/storage";
+import { createApp } from "./app.js";
+import { LocalAccounts } from "./auth.js";
+import { Library } from "./library.js";
+import { MemoryStore } from "./memory.js";
+
+// Single-operator mode: no PostgreSQL or worker, and public pages are allowed.
+const config = loadConfig();
+const logger = createLogger("api-local", config.LOG_LEVEL);
+const storage = new LocalStorage(config.STORAGE_ROOT);
+const stopping = new AbortController();
+
+const db = new MemoryStore(
+  ({ id, url }, progress) =>
+    scanPage({ id, url, storage, progress, signal: stopping.signal }),
+  (err, scanId) => logger.error({ err, scanId }, "Scan failed"),
+);
+const account = await LocalAccounts.open(config.STORAGE_ROOT);
+// A known test login for development. Never seeded in production.
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.STYLENOME_DEV_LOGIN !== "false"
+)
+  await account.seedDevLogin();
+const library = await Library.open({
+  root: join(config.STORAGE_ROOT, "library"),
+  publicUrl:
+    process.env.STYLENOME_PUBLIC_URL ??
+    `http://127.0.0.1:${config.STYLENOME_API_PORT}`,
+  scan: (options) =>
+    scanSite({
+      ...options,
+      signal: AbortSignal.any([options.signal, stopping.signal]),
+    }),
+  scrape: (options) =>
+    scrapeSite({
+      ...options,
+      signal: AbortSignal.any([options.signal!, stopping.signal]),
+    }),
+  onError: (err, id) => logger.error({ err, id }, "Site scan failed"),
+});
+
+const app = await createApp({
+  db,
+  auth: { account },
+  library,
+  enqueue: async () => null,
+  origin: config.STYLENOME_WEB_ORIGIN,
+  loggerInstance: logger,
+  resolveTarget: async (input) => {
+    const { href } = normalizeUrl(input);
+    if (href !== fixtureUrl) await assertPublicDestination(href);
+    return href;
+  },
+  storage,
+});
+
+function shutdown() {
+  stopping.abort();
+  void app.close();
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);
+
+// Always loopback: scans can be started without logging in.
+await app.listen({ host: "127.0.0.1", port: config.STYLENOME_API_PORT });

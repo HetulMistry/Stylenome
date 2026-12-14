@@ -18,11 +18,15 @@
   },
   "dependencies": {
     "@stylenome/browser": "workspace:*",
+    "@stylenome/contracts": "workspace:*",
+    "@stylenome/security": "workspace:*",
     "@stylenome/crawler": "workspace:*",
     "@stylenome/design-schema": "workspace:*",
     "@stylenome/extractor": "workspace:*",
     "@stylenome/generator": "workspace:*",
     "@stylenome/exporters": "workspace:*",
-    "@stylenome/storage": "workspace:*"
+    "@stylenome/storage": "workspace:*",
+    "@stylenome/dna": "workspace:*",
+    "@stylenome/errors": "workspace:*"
   }
 }
