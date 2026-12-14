@@ -17,6 +17,8 @@ export type { DesignSystem, Observation } from "@stylenome/design-schema";
 export interface LibraryDetail extends LibraryItem {
   /** The design file as Markdown. */
   markdown: string | null;
+  /** Link to the text of every page, when it was saved. */
+  content: string | null;
   principles: {
     summary: string;
     design: { name: string; rule: string; evidence: string }[];
@@ -90,8 +92,8 @@ export function createApiClient(origin: string) {
     logout: () => call("/auth/logout", { method: "POST" }),
     library: () => call<LibraryItem[]>("/library"),
     libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
-    scanSite: (url: string, maxPages: number) =>
-      post<LibraryItem>("/library/scans", { url, maxPages }),
+    scanSite: (url: string, maxPages: number, fullText = false) =>
+      post<LibraryItem>("/library/scans", { url, maxPages, fullText }),
     updateItem: (id: string, change: { name?: string; saved?: boolean }) =>
       post<LibraryItem>(`/library/${id}`, change),
     deleteItem: (id: string) =>
