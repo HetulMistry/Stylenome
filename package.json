@@ -12,6 +12,7 @@
     "prepare": "husky",
     "setup": "node scripts/setup.mjs",
     "dev": "turbo watch dev",
+    "dev:local": "turbo run dev:local",
     "build:services": "turbo run build --filter=./apps/api --filter=./apps/worker --filter=./apps/cli",
     "build": "turbo run build",
     "lint": "eslint .",

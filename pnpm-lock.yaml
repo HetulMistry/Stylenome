@@ -245,6 +245,9 @@ importers:
       '@stylenome/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@stylenome/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@stylenome/crawler':
         specifier: workspace:*
         version: link:../../packages/crawler
@@ -260,6 +263,12 @@ importers:
       '@stylenome/queue':
         specifier: workspace:*
         version: link:../../packages/queue
+      '@stylenome/security':
+        specifier: workspace:*
+        version: link:../../packages/security
+      '@stylenome/storage':
+        specifier: workspace:*
+        version: link:../../packages/storage
       fastify:
         specifier: ^5.7.0
         version: 5.12.9
@@ -360,6 +369,9 @@ importers:
       '@stylenome/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@stylenome/design-schema':
+        specifier: workspace:*
+        version: link:../design-schema
 
   packages/browser:
     dependencies:
@@ -369,6 +381,12 @@ importers:
       '@stylenome/crawler':
         specifier: workspace:*
         version: link:../crawler
+      '@stylenome/errors':
+        specifier: workspace:*
+        version: link:../errors
+      '@stylenome/security':
+        specifier: workspace:*
+        version: link:../security
       playwright:
         specifier: ^1.57.0
         version: 1.66.0
@@ -390,6 +408,9 @@ importers:
       '@stylenome/browser':
         specifier: workspace:*
         version: link:../browser
+      '@stylenome/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@stylenome/crawler':
         specifier: workspace:*
         version: link:../crawler
@@ -405,6 +426,9 @@ importers:
       '@stylenome/generator':
         specifier: workspace:*
         version: link:../generator
+      '@stylenome/security':
+        specifier: workspace:*
+        version: link:../security
       '@stylenome/storage':
         specifier: workspace:*
         version: link:../storage
