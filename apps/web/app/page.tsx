@@ -4,28 +4,13 @@ import {
   ChevronDown,
   SquareTerminal,
 } from "lucide-react";
+import { AccountButton } from "./account";
 import { buttonVariants } from "./ui/button";
 import { ProductDemo } from "./sample-report";
 import { Navigation } from "./navigation";
+import { Wordmark } from "./wordmark";
 
 const repo = "https://github.com/HetulMistry/Stylenome";
-
-function Wordmark() {
-  return (
-    <a href="#top" className="wordmark">
-      <svg
-        viewBox="0 0 36 36"
-        fill="currentColor"
-        width="34"
-        height="34"
-        aria-hidden="true"
-      >
-        <path d="M1 15 14 2h20L21 15zm0 10 8-8h26l-8 8zm1 9 7-7h19l-7 7z" />
-      </svg>
-      Stylenome
-    </a>
-  );
-}
 
 const steps = [
   {
@@ -65,6 +50,7 @@ export default function Home() {
               className: "github",
             })}
             href={repo}
+            aria-label="GitHub"
           >
             <svg
               width="18"
@@ -75,8 +61,9 @@ export default function Home() {
             >
               <path d="M12 .7A11.6 11.6 0 0 0 8.33 23.3c.58.1.8-.25.8-.56v-2.2c-3.25.7-3.94-1.38-3.94-1.38-.53-1.34-1.3-1.7-1.3-1.7-1.05-.72.09-.71.09-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.8 2.73 1.28 3.4.98.1-.76.4-1.27.74-1.56-2.59-.3-5.31-1.3-5.31-5.76 0-1.28.46-2.32 1.2-3.14-.12-.3-.52-1.49.12-3.09 0 0 .98-.3 3.2 1.2a11.3 11.3 0 0 1 5.8 0c2.22-1.5 3.2-1.2 3.2-1.2.64 1.6.24 2.8.12 3.09.75.82 1.2 1.86 1.2 3.14 0 4.47-2.72 5.46-5.32 5.75.42.36.79 1.07.79 2.16v3.22c0 .31.2.67.8.56A11.6 11.6 0 0 0 12 .7Z" />
             </svg>
-            GitHub
+            <span>GitHub</span>
           </a>
+          <AccountButton />
         </div>
       </header>
       <main className="wrap">
@@ -141,7 +128,9 @@ export default function Home() {
             <p>
               Use Node.js 24 LTS and pnpm 12.29.0 in a local clone of Stylenome.
               The CLI runs the bundled sample offline and saves the results in{" "}
-              <code>./data</code>. Scanning public URLs is still in development.
+              <code>./data</code>. To scan a public page, run{" "}
+              <code>pnpm dev:local</code> and open{" "}
+              <a href="/scan">Scan a website</a>.
             </p>
             <pre>
               <code>{`pnpm install

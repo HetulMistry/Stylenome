@@ -398,6 +398,156 @@ h1 {
   font-weight: 400;
   font-size: 13px;
 }
+.masthead:has(.account) {
+  gap: 12px;
+}
+.masthead .github {
+  margin-left: auto;
+}
+.account[data-pending="true"] {
+  visibility: hidden;
+}
+.scan-form.login-form {
+  max-width: 400px;
+}
+.login-form input {
+  display: block;
+  width: 100%;
+  margin-bottom: 20px;
+}
+.login-form input:has(+ #password-hint) {
+  margin-bottom: 0;
+}
+.scan-form.login-form p:first-child {
+  margin: 0 0 24px;
+}
+.dashboard-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+.dashboard-title p {
+  margin-top: 12px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.scan-list {
+  border-top: 1px solid var(--color-border);
+}
+.scan-list a {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  align-items: baseline;
+  gap: 4px 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.scan-list a:hover span {
+  color: #253fbd;
+}
+.scan-list span {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.scan-list :is(small, time) {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+.scan {
+  padding-block: 64px 96px;
+}
+.scan h1 {
+  font-size: clamp(36px, 3.4vw, 48px);
+}
+.scan-form {
+  max-width: 640px;
+  margin: 32px 0 48px;
+}
+.scan-form label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.scan-form > div {
+  display: flex;
+  gap: 8px;
+}
+.scan-form input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding-inline: 16px;
+  font-size: 16px;
+  background: white;
+  border: 1px solid #85858f;
+  border-radius: 8px;
+}
+.scan-form input::placeholder {
+  color: #6f6f79;
+}
+.scan-form button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.scan-form p {
+  min-height: 40px;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
+}
+.scan-form p[data-failed="true"] {
+  color: #a3271c;
+}
+.scan .report-bar h2 {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.capture {
+  width: 100%;
+  height: auto;
+  border-bottom: 1px solid #e6e6ea;
+}
+.report small {
+  color: var(--color-muted);
+  font: 400 13px/20px var(--font-sans);
+}
+.report h3 small {
+  margin-left: auto;
+}
+.palette button small {
+  display: block;
+}
+.type-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: start;
+  gap: 4px;
+}
+.type-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.type-list small {
+  flex: none;
+}
 .info {
   display: grid;
   grid-template-columns: 1fr 1.35fr;
@@ -680,6 +830,28 @@ footer .wordmark svg {
   }
   .report-body > div {
     padding: 20px 16px;
+  }
+  .masthead .github {
+    width: 36px;
+    padding: 0;
+  }
+  .github span {
+    display: none;
+  }
+  .masthead:has(.account) {
+    gap: 8px;
+  }
+  .scan-list a {
+    grid-template-columns: 1fr auto;
+  }
+  .scan-list small {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  .scan {
+    padding-block: 40px 64px;
+  }
+  .scan .report-bar {
+    display: flex;
   }
   .report h3 {
     margin-bottom: 16px;
