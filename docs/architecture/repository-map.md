@@ -2,7 +2,7 @@
 
 | Group                | Workspaces                                                                          |
 | -------------------- | ----------------------------------------------------------------------------------- |
-| Apps                 | `web` (landing page), `api`, `worker`, `cli`                                        |
+| Apps                 | `web` (landing, scan, login, and dashboard pages), `api`, `worker`, `cli`           |
 | Shared               | `contracts`, `config`, `errors`, `logger`, `security`, `utils`, `design-schema`     |
 | Infrastructure       | `database`, `queue`, `storage`                                                      |
 | Pipeline             | `crawler`, `browser`, `extractor`, `intelligence`, `generator`, `exporters`, `core` |

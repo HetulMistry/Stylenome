@@ -2,6 +2,22 @@
 
 Stylenome is an open-source, self-hostable foundation for deriving reusable brand kits and design systems from websites. The current scan runs the bundled design fixture in Chromium and produces evidence-backed color and typography observations, JSON and CSS exports, and a screenshot. It uses the same extraction pipeline from the CLI and the PostgreSQL-backed worker.
 
+## Try it without a database
+
+Use Node.js 24 LTS and pnpm 12.29.0.
+
+```sh
+pnpm install
+pnpm exec playwright install chromium
+pnpm dev:local
+```
+
+Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read its colors, typography, and screenshot. JSON and CSS exports are in the report. Local mode keeps projects and scans in memory, so restarting clears them. Artifact files stay in `STORAGE_ROOT`.
+
+The Log in button creates the installation's single account on first use and then opens the dashboard, which lists recent scans. The account is stored in `STORAGE_ROOT/account.json` with a salted password hash. To reset a forgotten password, stop Stylenome, delete that file, and create the account again. Restarting logs you out.
+
+Page JavaScript is disabled, so pages that render in the browser may look incomplete.
+
 ## Run locally
 
 Use Node.js 24 LTS, pnpm 12.29.0, and Docker Compose or a local PostgreSQL instance. Install Chromium through Playwright. Use a regular OS user with Chromium sandbox support.
@@ -47,6 +63,6 @@ Run `pnpm install` and retain the generated lockfile before building the contain
 | `infrastructure/`       | Docker build stages                                                 |
 | `tests/`, `benchmarks/` | Controlled verification and fixture timing                          |
 
-Stylenome currently accepts the fixture URL only. Public URL scanning, domain crawling, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
+Local mode scans single public pages. The CLI and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, domain crawling, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
 
 [Contributing](CONTRIBUTING.md) · [Apache-2.0 license](LICENSE)

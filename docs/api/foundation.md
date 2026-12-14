@@ -2,4 +2,6 @@
 
 Create a project with `POST /api/v1/projects` and JSON body `{"name":"Fixture","url":"https://stylenome.test/"}`. Use its returned `id` in `POST /api/v1/projects/<projectId>/scans` with JSON body `{"mode":"single-page"}`. Poll `GET /api/v1/scans/<scanId>` with the ID from the second response. Completed scans include references to JSON, CSS, and PNG artifacts. The worker writes the files to `STORAGE_ROOT`.
 
+In local mode (`pnpm dev:local`), a project accepts any public page URL, and `GET /api/v1/scans/<scanId>/artifacts/<json|css|png>` returns the artifact contents.
+
 List endpoints accept `limit` and `offset`. The error envelope includes `code`, `message`, and `requestId`. Fetch `GET /api/v1/openapi.json` from the running API for its route and input schema.
