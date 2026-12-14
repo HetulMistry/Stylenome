@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@stylenome/contracts": "workspace:*"
+    "@stylenome/contracts": "workspace:*",
+    "@stylenome/design-schema": "workspace:*"
   }
 }
