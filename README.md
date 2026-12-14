@@ -16,7 +16,20 @@ Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read
 
 Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes, and saved designs in `STORAGE_ROOT/library`. Restarting logs you out. Outside `NODE_ENV=production`, local mode creates the test account `test@stylenome.local` and shows it on the login page. Set `STYLENOME_DEV_LOGIN=false` to turn that off.
 
-The single-page scan disables page JavaScript, so pages that render in the browser may look incomplete there. The dashboard's website scan runs page scripts.
+Both scans run page scripts and scroll through each page, so content that appears on scroll is read. Reveal effects are not allowed to play backwards, and anything still hidden below the first screen is shown before reading.
+
+## All text of a whole website
+
+```sh
+pnpm build:cli
+node apps/cli/dist/index.js scrape https://example.com --out ./scrape
+```
+
+This visits every page reachable from the sitemap and same-site links, including query and `#/` addresses, up to 500 pages (`--max-pages` raises this to at most 5,000). It saves `CONTENT.md` with the text of all pages, plus each page's Markdown, server HTML and rendered HTML. Text in closed panels, tabs, "load more" lists, frames, attributes, metadata and rotating headlines is included. `report.json` lists what was not read: failed pages, robots.txt exclusions, limits, non-page files such as PDFs, and other sites.
+
+In the dashboard, keep "Also save all text from every page" checked, then download "All website text" from the design.
+
+Not included: screens behind a login, text drawn inside images or canvas, and content that needs a form or a non-GET request.
 
 ## Design DNA of a whole website
 
@@ -70,11 +83,11 @@ Run `pnpm install` and retain the generated lockfile before building the contain
 | `apps/web`              | Next.js landing page and interactive fixture report                 |
 | `apps/api`              | Fastify project and scan endpoints, request validation, and OpenAPI |
 | `apps/worker`           | PostgreSQL-backed fixture execution                                 |
-| `apps/cli`              | Standalone fixture analysis and artifact access                     |
+| `apps/cli`              | Standalone fixture analysis, website scraping, artifacts            |
 | `packages/`             | Contracts, deterministic engines, and infrastructure adapters       |
 | `infrastructure/`       | Docker build stages                                                 |
 | `tests/`, `benchmarks/` | Controlled verification and fixture timing                          |
 
-Local mode scans public pages and websites. The CLI and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
+Local mode scans public pages and websites. The CLI `scrape` command crawls public websites; its `scan` command and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
 
 [Contributing](CONTRIBUTING.md) · [Apache-2.0 license](LICENSE)
