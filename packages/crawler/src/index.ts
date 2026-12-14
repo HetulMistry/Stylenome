@@ -3,6 +3,8 @@ import { fixtureUrl } from "@stylenome/contracts";
 import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
 
+export * from "./scrape.js";
+
 export const fixture = {
   url: fixtureUrl,
   html: `<!doctype html>
