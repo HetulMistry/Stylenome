@@ -1,15 +1,18 @@
 import {
   chromiumExecutable,
   withFixturePage,
-  withPublicPage,
+  watchContent,
+  withPublicSite,
 } from "@stylenome/browser";
-import { fixtureUrl } from "@stylenome/contracts";
+import { fixtureUrl, viewport } from "@stylenome/contracts";
+import { DomainError } from "@stylenome/errors";
 import { resolveFixture } from "@stylenome/crawler";
 import { computedStyles } from "@stylenome/extractor";
 import { generate } from "@stylenome/generator";
 import { cssExport, jsonExport } from "@stylenome/exporters";
 import { normalizeUrl } from "@stylenome/security";
 import type { StorageProvider } from "@stylenome/storage";
+import { visit } from "./visit.js";
 
 export { chromiumExecutable };
 export { cssExport, jsonExport };
@@ -38,7 +41,39 @@ export async function scanPage(options: ScanOptions) {
   const url = normalizeUrl(options.url).href;
   if (url === fixtureUrl) return scanFixture(options);
   return runScan(options, "page-design-observations", (render, signal) =>
-    withPublicPage(url, render, signal),
+    withRevealedPage(url, render, signal),
+  );
+}
+
+/** Opens one public page with its scripts running and all content shown. */
+export async function withRevealedPage<T>(
+  url: string,
+  render: (page: Page) => Promise<T>,
+  signal: AbortSignal,
+  resolve?: Parameters<typeof withPublicSite>[2],
+) {
+  return withPublicSite(
+    async (context) => {
+      await watchContent(context);
+      const page = await context.newPage();
+      await page.setViewportSize(viewport);
+      const { status, response } = await visit(page, url, 15_000).catch(() => {
+        signal.throwIfAborted();
+        throw new DomainError(
+          "PAGE_UNAVAILABLE",
+          "The page could not be opened. It may be slow, offline or redirecting to a blocked address.",
+        );
+      });
+      if (!response)
+        throw new DomainError(
+          "PAGE_REFUSED",
+          `The website answered with status ${status || "unknown"}, so there was no page to scan.`,
+        );
+      signal.throwIfAborted();
+      return render(page);
+    },
+    signal,
+    resolve,
   );
 }
 
@@ -50,7 +85,7 @@ async function runScan(
     signal: AbortSignal,
   ) => Promise<Capture>,
 ) {
-  const deadline = AbortSignal.timeout(40_000);
+  const deadline = AbortSignal.timeout(60_000);
   const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
   await progress("rendering");
   const { snapshot, screenshot } = await open(async (page) => {
@@ -95,3 +130,12 @@ async function runScan(
 
 export { maxSitePages, scanSite } from "./site.js";
 export type { SiteProgress, SiteScanOptions } from "./site.js";
+export {
+  contentNotice,
+  defaultScrapePages,
+  maxScrapePages,
+  renderReport,
+  scrapeSite,
+} from "./scrape.js";
+export type { ScrapeOptions, ScrapeReport } from "./scrape.js";
+export { renderPage } from "@stylenome/crawler";

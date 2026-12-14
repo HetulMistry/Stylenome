@@ -1,12 +1,10 @@
-import { withPublicSite } from "@stylenome/browser";
+import { watchContent, withPublicSite } from "@stylenome/browser";
 import {
   allowedByRobots,
   analyzeSite,
   choosePages,
   collectPage,
   commonPaths,
-  parseRobots,
-  parseSitemap,
   readCss,
   sitePage,
 } from "@stylenome/dna";
@@ -14,9 +12,8 @@ import type { PageCapture, PageSample, SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
-
-type Context = Parameters<Parameters<typeof withPublicSite>[0]>[0];
-type Page = Awaited<ReturnType<Context["newPage"]>>;
+import { discover, visit } from "./visit.js";
+import type { Page } from "./visit.js";
 
 export const maxSitePages = 30;
 const desktop = { width: 1440, height: 900 };
@@ -42,39 +39,6 @@ export interface SiteScanOptions {
   resolve?: typeof resolvePublicDestination;
 }
 
-async function visit(page: Page, url: string) {
-  const response = await page.goto(url, {
-    waitUntil: "domcontentloaded",
-    timeout: 15_000,
-  });
-  if (!response?.ok()) return response?.status() ?? 0;
-  await page.waitForLoadState("load", { timeout: 6_000 }).catch(() => {});
-  await page
-    .waitForLoadState("networkidle", { timeout: 3_000 })
-    .catch(() => {});
-  // Scroll once so lazily loaded and scroll-revealed content appears.
-  await page.evaluate(async () => {
-    const bottom = Math.min(document.documentElement.scrollHeight, 12_000);
-    for (let y = 0; y < bottom; y += window.innerHeight) {
-      window.scrollTo(0, y);
-      await new Promise((done) => setTimeout(done, 80));
-    }
-    window.scrollTo(0, 0);
-    await new Promise((done) => setTimeout(done, 400));
-  });
-  return response.status();
-}
-
-/** Reads a text file such as robots.txt, or returns null when it is missing. */
-async function readText(page: Page, url: string) {
-  try {
-    const response = await page.goto(url, { timeout: 10_000 });
-    return response?.ok() ? (await response.text()).slice(0, 5_000_000) : null;
-  } catch {
-    return null;
-  }
-}
-
 const screenshot = async (page: Page) => {
   const { width, height } = page.viewportSize()!;
   const full = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -86,7 +50,7 @@ const screenshot = async (page: Page) => {
       x: 0,
       y: 0,
       width,
-      height: Math.max(height, Math.min(full, 4_000)),
+      height: Math.max(height, Math.min(full, 12_000)),
     },
     timeout: 10_000,
   });
@@ -109,13 +73,12 @@ export async function scanSite({
 }> {
   const requested = normalizeUrl(url);
   const limit = Math.min(Math.max(1, maxPages), maxSitePages);
-  const deadline = AbortSignal.timeout(6 * 60_000);
+  const deadline = AbortSignal.timeout(15 * 60_000);
   const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
 
   return withPublicSite(
     async (context) => {
-      // Some bundlers wrap functions sent to the page in this helper.
-      await context.addInitScript("globalThis.__name = (value) => value");
+      await watchContent(context);
       const sheets = new Map<string, string>();
       let cssLength = 0;
       context.on("response", (response) => {
@@ -133,7 +96,7 @@ export async function scanSite({
       const capture = () => page.evaluate(collectPage, elementLimit);
 
       progress({ step: "Opening the website", scanned: 0, total: limit });
-      const status = await visit(page, requested.href).catch(() => {
+      const { status } = await visit(page, requested.href, 20_000).catch(() => {
         cancellation.throwIfAborted();
         throw new DomainError(
           "PAGE_UNAVAILABLE",
@@ -155,24 +118,7 @@ export async function scanSite({
       );
 
       progress({ step: "Finding pages", scanned: 0, total: limit });
-      const probe = await context.newPage();
-      const robots = parseRobots(
-        (await readText(probe, new URL("/robots.txt", origin).href)) ?? "",
-      );
-      const sitemapQueue = robots.sitemaps.length
-        ? robots.sitemaps
-        : ["/sitemap.xml", "/sitemap_index.xml"];
-      const listed: string[] = [];
-      for (let index = 0; index < sitemapQueue.length && index < 8; index++) {
-        cancellation.throwIfAborted();
-        const location = new URL(sitemapQueue[index]!, origin);
-        const xml = await readText(probe, location.href);
-        if (!xml) continue;
-        const { pages, sitemaps } = parseSitemap(xml);
-        listed.push(...pages);
-        sitemapQueue.push(...sitemaps);
-      }
-      await probe.close();
+      const { robots, listed } = await discover(context, origin, cancellation);
 
       let blocked = 0;
       const known = new Set([start.pathname]);
@@ -253,7 +199,7 @@ export async function scanSite({
           total: limit,
         });
         try {
-          const response = await visit(page, next.href);
+          const { status: response } = await visit(page, next.href, 15_000);
           const landed = sitePage(page.url(), origin);
           if (response < 200 || response >= 300 || !landed) {
             if (!guessed) failed++;
