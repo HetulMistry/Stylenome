@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import type { Page } from "playwright";
+import type { BrowserContext, Page } from "playwright";
 import { viewport } from "@stylenome/contracts";
 import type { fixture } from "@stylenome/crawler";
 import { DomainError } from "@stylenome/errors";
@@ -123,6 +123,74 @@ export async function withPublicPage<T>(
         .catch(() => undefined);
       signal.throwIfAborted();
       return await render(page);
+    } finally {
+      signal.removeEventListener("abort", abort);
+      await browser.close();
+    }
+  } finally {
+    await proxy.close();
+  }
+}
+
+/**
+ * Opens a browser for reading a whole public site. Page scripts run, so every
+ * route around the filtering proxy is closed: Chromium resolves no names of its
+ * own, UDP transports are removed, and only GET requests leave the page.
+ */
+export async function withPublicSite<T>(
+  use: (context: BrowserContext) => Promise<T>,
+  signal: AbortSignal,
+  resolve = resolvePublicDestination,
+): Promise<T> {
+  signal.throwIfAborted();
+  const proxy = await openEgressProxy({
+    resolve,
+    maxBytes: 300 * 1024 * 1024,
+    maxConnections: 5_000,
+  });
+  try {
+    const browser = await chromium.launch({
+      chromiumSandbox: true,
+      timeout: 15_000,
+      proxy: { server: proxy.url, bypass: "<-loopback>" },
+      args: [
+        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        "--disable-quic",
+      ],
+    });
+    const abort = () => {
+      void browser.close().catch(() => undefined);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    try {
+      signal.throwIfAborted();
+      const context = await browser.newContext({
+        serviceWorkers: "block",
+        acceptDownloads: false,
+        colorScheme: "light",
+        reducedMotion: "no-preference",
+        viewport: { width: 1440, height: 900 },
+      });
+      await context.addInitScript(() => {
+        for (const name of [
+          "RTCPeerConnection",
+          "webkitRTCPeerConnection",
+          "WebTransport",
+        ])
+          Reflect.deleteProperty(window, name);
+      });
+      await context.route("**/*", async (route) => {
+        const request = route.request();
+        if (request.method() !== "GET" || request.resourceType() === "media")
+          await route.abort("blockedbyclient");
+        else await route.continue();
+      });
+      await context.routeWebSocket(/.*/, (socket) => void socket.close());
+      context.on("page", (page) => {
+        void page.opener().then((opener) => opener && page.close());
+      });
+      return await use(context);
     } finally {
       signal.removeEventListener("abort", abort);
       await browser.close();
