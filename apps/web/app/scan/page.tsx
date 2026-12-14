@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AccountButton } from "../account";
+import { ThemeToggle } from "../ui/theme-toggle";
 import { Wordmark } from "../wordmark";
 import { ScanWorkspace } from "./workspace";
 
@@ -20,6 +21,7 @@ export default async function ScanPage({
       <header>
         <div className="wrap masthead">
           <Wordmark href="/" />
+          <ThemeToggle />
           <AccountButton />
         </div>
       </header>

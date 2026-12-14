@@ -8,6 +8,7 @@ import { AccountButton } from "./account";
 import { buttonVariants } from "./ui/button";
 import { ProductDemo } from "./sample-report";
 import { Navigation } from "./navigation";
+import { ThemeToggle } from "./ui/theme-toggle";
 import { Wordmark } from "./wordmark";
 
 const repo = "https://github.com/HetulMistry/Stylenome";
@@ -63,6 +64,7 @@ export default function Home() {
             </svg>
             <span>GitHub</span>
           </a>
+          <ThemeToggle />
           <AccountButton />
         </div>
       </header>

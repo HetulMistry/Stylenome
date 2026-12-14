@@ -8,7 +8,9 @@ export function Wordmark({ href = "#top" }: { href?: string }) {
         height="34"
         aria-hidden="true"
       >
-        <path d="M1 15 14 2h20L21 15zm0 10 8-8h26l-8 8zm1 9 7-7h19l-7 7z" />
+        <path d="M1 15 14 2h20L21 15z" />
+        <path d="m1 25 8-8h26l-8 8z" />
+        <path d="m2 34 7-7h19l-7 7z" />
       </svg>
       Stylenome
     </a>

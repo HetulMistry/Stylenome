@@ -1,20 +1,30 @@
 import type { Metadata } from "next";
+import { ThemeToggle } from "../ui/theme-toggle";
 import { Wordmark } from "../wordmark";
-import { LogoutButton, ScanList } from "./scans";
+import { Dashboard } from "./dashboard";
+import { AccountBar } from "./session";
 
 export const metadata: Metadata = { title: "Dashboard · Stylenome" };
 
-export default function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+  const { tab } = await searchParams;
   return (
     <>
       <header>
         <div className="wrap masthead">
           <Wordmark href="/" />
-          <LogoutButton />
+          <ThemeToggle />
+          <AccountBar />
         </div>
       </header>
       <main className="wrap scan">
-        <ScanList />
+        <Dashboard
+          tab={tab === "library" || tab === "mashup" ? tab : "history"}
+        />
       </main>
     </>
   );
