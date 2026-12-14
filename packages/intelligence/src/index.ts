@@ -1,19 +1,11 @@
 import type { Aggregate, Observation } from "@stylenome/design-schema";
+import { normalizeColor } from "./color.js";
+
+export { normalizeColor } from "./color.js";
 
 export interface Analyzer<TInput, TOutput> {
   readonly id: string;
   analyze(input: TInput): TOutput;
-}
-
-export function normalizeColor(value: string): string | undefined {
-  const rgb = /^rgb\(\s*(\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\s*\)$/.exec(value);
-  if (!rgb) return undefined;
-  const channels = rgb.slice(1).map(Number);
-  if (channels.some((channel) => channel > 255)) return undefined;
-  return (
-    "#" +
-    channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")
-  );
 }
 
 type FontProperty = Extract<
