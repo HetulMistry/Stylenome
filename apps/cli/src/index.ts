@@ -1,12 +1,23 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
-import { access, readFile } from "node:fs/promises";
+import {
+  access,
+  appendFile,
+  mkdir,
+  readFile,
+  writeFile,
+} from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import {
   chromiumExecutable,
+  contentNotice,
+  defaultScrapePages,
+  renderPage,
+  renderReport,
   resolveFixture,
   scanFixture,
+  scrapeSite,
 } from "@stylenome/core";
 import { LocalStorage } from "@stylenome/storage";
 
@@ -17,6 +28,8 @@ const help = `Stylenome
 
   stylenome scan [--url https://stylenome.test/] [--out ./data]
       Render the bundled fixture and save JSON, CSS and PNG artifacts.
+  stylenome scrape <url> [--out ./scrape] [--max-pages 500]
+      Crawl a public website and save all of its text and HTML.
   stylenome export <artifact-key> [--from ./data]
       Print an existing JSON or CSS artifact.
   stylenome doctor
@@ -73,6 +86,65 @@ try {
       storage: new LocalStorage(directory),
     });
     console.log(JSON.stringify({ id, directory, artifacts }, null, 2));
+  } else if (command === "scrape") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        out: { type: "string", default: "./scrape" },
+        "max-pages": {
+          type: "string",
+          default: String(defaultScrapePages),
+        },
+      },
+    });
+    const [url] = positionals;
+    const maxPages = Number(values["max-pages"]);
+    if (positionals.length !== 1 || !url)
+      throw new Error("Provide one website address.");
+    if (!Number.isInteger(maxPages) || maxPages < 1)
+      throw new Error("--max-pages must be a positive whole number.");
+    const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const folder = join(
+      resolve(values.out),
+      `${new URL(target).hostname}-${Date.now()}`,
+    );
+    await mkdir(join(folder, "pages"), { recursive: true });
+    const content = join(folder, "CONTENT.md");
+    await writeFile(content, `# ${target}\n\n${contentNotice}\n\n`);
+    let count = 0;
+    const report = await scrapeSite({
+      url: target,
+      maxPages,
+      progress: ({ url, read, queued }) =>
+        console.error(`${read} read, ${queued} waiting: ${url}`),
+      onPage: async (page, html) => {
+        const name = join(folder, "pages", String(++count).padStart(4, "0"));
+        const text = renderPage(page);
+        await writeFile(`${name}.md`, text);
+        await writeFile(`${name}.html`, html.rendered);
+        await writeFile(`${name}.source.html`, html.server);
+        await appendFile(content, `${text}\n`);
+      },
+    });
+    await appendFile(content, renderReport(report));
+    await writeFile(
+      join(folder, "report.json"),
+      JSON.stringify({ schemaVersion: "1", ...report }, null, 2),
+    );
+    console.log(
+      JSON.stringify(
+        {
+          folder,
+          pages: report.pages.length,
+          failed: report.failed.length,
+          blockedByRobots: report.blockedByRobots.length,
+          unread: report.unread.length,
+        },
+        null,
+        2,
+      ),
+    );
   } else if (command === "export") {
     const { values, positionals } = parseArgs({
       args,
