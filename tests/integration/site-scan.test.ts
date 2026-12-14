@@ -1,0 +1,125 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, it } from "vitest";
+import { scanSite } from "../../packages/core/src/site.js";
+import { renderDna } from "../../packages/dna/src/index.js";
+
+const page = (title: string, body: string) => `<!doctype html>
+<html lang="en"><head><title>${title}</title><link rel="stylesheet" href="/site.css"></head>
+<body><header><nav><a href="/">Home</a> <a href="/about">About</a> <a href="/private/x">Private</a> <a href="/logout">Log out</a></nav></header>
+<main>${body}</main></body></html>`;
+
+const css = `:root { --brand: #294dc4; }
+body { margin: 0; font: 16px/1.5 Arial, sans-serif; color: #18243a; background: #f4f6fb; }
+section { padding: 96px 24px; max-width: 960px; margin: 0 auto; }
+h1 { font-size: 56px; }
+.button { display: inline-block; padding: 12px 24px; border-radius: 8px; background: var(--brand); color: #fff; transition: background-color 150ms ease; }
+.button:hover { background: #1f3a9a; }
+.button:focus-visible { outline: 3px solid #294dc4; }
+@media (max-width: 600px) { h1 { font-size: 32px; } nav a { display: none; } }
+@media (prefers-color-scheme: dark) { body { background: #101624; color: #eef1fa; } }`;
+
+const files: Record<string, [type: string, body: string]> = {
+  "/": [
+    "text/html",
+    page(
+      "Fixture Co",
+      `<section><h1>Build calmly</h1><p>You get what you need. Your work stays yours.</p><a class="button" href="/about">Get started</a></section>
+       <section id="scripted"></section>
+       <script>document.getElementById("scripted").innerHTML = '<h2>Added by script</h2><a href="/scripted-only">More</a>';</script>`,
+    ),
+  ],
+  "/site.css": ["text/css", css],
+  "/robots.txt": [
+    "text/plain",
+    "User-agent: *\nDisallow: /private\nSitemap: http://site.example/map.xml",
+  ],
+  "/map.xml": [
+    "application/xml",
+    "<urlset><url><loc>http://site.example/hidden</loc></url><url><loc>http://elsewhere.example/</loc></url></urlset>",
+  ],
+  "/hidden": [
+    "text/html",
+    page("Hidden", "<section><h1>Unlinked</h1></section>"),
+  ],
+  "/about": [
+    "text/html",
+    page("About", "<section><h1>About us</h1></section>"),
+  ],
+  "/scripted-only": [
+    "text/html",
+    page("Scripted", "<section><h1>Scripted page</h1></section>"),
+  ],
+  "/private/x": ["text/html", page("Private", "<h1>Secret</h1>")],
+};
+
+it("maps a site from its sitemap and links and writes its DNA", async () => {
+  const requested: string[] = [];
+  const server = createServer((request, response) => {
+    const path = request.url ?? "/";
+    requested.push(path);
+    const found = files[path];
+    if (!found) return void response.writeHead(404).end();
+    response.writeHead(200, { "content-type": found[0] }).end(found[1]);
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as AddressInfo;
+
+  try {
+    const { dna, shots } = await scanSite({
+      url: "http://site.example/",
+      maxPages: 10,
+      resolve: async (url) => {
+        if (new URL(url).hostname !== "site.example")
+          throw new Error("Blocked.");
+        return { address: "127.0.0.1", port };
+      },
+    });
+
+    // Sitemap, linked and script-added pages are read; the rest is left alone.
+    expect(dna.pages.map(({ path }) => path).sort()).toEqual([
+      "/",
+      "/about",
+      "/hidden",
+      "/scripted-only",
+    ]);
+    expect(requested).not.toContain("/private/x");
+    expect(requested).not.toContain("/logout");
+    expect(dna.coverage.notes.join(" ")).toContain("robots.txt");
+
+    const color = (role: string) =>
+      dna.color.colors.find((c) => c.role === role)?.hex;
+    expect(color("background")).toBe("#f4f6fb");
+    expect(color("accent")).toBe("#294dc4");
+    expect(color("text")).toBe("#18243a");
+    expect(dna.color.dark?.find((c) => c.role === "background")?.hex).toBe(
+      "#101624",
+    );
+    expect(dna.responsive.breakpoints).toEqual([600]);
+    expect(
+      dna.responsive.viewports.map((v) => [v.width, v.headingSize, v.navLinks]),
+    ).toEqual([
+      [1440, 56, 4],
+      [768, 56, 4],
+      [390, 32, 0],
+    ]);
+    expect(dna.components.states.map(({ state }) => state)).toEqual(
+      expect.arrayContaining(["hover", "focus-visible"]),
+    );
+    expect(dna.motion.durations).toEqual([150]);
+    expect(dna.variables["--brand"]).toBe("#294dc4");
+    expect(shots.length).toBeGreaterThanOrEqual(3);
+
+    const markdown = renderDna(dna);
+    for (const heading of [
+      "## Design philosophy",
+      "## UX principles",
+      "## Components",
+      "## Responsive behavior",
+    ])
+      expect(markdown).toContain(heading);
+    expect(markdown).toContain("--color-accent: #294dc4;");
+  } finally {
+    server.close();
+  }
+}, 120_000);

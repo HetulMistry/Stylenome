@@ -3,15 +3,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
-import { LocalAccount } from "../../apps/api/src/auth.js";
+import { devLogin, LocalAccounts } from "../../apps/api/src/auth.js";
 import { MemoryStore } from "../../apps/api/src/memory.js";
 
 const origin = "http://127.0.0.1:3000";
-const credentials = { email: "Owner@example.com", password: "test-password" };
+const credentials = {
+  name: "Owner",
+  email: "Owner@example.com",
+  password: "test-password",
+};
+const login = { email: credentials.email, password: credentials.password };
 let root: string;
 let app: Awaited<ReturnType<typeof createApp>>;
 
-async function open() {
+async function open(seed = false) {
+  const account = await LocalAccounts.open(root);
+  if (seed) await account.seedDevLogin();
   const db = new MemoryStore(
     async () => {
       throw new Error("No scans run in this test.");
@@ -22,10 +29,7 @@ async function open() {
     db,
     enqueue: async () => null,
     origin,
-    auth: {
-      account: await LocalAccount.open(join(root, "account.json")),
-      recentScans: () => db.recentScans(),
-    },
+    auth: { account },
   });
 }
 const post = (path: string, payload?: object, headers: object = { origin }) =>
@@ -37,6 +41,8 @@ const post = (path: string, payload?: object, headers: object = { origin }) =>
   });
 const get = (path: string, cookie = "") =>
   app.inject({ url: `/api/v1${path}`, headers: { cookie } });
+const cookieOf = (response: Awaited<ReturnType<typeof post>>) =>
+  String(response.headers["set-cookie"]).split(";")[0]!;
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "stylenome-auth-"));
@@ -47,48 +53,56 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-it("creates one account, then logs in and out of it", async () => {
+it("signs up separate accounts, then logs in and out", async () => {
   expect((await get("/auth/session")).json()).toEqual({
-    registered: false,
     email: null,
+    name: null,
+    devLogin: null,
   });
   expect((await post("register", credentials)).statusCode).toBe(201);
+  expect((await post("register", credentials)).statusCode).toBe(409);
   expect(
     (await post("register", { ...credentials, email: "other@example.com" }))
       .statusCode,
-  ).toBe(409);
-  expect(await readFile(join(root, "account.json"), "utf8")).not.toContain(
+  ).toBe(201);
+  expect(await readFile(join(root, "accounts.json"), "utf8")).not.toContain(
     credentials.password,
   );
 
-  // A new process keeps the account and starts without sessions.
+  // A new process keeps the accounts and starts without sessions.
   await app.close();
   app = await open();
-  const login = await post("login", credentials);
-  const header = String(login.headers["set-cookie"]);
-  expect(header).toContain("HttpOnly; SameSite=Strict");
-  const cookie = header.split(";")[0];
-  expect((await get("/auth/session", cookie)).json().email).toBe(
-    "owner@example.com",
+  const response = await post("login", login);
+  expect(String(response.headers["set-cookie"])).toContain(
+    "HttpOnly; SameSite=Strict",
   );
-  expect((await get("/scans", cookie)).statusCode).toBe(200);
-
+  const cookie = cookieOf(response);
+  expect((await get("/auth/session", cookie)).json()).toMatchObject({
+    email: "owner@example.com",
+    name: "Owner",
+  });
   await post("logout", undefined, { origin, cookie });
-  expect((await get("/scans", cookie)).statusCode).toBe(401);
+  expect((await get("/auth/session", cookie)).json().email).toBeNull();
 });
 
 it("rejects wrong credentials, foreign origins and anonymous listings", async () => {
-  expect((await post("login", credentials)).statusCode).toBe(401);
+  expect((await post("login", login)).statusCode).toBe(401);
   await post("register", credentials);
   for (const wrong of [
-    { ...credentials, password: "wrong-password" },
-    { ...credentials, email: "other@example.com" },
+    { ...login, password: "wrong-password" },
+    { ...login, email: "nobody@example.com" },
   ])
     expect((await post("login", wrong)).statusCode).toBe(401);
   expect(
-    (await post("login", credentials, { origin: "http://127.0.0.1:9999" }))
+    (await post("login", login, { origin: "http://127.0.0.1:9999" }))
       .statusCode,
   ).toBe(403);
-  for (const path of ["/scans", "/projects"])
-    expect((await get(path)).statusCode).toBe(401);
+  expect((await get("/projects")).statusCode).toBe(401);
+});
+
+it("offers the test login only when it was seeded", async () => {
+  await app.close();
+  app = await open(true);
+  expect((await get("/auth/session")).json().devLogin).toEqual(devLogin);
+  expect((await post("login", devLogin)).statusCode).toBe(200);
 });
