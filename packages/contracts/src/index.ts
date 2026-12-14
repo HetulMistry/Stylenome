@@ -58,14 +58,59 @@ export const accountInput = z.strictObject({
   email: z.email().max(254).toLowerCase(),
   password: z.string().min(8).max(200),
 });
+export const signupInput = accountInput.extend({
+  name: z.string().trim().min(1).max(80),
+});
 export interface SessionState {
-  /** Whether this installation already has its account. */
-  registered: boolean;
   email: string | null;
+  name: string | null;
+  /** The seeded test account of a development installation. */
+  devLogin: { email: string; password: string } | null;
 }
-export interface RecentScan extends ScanSummary {
-  url: string;
+
+export const siteScanInput = z.strictObject({
+  url: z.string().trim().min(1).max(2048),
+  maxPages: z.number().int().min(1).max(30).default(12),
+});
+export const libraryUpdateInput = z.strictObject({
+  name: z.string().trim().min(1).max(100).optional(),
+  saved: z.boolean().optional(),
+});
+const source = z.uuid();
+export const mashupInput = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  sources: z.strictObject({
+    color: source,
+    typography: source,
+    spacing: source,
+    shape: source,
+    components: source,
+    motion: source,
+    responsive: source,
+    voice: source,
+  }),
+  accent: z
+    .string()
+    .regex(/^#[\da-f]{6}$/)
+    .optional(),
+  hueShift: z.number().int().min(-180).max(180).default(0),
+});
+
+export interface LibraryItem {
+  id: string;
+  kind: "scan" | "mashup";
+  name: string;
+  url: string | null;
+  status: "queued" | "scanning" | "completed" | "failed";
+  progress: { step: string; scanned: number; total: number } | null;
+  failure: string | null;
+  saved: boolean;
   createdAt: string;
+  palette: string[];
+  font: string | null;
+  /** Public address of the design file, once it exists. */
+  link: string | null;
+  thumbnail: string | null;
 }
 
 export type ScanMode = "single-page" | "website" | "deep" | "incremental";
