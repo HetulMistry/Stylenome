@@ -71,6 +71,8 @@ export interface SessionState {
 export const siteScanInput = z.strictObject({
   url: z.string().trim().min(1).max(2048),
   maxPages: z.number().int().min(1).max(30).default(12),
+  /** Also crawl every page and save all of its text. */
+  fullText: z.boolean().default(false),
 });
 export const libraryUpdateInput = z.strictObject({
   name: z.string().trim().min(1).max(100).optional(),
