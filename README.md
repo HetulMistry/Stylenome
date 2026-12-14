@@ -14,9 +14,21 @@ pnpm dev:local
 
 Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read its colors, typography, and screenshot. JSON and CSS exports are in the report. Local mode keeps projects and scans in memory, so restarting clears them. Artifact files stay in `STORAGE_ROOT`.
 
-The Log in button creates the installation's single account on first use and then opens the dashboard, which lists recent scans. The account is stored in `STORAGE_ROOT/account.json` with a salted password hash. To reset a forgotten password, stop Stylenome, delete that file, and create the account again. Restarting logs you out.
+Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes, and saved designs in `STORAGE_ROOT/library`. Restarting logs you out. Outside `NODE_ENV=production`, local mode creates the test account `test@stylenome.local` and shows it on the login page. Set `STYLENOME_DEV_LOGIN=false` to turn that off.
 
-Page JavaScript is disabled, so pages that render in the browser may look incomplete.
+The single-page scan disables page JavaScript, so pages that render in the browser may look incomplete there. The dashboard's website scan runs page scripts.
+
+## Design DNA of a whole website
+
+With `pnpm dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign up, or use the development test login shown on that page. Enter a website address in the dashboard.
+
+Stylenome reads robots.txt and the sitemap, follows the site's own links, and tries a few conventional paths such as `/pricing` and `/login`. It reads up to 30 public pages in Chromium, the first four at desktop, tablet and mobile widths. The result is a design file with the inferred design philosophy and UX principles, color roles, type scales, spacing, shape, component recipes, interaction states, responsive behavior, motion, content voice, accessibility notes, page patterns and reference screenshots. The measurements are deterministic and no AI service is involved. The principles are rules applied to those measurements, so treat them as informed readings rather than the designer's intent.
+
+Each design has a link ending in `DESIGN.md` and downloads named `DESIGN.md`, `CLAUDE.md` or `AGENTS.md`. Give a coding agent on the same computer the link, for example: "Read the design file at <link> and build me an app in this design." The link points at your machine, so hosted assistants cannot open it. Attach the downloaded file there instead. Anyone who can reach the API and knows a link can read that design and its screenshots.
+
+The dashboard keeps a scan history and a library of saved designs. A mashup takes color, typography, spacing, shape, components, motion, responsive behavior and voice from different scans, with an optional accent color or hue shift.
+
+Screens behind a login are not read. Only GET requests leave the scanned page, so sites that load content another way may be incomplete. Scan sites you are allowed to analyze, and give your own product its own name, copy, logo and imagery.
 
 ## Run locally
 
@@ -63,6 +75,6 @@ Run `pnpm install` and retain the generated lockfile before building the contain
 | `infrastructure/`       | Docker build stages                                                 |
 | `tests/`, `benchmarks/` | Controlled verification and fixture timing                          |
 
-Local mode scans single public pages. The CLI and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, domain crawling, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
+Local mode scans public pages and websites. The CLI and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
 
 [Contributing](CONTRIBUTING.md) · [Apache-2.0 license](LICENSE)

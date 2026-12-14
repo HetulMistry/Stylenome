@@ -15,6 +15,10 @@ Run the optional static detector from the repository root. Use findings to guide
 node apps/web/.agents/skills/unslop-anything/scripts/detect.js apps/web/app apps/web/lib
 ```
 
+The project owner chose react-select for dropdowns. Use the wrapper in `apps/web/app/ui/select.tsx`.
+
+The light and dark themes are color tokens in `apps/web/app/globals.css`. The first visit follows the system setting, and the header toggle saves the visitor's choice in the browser. Animations use CSS, scroll timelines and View Transitions, so no animation library is installed. All motion stops when the system asks for reduced motion.
+
 ## Pinned review tools
 
 Both tool bundles are stored under `apps/web/.agents/skills`. Codex sessions started in `apps/web` discover them there. Root sessions can read the instructions linked above directly. The project-specific rules in `AGENTS.md` take precedence over the upstream workflows.
