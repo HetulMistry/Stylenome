@@ -47,4 +47,25 @@ export interface ApiError {
   requestId: string;
 }
 
+/** Scan fields the web client reads from the API. */
+export interface ScanSummary {
+  id: string;
+  status: ScanStatus;
+  failure: string | null;
+}
+
+export const accountInput = z.strictObject({
+  email: z.email().max(254).toLowerCase(),
+  password: z.string().min(8).max(200),
+});
+export interface SessionState {
+  /** Whether this installation already has its account. */
+  registered: boolean;
+  email: string | null;
+}
+export interface RecentScan extends ScanSummary {
+  url: string;
+  createdAt: string;
+}
+
 export type ScanMode = "single-page" | "website" | "deep" | "incremental";
