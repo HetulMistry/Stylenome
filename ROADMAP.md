@@ -5,7 +5,7 @@
 3. Brand intelligence with logo and imagery classification, typography, asset provenance, and brand kits.
 4. Design tokens with perceptual palettes, semantic roles, typography and spacing scales, evidence, and themes.
 5. Component families, variants, states, and responsive behavior.
-6. Frontend implementation using the owner’s design resources.
+6. Scan workspace and full report viewer beyond the interactive landing page sample.
 7. Adaptive, evidence-backed brand guidelines and developer documentation.
 8. Layout, motion, accessibility, and design relationship analysis.
 9. Exports and integrations for DTCG, Penpot, Figma, Storybook, SDK, and MCP.
