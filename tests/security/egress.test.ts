@@ -1,0 +1,46 @@
+import { once } from "node:events";
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, it } from "vitest";
+import { openEgressProxy, resolvePublicDestination } from "@stylenome/security";
+
+async function connectStatus(proxyUrl: string, target: string) {
+  const { hostname, port } = new URL(proxyUrl);
+  const client = request({ hostname, port, method: "CONNECT", path: target });
+  client.end();
+  const [response, socket] = await once(client, "connect");
+  socket.destroy();
+  return response.statusCode;
+}
+
+it("refuses tunnels to private addresses and non-web ports", async () => {
+  const proxy = await openEgressProxy({ resolve: resolvePublicDestination });
+  try {
+    for (const target of [
+      "127.0.0.1:443",
+      "169.254.169.254:443",
+      "[::1]:443",
+      "8.8.8.8:22",
+    ])
+      expect(await connectStatus(proxy.url, target)).toBe(403);
+  } finally {
+    await proxy.close();
+  }
+});
+
+it("stops opening connections once the budget is spent", async () => {
+  const target = createServer().listen(0, "127.0.0.1");
+  await once(target, "listening");
+  const { port } = target.address() as AddressInfo;
+  const proxy = await openEgressProxy({
+    resolve: async () => ({ address: "127.0.0.1", port }),
+    maxConnections: 1,
+  });
+  try {
+    expect(await connectStatus(proxy.url, "site.test:443")).toBe(200);
+    expect(await connectStatus(proxy.url, "site.test:443")).toBe(403);
+  } finally {
+    await proxy.close();
+    target.close();
+  }
+});
