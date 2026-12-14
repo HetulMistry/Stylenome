@@ -1,0 +1,130 @@
+/** Deciding which pages of a site to read. Pure functions, no network. */
+
+export function parseRobots(text: string) {
+  const sitemaps: string[] = [];
+  const disallow: string[] = [];
+  const allow: string[] = [];
+  let applies = false;
+  let grouping = false;
+  for (const line of text.slice(0, 200_000).split("\n")) {
+    const match = /^\s*([a-z-]+)\s*:\s*([^#]*)/i.exec(line);
+    if (!match) continue;
+    const key = match[1]!.toLowerCase();
+    const value = match[2]!.trim();
+    if (key === "sitemap") sitemaps.push(value);
+    else if (key === "user-agent") {
+      // Consecutive user-agent lines share one group of rules.
+      if (!grouping) applies = false;
+      grouping = true;
+      if (value === "*" || /stylenome/i.test(value)) applies = true;
+    } else {
+      grouping = false;
+      if (applies && value && key === "disallow") disallow.push(value);
+      if (applies && value && key === "allow") allow.push(value);
+    }
+  }
+  return { sitemaps: sitemaps.slice(0, 10), disallow, allow };
+}
+
+export function allowedByRobots(
+  url: URL,
+  { disallow, allow }: { disallow: string[]; allow: string[] },
+) {
+  const target = url.pathname + url.search;
+  // The longest matching rule wins, and Allow wins a tie.
+  const longest = (rules: string[]) =>
+    rules.reduce(
+      (best, rule) =>
+        matches(target, rule) ? Math.max(best, rule.length) : best,
+      -1,
+    );
+  return longest(allow) >= longest(disallow);
+}
+
+function matches(path: string, rule: string) {
+  const anchored = rule.endsWith("$");
+  const parts = (anchored ? rule.slice(0, -1) : rule).split("*");
+  let at = 0;
+  for (const [index, part] of parts.entries()) {
+    const found = path.indexOf(part, at);
+    if (found < 0 || (index === 0 && found !== 0)) return false;
+    at = found + part.length;
+  }
+  return !anchored || at === path.length || parts.at(-1) === "";
+}
+
+export function parseSitemap(xml: string) {
+  const source = xml.slice(0, 5_000_000);
+  const locations = [...source.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/gi)]
+    .slice(0, 5000)
+    .map((m) => m[1]!.replace(/&amp;/g, "&"));
+  const index = /<sitemapindex[\s>]/i.test(source);
+  return { pages: index ? [] : locations, sitemaps: index ? locations : [] };
+}
+
+const host = (url: URL) => url.hostname.replace(/^www\./, "");
+
+/** Returns the canonical form of a page on the same site, or null. */
+export function sitePage(input: string, origin: URL): URL | null {
+  let url: URL;
+  try {
+    url = new URL(input, origin);
+  } catch {
+    return null;
+  }
+  if (!["http:", "https:"].includes(url.protocol)) return null;
+  if (url.username || url.password) return null;
+  if (host(url) !== host(origin) || url.port !== origin.port) return null;
+  if (
+    /\.(png|jpe?g|gif|webp|avif|svg|ico|pdf|zip|gz|mp4|webm|mp3|xml|json|txt|css|js|woff2?|dmg|exe)$/i.test(
+      url.pathname,
+    )
+  )
+    return null;
+  // Links that change something are never followed.
+  if (/(log-?out|sign-?out|unsubscribe|delete|remove)/i.test(url.pathname))
+    return null;
+  url.hash = "";
+  url.search = "";
+  url.pathname = url.pathname.replace(/(.)\/+$/, "$1");
+  return url;
+}
+
+/** Public pages that are often left out of navigation and sitemaps. */
+export const commonPaths = [
+  "/pricing",
+  "/about",
+  "/features",
+  "/login",
+  "/signup",
+  "/docs",
+  "/blog",
+  "/contact",
+];
+
+const priority =
+  /^\/(pricing|features?|product|about|docs|login|signin|signup|register|blog|contact|dashboard|app|help|support|changelog)(\/|$)/i;
+
+/** Orders pages so that each kind of template is read before repeats. */
+export function choosePages(start: URL, candidates: URL[], limit: number) {
+  const groups = new Map<string, URL[]>();
+  const seen = new Set([start.pathname]);
+  for (const url of candidates) {
+    if (seen.has(url.pathname)) continue;
+    seen.add(url.pathname);
+    const segments = url.pathname.split("/").filter(Boolean);
+    const section = `${segments[0] ?? ""}${segments.length > 1 ? "/*" : ""}`;
+    groups.set(section, [...(groups.get(section) ?? []), url]);
+  }
+  const rank = ([first]: URL[]) =>
+    (priority.test(first!.pathname) ? 0 : 10) +
+    first!.pathname.split("/").length;
+  const ordered = [...groups.values()].sort((a, b) => rank(a) - rank(b));
+  const chosen = [start];
+  for (let round = 0; chosen.length < limit; round++) {
+    const next = ordered.flatMap((list) => list[round] ?? []);
+    if (!next.length) break;
+    chosen.push(...next.slice(0, limit - chosen.length));
+  }
+  return chosen.slice(0, limit);
+}

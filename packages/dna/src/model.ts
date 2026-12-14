@@ -1,0 +1,161 @@
+import { z } from "zod";
+
+export const colorRoles = [
+  "background",
+  "surface",
+  "text",
+  "muted",
+  "accent",
+  "accent-text",
+  "accent-alt",
+  "border",
+  "other",
+] as const;
+export type ColorRole = (typeof colorRoles)[number];
+
+const colorSchema = z.object({
+  hex: z.string().regex(/^#[\da-f]{6}$/),
+  role: z.enum(colorRoles),
+  uses: z.number(),
+});
+const typeStepSchema = z.object({
+  role: z.string(),
+  size: z.number(),
+  lineHeight: z.number().nullable(),
+  weight: z.number(),
+  letterSpacing: z.string(),
+  transform: z.string(),
+});
+const record = z.record(z.string(), z.string());
+
+const colorSectionSchema = z.object({
+  colors: z.array(colorSchema),
+  gradients: z.array(z.string()),
+  dark: z.array(colorSchema).nullable(),
+});
+const typographySchema = z.object({
+  families: z.array(
+    z.object({
+      role: z.enum(["body", "heading", "mono"]),
+      name: z.string(),
+      stack: z.string(),
+    }),
+  ),
+  scale: z.array(typeStepSchema),
+  mobileScale: z.array(typeStepSchema),
+  weights: z.array(z.number()),
+});
+const spacingSchema = z.object({
+  base: z.number(),
+  scale: z.array(z.number()),
+  gap: z.number(),
+  sectionPadding: z.number(),
+  containerWidth: z.number().nullable(),
+  columns: z.array(z.number()),
+  grid: z.number(),
+  flex: z.number(),
+  header: z.object({ position: z.string(), height: z.number() }).nullable(),
+});
+const shapeSchema = z.object({
+  radii: z.array(z.number()),
+  controlRadius: z.number(),
+  cardRadius: z.number(),
+  pill: z.boolean(),
+  shadows: z.array(z.string()),
+  depth: z.enum(["flat", "borders", "shadows", "borders-and-shadows"]),
+  backdropBlur: z.boolean(),
+});
+const componentSectionSchema = z.object({
+  components: z.array(
+    z.object({
+      kind: z.string(),
+      count: z.number(),
+      variants: z.array(z.object({ count: z.number(), style: record })),
+    }),
+  ),
+  states: z.array(
+    z.object({
+      state: z.string(),
+      selector: z.string(),
+      declarations: z.string(),
+    }),
+  ),
+});
+const motionSchema = z.object({
+  durations: z.array(z.number()),
+  easings: z.array(z.string()),
+  properties: z.array(z.string()),
+  keyframes: z.array(z.string()),
+  reducedMotion: z.boolean(),
+});
+const responsiveSchema = z.object({
+  breakpoints: z.array(z.number()),
+  fluidType: z.boolean(),
+  containerQueries: z.boolean(),
+  viewports: z.array(
+    z.object({
+      width: z.number(),
+      headingSize: z.number().nullable(),
+      bodySize: z.number().nullable(),
+      sidePadding: z.number().nullable(),
+      maxColumns: z.number(),
+      navLinks: z.number(),
+      menuButton: z.boolean(),
+      horizontalScroll: z.boolean(),
+    }),
+  ),
+});
+const voiceSchema = z.object({
+  headlines: z.array(z.string()),
+  actions: z.array(z.string()),
+  casing: z.enum(["sentence", "title", "upper", "lower", "mixed"]),
+  wordsPerSentence: z.number(),
+  person: z.enum(["you", "we", "both", "neutral"]),
+});
+const accessibilitySchema = z.object({
+  contrastChecked: z.number(),
+  contrastFailures: z.number(),
+  focusStyles: z.boolean(),
+  imagesMissingAlt: z.number(),
+  images: z.number(),
+  landmarks: z.array(z.string()),
+});
+
+export const siteDnaSchema = z.object({
+  schemaVersion: z.literal("1"),
+  sourceUrl: z.string(),
+  title: z.string(),
+  description: z.string(),
+  capturedAt: z.string(),
+  color: colorSectionSchema,
+  typography: typographySchema,
+  spacing: spacingSchema,
+  shape: shapeSchema,
+  components: componentSectionSchema,
+  motion: motionSchema,
+  responsive: responsiveSchema,
+  voice: voiceSchema,
+  accessibility: accessibilitySchema,
+  variables: record,
+  pages: z.array(
+    z.object({
+      path: z.string(),
+      title: z.string(),
+      sections: z.array(z.string()),
+    }),
+  ),
+  coverage: z.object({
+    discovered: z.number(),
+    scanned: z.number(),
+    fromSitemap: z.number(),
+    notes: z.array(z.string()),
+  }),
+  screenshots: z.array(
+    z.object({ file: z.string(), path: z.string(), width: z.number() }),
+  ),
+  /** Set on mashups: which scan each part came from. */
+  provenance: record.nullable(),
+});
+export type SiteDna = z.infer<typeof siteDnaSchema>;
+export type TypeStep = z.infer<typeof typeStepSchema>;
+export type DnaColor = z.infer<typeof colorSchema>;
