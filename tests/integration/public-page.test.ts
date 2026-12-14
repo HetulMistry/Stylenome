@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { withPublicPage } from "@stylenome/browser";
+import { withRevealedPage } from "@stylenome/core";
 import { computedStyles } from "@stylenome/extractor";
 import { generate } from "@stylenome/generator";
 import { resolvePublicDestination } from "@stylenome/security";
@@ -48,7 +48,7 @@ afterAll(() => {
 });
 
 it("scans a page over the network while its private subresources stay blocked", async () => {
-  const { snapshot } = await withPublicPage(
+  const { snapshot } = await withRevealedPage(
     "http://site.test/",
     (page) =>
       computedStyles.extract(page, { sourceUrl: page.url(), signal: signal() }),
@@ -57,14 +57,14 @@ it("scans a page over the network while its private subresources stay blocked", 
   );
   const system = generate(snapshot, "page-design-observations");
   expect(snapshot.metadata.title).toBe("Controlled site");
-  // The inline script would have changed this color.
-  expect(system.colors[0]?.value).toBe("#010203");
+  // Page scripts run, so the color set by the inline script is the one read.
+  expect(system.colors[0]?.value).toBe("#090909");
   expect(privateHits).toBe(0);
 });
 
 it.each(["redirect", "missing"])("rejects a %s response", async (path) => {
   await expect(
-    withPublicPage(
+    withRevealedPage(
       `http://site.test/${path}`,
       async () => undefined,
       signal(),
@@ -78,7 +78,7 @@ it.each(["redirect", "missing"])("rejects a %s response", async (path) => {
 
 it("blocks direct navigation to a loopback service", async () => {
   await expect(
-    withPublicPage(privateUrl(), async () => undefined, signal()),
+    withRevealedPage(privateUrl(), async () => undefined, signal()),
   ).rejects.toMatchObject({ code: "PAGE_UNAVAILABLE" });
   expect(privateHits).toBe(0);
 });

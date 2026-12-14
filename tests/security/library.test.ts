@@ -166,3 +166,45 @@ it("keeps each account's designs private but shares them by link", async () => {
   expect((await call(`/library/${id}/delete`, owner, {})).statusCode).toBe(200);
   expect((await call(`/dna/${id}/DESIGN.md`)).statusCode).toBe(404);
 });
+
+it("saves the website text when asked and keeps it if the crawl stops", async () => {
+  const withText = await Library.open({
+    root: join(root, "text"),
+    publicUrl: "http://127.0.0.1:4000",
+    scan: async () => ({ dna, shots: [] }),
+    scrape: async ({ onPage }) => {
+      await onPage(
+        {
+          url: "https://example.com/",
+          status: 200,
+          title: "Home",
+          language: "en",
+          lines: ["Every word"],
+          attributes: [],
+          meta: [],
+          structured: [],
+          links: [],
+          recorded: [],
+          canvases: 0,
+          images: 0,
+        },
+        { server: "", rendered: "" },
+      );
+      throw new Error("Connection lost");
+    },
+    onError: () => undefined,
+  });
+  const user = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
+  const { id } = await withText.createScan(
+    user,
+    "https://example.com/",
+    1,
+    true,
+  );
+  await withText.idle();
+
+  expect(withText.detail(user, id).content).toContain(`/dna/${id}/CONTENT.md`);
+  const text = String(await withText.content(id));
+  expect(text).toContain("Every word");
+  expect(text).toContain("stopped early");
+});
