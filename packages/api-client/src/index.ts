@@ -1,18 +1,40 @@
 import type {
   ApiError,
-  RecentScan,
+  LibraryItem,
   ScanSummary,
   SessionState,
 } from "@stylenome/contracts";
 import type { DesignSystem } from "@stylenome/design-schema";
 
 export type {
-  RecentScan,
+  LibraryItem,
   ScanStatus,
   ScanSummary,
   SessionState,
 } from "@stylenome/contracts";
 export type { DesignSystem, Observation } from "@stylenome/design-schema";
+
+export interface LibraryDetail extends LibraryItem {
+  /** The design file as Markdown. */
+  markdown: string | null;
+  principles: {
+    summary: string;
+    design: { name: string; rule: string; evidence: string }[];
+    ux: { name: string; rule: string; evidence: string }[];
+  } | null;
+  colors: { hex: string; role: string }[];
+  type: { role: string; size: number; weight: number }[];
+  pages: { path: string; sections: string[] }[];
+  screenshots: { url: string; path: string; width: number }[];
+  coverage: { discovered: number; scanned: number; notes: string[] } | null;
+  provenance: Record<string, string> | null;
+}
+export interface MashupRequest {
+  name: string;
+  sources: Record<string, string>;
+  accent?: string;
+  hueShift?: number;
+}
 
 export class ApiRequestError extends Error {
   constructor(
@@ -61,11 +83,20 @@ export function createApiClient(origin: string) {
       call<DesignSystem>(`/scans/${id}/artifacts/json`),
     artifactUrl,
     session: () => call<SessionState>("/auth/session"),
-    register: (email: string, password: string) =>
-      post("/auth/register", { email, password }),
+    register: (name: string, email: string, password: string) =>
+      post("/auth/register", { name, email, password }),
     login: (email: string, password: string) =>
       post("/auth/login", { email, password }),
     logout: () => call("/auth/logout", { method: "POST" }),
-    recentScans: () => call<RecentScan[]>("/scans"),
+    library: () => call<LibraryItem[]>("/library"),
+    libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
+    scanSite: (url: string, maxPages: number) =>
+      post<LibraryItem>("/library/scans", { url, maxPages }),
+    updateItem: (id: string, change: { name?: string; saved?: boolean }) =>
+      post<LibraryItem>(`/library/${id}`, change),
+    deleteItem: (id: string) =>
+      call(`/library/${id}/delete`, { method: "POST" }),
+    createMashup: (request: MashupRequest) =>
+      post<LibraryItem>("/library/mashups", request),
   };
 }
