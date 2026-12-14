@@ -17,6 +17,8 @@ import type { Database, ScanRecord } from "@stylenome/database";
 import { DomainError } from "@stylenome/errors";
 import { authRoutes } from "./auth.js";
 import type { AuthOptions } from "./auth.js";
+import { libraryRoutes } from "./library-routes.js";
+import type { Library } from "./library.js";
 import type { StorageProvider } from "@stylenome/storage";
 
 export type DatabasePort = Pick<
@@ -36,6 +38,7 @@ export async function createApp({
   resolveTarget = async (url) => resolveFixture(url).url,
   storage,
   auth,
+  library,
 }: {
   db: DatabasePort;
   enqueue: Parameters<Database["createScan"]>[1];
@@ -47,6 +50,8 @@ export async function createApp({
   storage?: Pick<StorageProvider, "get">;
   /** Adds login routes and requires a session to list projects and scans. */
   auth?: AuthOptions;
+  /** Adds saved site scans, design files and mashups. Needs auth. */
+  library?: Library;
 }) {
   const app = Fastify({
     bodyLimit: 16_384,
@@ -234,6 +239,10 @@ export async function createApp({
   );
 
   if (auth) await app.register(authRoutes(auth, origin), { prefix });
+  if (auth && library)
+    await app.register(libraryRoutes(library, auth.account, origin), {
+      prefix,
+    });
 
   if (storage) {
     const artifact = scanId.extend({ format: z.enum(["json", "css", "png"]) });

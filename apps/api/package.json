@@ -25,6 +25,7 @@
     "@stylenome/errors": "workspace:*",
     "@stylenome/logger": "workspace:*",
     "@stylenome/security": "workspace:*",
-    "@stylenome/storage": "workspace:*"
+    "@stylenome/storage": "workspace:*",
+    "@stylenome/dna": "workspace:*"
   }
 }

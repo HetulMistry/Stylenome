@@ -1,12 +1,13 @@
 import { join } from "node:path";
 import { loadConfig } from "@stylenome/config";
 import { fixtureUrl } from "@stylenome/contracts";
-import { scanPage } from "@stylenome/core";
+import { scanPage, scanSite } from "@stylenome/core";
 import { createLogger } from "@stylenome/logger";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import { LocalStorage } from "@stylenome/storage";
 import { createApp } from "./app.js";
-import { LocalAccount } from "./auth.js";
+import { LocalAccounts } from "./auth.js";
+import { Library } from "./library.js";
 import { MemoryStore } from "./memory.js";
 
 // Single-operator mode: no PostgreSQL or worker, and public pages are allowed.
@@ -20,12 +21,30 @@ const db = new MemoryStore(
     scanPage({ id, url, storage, progress, signal: stopping.signal }),
   (err, scanId) => logger.error({ err, scanId }, "Scan failed"),
 );
+const account = await LocalAccounts.open(config.STORAGE_ROOT);
+// A known test login for development. Never seeded in production.
+if (
+  process.env.NODE_ENV !== "production" &&
+  process.env.STYLENOME_DEV_LOGIN !== "false"
+)
+  await account.seedDevLogin();
+const library = await Library.open({
+  root: join(config.STORAGE_ROOT, "library"),
+  publicUrl:
+    process.env.STYLENOME_PUBLIC_URL ??
+    `http://127.0.0.1:${config.STYLENOME_API_PORT}`,
+  scan: (options) =>
+    scanSite({
+      ...options,
+      signal: AbortSignal.any([options.signal, stopping.signal]),
+    }),
+  onError: (err, id) => logger.error({ err, id }, "Site scan failed"),
+});
+
 const app = await createApp({
   db,
-  auth: {
-    account: await LocalAccount.open(join(config.STORAGE_ROOT, "account.json")),
-    recentScans: () => db.recentScans(),
-  },
+  auth: { account },
+  library,
   enqueue: async () => null,
   origin: config.STYLENOME_WEB_ORIGIN,
   loggerInstance: logger,

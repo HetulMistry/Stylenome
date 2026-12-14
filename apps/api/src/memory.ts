@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { RecentScan } from "@stylenome/contracts";
 import type { scanPage } from "@stylenome/core";
 import { DomainError } from "@stylenome/errors";
 import type { DatabasePort } from "./app.js";
@@ -71,19 +70,6 @@ export class MemoryStore implements DatabasePort {
 
   async getScan(id: string) {
     return this.scans.get(id);
-  }
-
-  recentScans(): RecentScan[] {
-    return [...this.scans.values()]
-      .reverse()
-      .slice(0, 50)
-      .map(({ id, projectId, status, failure, createdAt }) => ({
-        id,
-        status,
-        failure,
-        url: this.projects.get(projectId)?.url ?? "",
-        createdAt: createdAt.toISOString(),
-      }));
   }
 
   private async process(scan: Scan, url: string) {
