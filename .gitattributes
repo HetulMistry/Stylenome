@@ -2,3 +2,4 @@
 *.sh text eol=lf
 /.husky/* text eol=lf
 *.Dockerfile text eol=lf
+/apps/web/.agents/skills/** -text

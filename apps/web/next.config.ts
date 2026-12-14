@@ -13,5 +13,5 @@ apiOriginSchema.parse(
   process.env.NEXT_PUBLIC_STYLENOME_API_URL ?? defaultApiOrigin,
 );
 
-const config: NextConfig = { poweredByHeader: false };
+const config: NextConfig = { poweredByHeader: false, devIndicators: false };
 export default config;

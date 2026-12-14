@@ -11,6 +11,7 @@ export default [
       "data/**",
       "playwright-report/**",
       "test-results/**",
+      "apps/web/.agents/skills/**",
     ],
   },
   {

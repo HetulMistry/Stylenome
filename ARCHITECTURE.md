@@ -4,7 +4,7 @@ Stylenome uses a TypeScript monorepo with a modular application and a separate w
 
 ```mermaid
 flowchart TD
-  Web["Web placeholder"] -.-> API["Fastify API"]
+  Web["Web landing page"] -.-> API["Fastify API"]
   API --> DB["PostgreSQL and pg-boss"]
   DB --> Worker["Worker"]
   CLI["Standalone CLI"] --> Core["Fixture scan pipeline"]

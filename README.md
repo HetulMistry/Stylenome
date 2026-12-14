@@ -16,7 +16,9 @@ pnpm db:migrate
 pnpm dev
 ```
 
-The web placeholder listens on [port 3000](http://127.0.0.1:3000). The API provides [readiness](http://127.0.0.1:4000/ready) and [OpenAPI JSON](http://127.0.0.1:4000/api/v1/openapi.json). The web app is a placeholder pending design resources. For development without Compose, set `DATABASE_URL` in `.env` and run the same migration against that database.
+The landing page is available on [port 3000](http://127.0.0.1:3000). The API provides [readiness](http://127.0.0.1:4000/ready) and [OpenAPI JSON](http://127.0.0.1:4000/api/v1/openapi.json). The interactive report uses a static selection of colors and type from the bundled fixture. Select a swatch, font or size to inspect its CSS and copy the value. Export CSS downloads the color variables. For development without Compose, set `DATABASE_URL` in `.env` and run the same migration against that database.
+
+To start just the landing page after installing dependencies, run `pnpm exec turbo run dev --filter=@stylenome/web`. This builds the shared packages first. The sample requires no API or database.
 
 ## Run a fixture scan without PostgreSQL
 
@@ -37,7 +39,7 @@ Run `pnpm install` and retain the generated lockfile before building the contain
 
 | Area                    | Responsibility                                                      |
 | ----------------------- | ------------------------------------------------------------------- |
-| `apps/web`              | Next.js placeholder with Tailwind and TanStack Query                |
+| `apps/web`              | Next.js landing page and interactive fixture report                 |
 | `apps/api`              | Fastify project and scan endpoints, request validation, and OpenAPI |
 | `apps/worker`           | PostgreSQL-backed fixture execution                                 |
 | `apps/cli`              | Standalone fixture analysis and artifact access                     |
