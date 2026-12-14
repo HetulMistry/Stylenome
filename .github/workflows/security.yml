@@ -7,7 +7,8 @@ permissions:
   contents: read
 jobs:
   audit:
-    runs-on: ubuntu-24.04
+    # Ubuntu 24.04 blocks the user namespaces that the Chromium sandbox needs.
+    runs-on: ubuntu-22.04
     env:
       HUSKY: 0
     steps:
@@ -19,6 +20,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit --audit-level high
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:security
   secrets:
     runs-on: ubuntu-24.04
