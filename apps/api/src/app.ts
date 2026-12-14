@@ -11,38 +11,53 @@ import {
   scanInput,
   version,
 } from "@stylenome/contracts";
+import type { PageQuery } from "@stylenome/contracts";
 import { resolveFixture } from "@stylenome/crawler";
-import type { Database } from "@stylenome/database";
+import type { Database, ScanRecord } from "@stylenome/database";
 import { DomainError } from "@stylenome/errors";
+import { authRoutes } from "./auth.js";
+import type { AuthOptions } from "./auth.js";
+import type { StorageProvider } from "@stylenome/storage";
 
-type DatabasePort = Pick<
+export type DatabasePort = Pick<
   Database,
-  | "ready"
-  | "addProject"
-  | "listProjects"
-  | "getProject"
-  | "createScan"
-  | "listScans"
-  | "getScan"
->;
+  "ready" | "addProject" | "getProject" | "createScan" | "getScan"
+> & {
+  listProjects(page: PageQuery): PromiseLike<Project[]>;
+  listScans(projectId: string, page: PageQuery): PromiseLike<ScanRecord[]>;
+};
+type Project = Awaited<ReturnType<Database["addProject"]>>;
 
 export async function createApp({
   db,
   enqueue,
   origin,
   loggerInstance,
+  resolveTarget = async (url) => resolveFixture(url).url,
+  storage,
+  auth,
 }: {
   db: DatabasePort;
   enqueue: Parameters<Database["createScan"]>[1];
   origin: string;
   loggerInstance?: FastifyServerOptions["loggerInstance"];
+  /** Accepts a submitted URL. Only the bundled fixture is allowed by default. */
+  resolveTarget?: (url: string) => Promise<string>;
+  /** Serves artifact contents when provided. */
+  storage?: Pick<StorageProvider, "get">;
+  /** Adds login routes and requires a session to list projects and scans. */
+  auth?: AuthOptions;
 }) {
   const app = Fastify({
     bodyLimit: 16_384,
     ajv: { customOptions: { removeAdditional: false } },
     ...(loggerInstance ? { loggerInstance } : {}),
   });
-  await app.register(cors, { origin, methods: ["GET", "POST"] });
+  await app.register(cors, {
+    origin,
+    methods: ["GET", "POST"],
+    credentials: auth !== undefined,
+  });
   await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
   await app.register(swagger, {
     openapi: { info: { title: "Stylenome", version } },
@@ -131,7 +146,7 @@ export async function createApp({
     `${prefix}/projects`,
     {
       schema: {
-        summary: "Create a fixture project",
+        summary: "Create a project",
         body: z.toJSONSchema(projectInput, { io: "input", target: "draft-7" }),
       },
     },
@@ -139,13 +154,14 @@ export async function createApp({
       const { name, url } = projectInput.parse(request.body);
       return reply
         .code(201)
-        .send(await db.addProject({ name, url: resolveFixture(url).url }));
+        .send(await db.addProject({ name, url: await resolveTarget(url) }));
     },
   );
   app.get(
     `${prefix}/projects`,
     { schema: { summary: "List projects" } },
     async (request) => {
+      auth?.account.require(request.headers.cookie);
       return db.listProjects(pageQuery.parse(request.query));
     },
   );
@@ -170,7 +186,7 @@ export async function createApp({
     `${prefix}/projects/:projectId/scans`,
     {
       schema: {
-        summary: "Queue a fixture scan",
+        summary: "Queue a scan",
         params: z.toJSONSchema(projectId, { target: "draft-7" }),
         body: z.toJSONSchema(scanInput, { io: "input", target: "draft-7" }),
       },
@@ -182,7 +198,7 @@ export async function createApp({
       const project = await db.getProject(id);
       if (!project)
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
-      resolveFixture(project.url);
+      await resolveTarget(project.url);
       return reply.code(202).send(await db.createScan(id, enqueue));
     },
   );
@@ -195,6 +211,7 @@ export async function createApp({
       },
     },
     async (request) => {
+      auth?.account.require(request.headers.cookie);
       const id = projectId.parse(request.params).projectId;
       if (!(await db.getProject(id)))
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
@@ -215,6 +232,39 @@ export async function createApp({
       return scan;
     },
   );
+
+  if (auth) await app.register(authRoutes(auth, origin), { prefix });
+
+  if (storage) {
+    const artifact = scanId.extend({ format: z.enum(["json", "css", "png"]) });
+    app.get(
+      `${prefix}/scans/:scanId/artifacts/:format`,
+      {
+        schema: {
+          summary: "Download a scan artifact",
+          params: z.toJSONSchema(artifact, { target: "draft-7" }),
+        },
+      },
+      async (request, reply) => {
+        const { scanId: id, format } = artifact.parse(request.params);
+        const found = (await db.getScan(id))?.artifacts.find(
+          ({ key }) => key === `${id}.${format}`,
+        );
+        if (!found)
+          throw new DomainError("NOT_FOUND", "Artifact not found.", 404);
+        return reply
+          .type(found.contentType)
+          .header("x-content-type-options", "nosniff")
+          .header(
+            "content-disposition",
+            format === "png"
+              ? "inline"
+              : `attachment; filename="stylenome.${format}"`,
+          )
+          .send(await storage.get(found.key));
+      },
+    );
+  }
 
   return app;
 }
