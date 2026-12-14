@@ -3,3 +3,12 @@
 This project uses third-party dependencies that retain their own licenses. Direct runtime projects use MIT (Next.js, React, Tailwind CSS, TanStack Query, Fastify and its plugins, Zod, Cheerio, ipaddr.js, Pino, Drizzle ORM, node-postgres, pg-boss) or Apache-2.0 (Playwright). Chromium and operating-system packages carry their own notices. PostgreSQL uses the PostgreSQL License. Browser binaries are obtained through Playwright during installation and are not tracked in the repository.
 
 Audit the resolved dependency graph after generating the lockfile. Use package license metadata and bundled license files to verify redistribution obligations before packaging. Retain provenance and original license information for any future third-party site assets, fonts, or model weights.
+
+## Landing page
+
+The web app uses the shadcn/ui button pattern (MIT), Class Variance Authority (Apache-2.0), Lucide React (ISC, with Feather-derived icons under MIT), and a locally served copy of Geist via Fontsource (SIL Open Font License 1.1). See the [Geist license](apps/web/public/geist-license.txt). The GitHub mark links to the project repository.
+
+## Frontend review tools
+
+- Unslop by Damir Sokolovsky is bundled for development under [CC BY 4.0](apps/web/.agents/skills/unslop/LICENSE). [Pinned upstream source](https://github.com/heydamir/unslop/tree/896748a3220f50b16070b065941d9abba9e9b4f3/skills/unslop).
+- Unslop Anything by Erkam Yaman is bundled for development under the [MIT License](apps/web/.agents/skills/unslop-anything/LICENSE). [Pinned upstream source](https://github.com/erkamyaman/unslop-anything/tree/71b4bbdb658120789fca725e68675f0f137b3aab/skills/unslop-anything).
