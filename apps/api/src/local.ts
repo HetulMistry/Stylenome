@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { loadConfig } from "@stylenome/config";
 import { fixtureUrl } from "@stylenome/contracts";
-import { scanPage, scanSite } from "@stylenome/core";
+import { scanPage, scanSite, scrapeSite } from "@stylenome/core";
 import { createLogger } from "@stylenome/logger";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import { LocalStorage } from "@stylenome/storage";
@@ -37,6 +37,11 @@ const library = await Library.open({
     scanSite({
       ...options,
       signal: AbortSignal.any([options.signal, stopping.signal]),
+    }),
+  scrape: (options) =>
+    scrapeSite({
+      ...options,
+      signal: AbortSignal.any([options.signal!, stopping.signal]),
     }),
   onError: (err, id) => logger.error({ err, id }, "Site scan failed"),
 });

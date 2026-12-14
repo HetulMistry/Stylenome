@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  appendFile,
   mkdir,
   readdir,
   readFile,
@@ -10,7 +11,8 @@ import {
 import { join } from "node:path";
 import { z } from "zod";
 import type { LibraryItem, mashupInput } from "@stylenome/contracts";
-import type { scanSite } from "@stylenome/core";
+import { contentNotice, renderPage, renderReport } from "@stylenome/core";
+import type { scanSite, scrapeSite } from "@stylenome/core";
 import {
   aspects,
   mashup,
@@ -31,6 +33,7 @@ const storedSchema = z.object({
   failure: z.string().nullable(),
   saved: z.boolean(),
   createdAt: z.string(),
+  content: z.boolean().default(false),
 });
 type Stored = z.infer<typeof storedSchema>;
 interface Entry {
@@ -47,6 +50,14 @@ type Scan = (options: {
   progress: NonNullable<Parameters<typeof scanSite>[0]["progress"]>;
 }) => ReturnType<typeof scanSite>;
 
+type Scrape = (
+  options: Pick<
+    Parameters<typeof scrapeSite>[0],
+    "url" | "signal" | "onPage" | "progress"
+  >,
+) => ReturnType<typeof scrapeSite>;
+
+const contentFile = "content.md";
 const shotPattern = /^\d{1,2}-\d{3,4}\.jpg$/;
 const activePerUser = 3;
 
@@ -63,6 +74,7 @@ export class Library {
       root: string;
       publicUrl: string;
       scan: Scan;
+      scrape?: Scrape;
       onError: (error: unknown, id: string) => void;
     },
   ) {}
@@ -109,6 +121,10 @@ export class Library {
     const { dna } = entry;
     return {
       ...this.summary(entry),
+      content:
+        entry.item.content && entry.item.status === "completed"
+          ? `${this.base(id)}/CONTENT.md`
+          : null,
       markdown: dna && this.markdown(id),
       principles: dna && principles(dna),
       colors: dna?.color.colors.map(({ hex, role }) => ({ hex, role })) ?? [],
@@ -130,7 +146,12 @@ export class Library {
     };
   }
 
-  async createScan(userId: string, url: string, maxPages: number) {
+  async createScan(
+    userId: string,
+    url: string,
+    maxPages: number,
+    fullText = false,
+  ) {
     const active = [...this.entries.values()].filter(
       ({ item }) =>
         item.userId === userId &&
@@ -148,6 +169,7 @@ export class Library {
       url,
       status: "queued",
       saved: false,
+      content: fullText && Boolean(this.options.scrape),
     });
     const abort = new AbortController();
     entry.abort = abort;
@@ -181,6 +203,7 @@ export class Library {
       url: null,
       status: "completed",
       saved: true,
+      content: false,
     });
     entry.dna = dna;
     await this.write(entry.item.id, "dna.json", JSON.stringify(dna));
@@ -214,6 +237,20 @@ export class Library {
     const dna = this.entries.get(id)?.dna;
     if (!dna) throw new DomainError("NOT_FOUND", "Design not found.", 404);
     return renderDna(dna, { screenshotBase: `${this.base(id)}/shots` });
+  }
+
+  /** Every page of text from the site, behind the same kind of share link. */
+  async content(id: string) {
+    const entry = this.entries.get(id);
+    const missing = () =>
+      new DomainError("NOT_FOUND", "Website text not found.", 404);
+    if (!entry?.item.content || entry.item.status !== "completed")
+      throw missing();
+    return readFile(join(this.options.root, entry.item.id, contentFile)).catch(
+      () => {
+        throw missing();
+      },
+    );
   }
 
   async screenshot(id: string, file: string) {
@@ -266,7 +303,10 @@ export class Library {
 
   private async create(
     userId: string,
-    item: Pick<Stored, "kind" | "name" | "url" | "status" | "saved">,
+    item: Pick<
+      Stored,
+      "kind" | "name" | "url" | "status" | "saved" | "content"
+    >,
   ) {
     const entry: Entry = {
       item: {
@@ -303,6 +343,8 @@ export class Library {
       for (const { file, bytes } of shots)
         if (shotPattern.test(file)) await this.write(item.id, file, bytes);
       await this.write(item.id, "dna.json", JSON.stringify(dna));
+      if (item.content) await this.saveContent(entry, signal);
+      if (!live()) return await this.discard(item.id);
       entry.dna = dna;
       item.status = "completed";
     } catch (error) {
@@ -317,11 +359,42 @@ export class Library {
     entry.progress = null;
     // Deleted while files were being written: clean up what was left behind.
     if (live()) await this.save(item).catch(() => {});
-    else
-      await rm(join(this.options.root, item.id), {
-        recursive: true,
-        force: true,
+    else await this.discard(item.id);
+  }
+
+  private discard(id: string) {
+    return rm(join(this.options.root, id), { recursive: true, force: true });
+  }
+
+  /** A crawl that stops early still leaves what it read, and says so. */
+  private async saveContent(entry: Entry, signal: AbortSignal) {
+    const { item } = entry;
+    const file = join(this.options.root, item.id, contentFile);
+    await writeFile(file, `# ${item.url}\n\n${contentNotice}\n\n`, {
+      mode: 0o600,
+    });
+    try {
+      const report = await this.options.scrape!({
+        url: item.url!,
+        signal,
+        onPage: (page) => appendFile(file, `${renderPage(page)}\n`),
+        progress: ({ url, read }) => {
+          entry.progress = {
+            step: `Saving text from ${new URL(url).pathname}`,
+            scanned: read,
+            total: 500,
+          };
+        },
       });
+      await appendFile(file, renderReport(report));
+    } catch (error) {
+      if (!this.entries.has(item.id)) return;
+      this.options.onError(error, item.id);
+      await appendFile(
+        file,
+        "## Incomplete\n\nReading the website stopped early. Pages may be missing.\n",
+      );
+    }
   }
 
   private save(item: Stored) {

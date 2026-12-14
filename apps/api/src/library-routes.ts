@@ -48,12 +48,12 @@ export function libraryRoutes(
       },
       async (request, reply) => {
         const userId = user(request);
-        const { url, maxPages } = siteScanInput.parse(request.body);
+        const { url, maxPages, fullText } = siteScanInput.parse(request.body);
         const { href } = normalizeUrl(url);
         await check(href);
         return reply
           .code(202)
-          .send(await library.createScan(userId, href, maxPages));
+          .send(await library.createScan(userId, href, maxPages, fullText));
       },
     );
     app.post(
@@ -94,6 +94,23 @@ export function libraryRoutes(
     );
 
     // Share links: no login, so that a coding agent can read them.
+    app.get(
+      "/dna/:id/CONTENT.md",
+      { schema: { summary: "Read all text of a scanned website" } },
+      async (request, reply) => {
+        const { id } = params.parse(request.params);
+        const download =
+          (request.query as { download?: string }).download !== undefined;
+        return reply
+          .type("text/markdown; charset=utf-8")
+          .header("x-content-type-options", "nosniff")
+          .header(
+            "content-disposition",
+            `${download ? "attachment" : "inline"}; filename="CONTENT.md"`,
+          )
+          .send(await library.content(id));
+      },
+    );
     app.get(
       "/dna/:id/:file",
       { schema: { summary: "Read a design file" } },
