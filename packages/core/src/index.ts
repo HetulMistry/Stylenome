@@ -92,3 +92,6 @@ async function runScan(
     throw error;
   }
 }
+
+export { maxSitePages, scanSite } from "./site.js";
+export type { SiteProgress, SiteScanOptions } from "./site.js";
