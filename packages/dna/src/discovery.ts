@@ -90,6 +90,25 @@ export function sitePage(input: string, origin: URL): URL | null {
   return url;
 }
 
+const tracking = /^(utm_\w+|fbclid|gclid|msclkid|mc_cid|mc_eid|ref|_ga)$/i;
+
+/**
+ * Like sitePage, but keeps what can select different content: the query, and a
+ * "#/" route. Tracking parameters are dropped.
+ */
+export function contentPage(input: string, origin: URL): URL | null {
+  const page = sitePage(input, origin);
+  if (!page) return null;
+  const source = new URL(input, origin);
+  for (const [key, value] of [...source.searchParams].sort()) {
+    if (/(log-?out|sign-?out|unsubscribe|delete|remove)/i.test(key + value))
+      return null;
+    if (!tracking.test(key)) page.searchParams.append(key, value);
+  }
+  if (/^#!?\//.test(source.hash)) page.hash = source.hash;
+  return page;
+}
+
 /** Public pages that are often left out of navigation and sitemaps. */
 export const commonPaths = [
   "/pricing",
