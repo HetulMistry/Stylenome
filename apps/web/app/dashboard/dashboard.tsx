@@ -3,11 +3,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, type LibraryItem } from "@stylenome/api-client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
+import type { MenuHandle } from "../ui/menu";
 import { Select } from "../ui/select";
+import { CardMenu } from "./card-menu";
 import { Mashup } from "./mashup";
 import { useRequiredSession } from "./session";
 import { date, DeleteButton, Helix, Palette } from "./shared";
@@ -73,6 +76,7 @@ function NewScan() {
   const client = useQueryClient();
   const [url, setUrl] = useState("");
   const [pages, setPages] = useState(12);
+  const [fullText, setFullText] = useState(true);
   const scan = useMutation({
     mutationFn: () => {
       const value = url.trim();
@@ -86,7 +90,7 @@ function NewScan() {
           },
           400,
         );
-      return api.scanSite(target, pages);
+      return api.scanSite(target, pages, fullText);
     },
     onSuccess: () => {
       setUrl("");
@@ -127,6 +131,14 @@ function NewScan() {
           Scan website
         </Button>
       </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={fullText}
+          onChange={(event) => setFullText(event.target.checked)}
+        />
+        Also save all text from every page (takes longer)
+      </label>
       <p id="site-status" role="status" data-failed={scan.isError}>
         {scan.error
           ? explain(scan.error)
@@ -193,6 +205,15 @@ function History({ items }: { items: LibraryItem[] }) {
 
 function Saved({ items }: { items: LibraryItem[] }) {
   const [filter, setFilter] = useState("");
+  const menu = useRef<MenuHandle>(null);
+  const [target, setTarget] = useState<LibraryItem>();
+  function openMenu(event: MouseEvent, item: LibraryItem) {
+    // Shift with a right click always reaches the browser's menu.
+    if (event.shiftKey && event.button === 2) return;
+    event.preventDefault();
+    flushSync(() => setTarget(item));
+    menu.current?.open(event.clientX, event.clientY);
+  }
   if (!items.length)
     return (
       <p className="empty">
@@ -218,7 +239,10 @@ function Saved({ items }: { items: LibraryItem[] }) {
       <ul className="cards">
         {shown.map((item) => (
           <li key={item.id}>
-            <Link href={`/dashboard/${item.id}`}>
+            <Link
+              href={`/dashboard/${item.id}`}
+              onContextMenu={(event) => openMenu(event, item)}
+            >
               {item.thumbnail ? (
                 /* The API serves this image, outside Next.js optimization. */
                 <img src={item.thumbnail} alt="" loading="lazy" />
@@ -240,6 +264,11 @@ function Saved({ items }: { items: LibraryItem[] }) {
       >
         Combine designs
       </Link>
+      <CardMenu
+        ref={menu}
+        item={target}
+        onClose={() => menu.current?.close()}
+      />
     </>
   );
 }

@@ -8,6 +8,10 @@ export const date = new Intl.DateTimeFormat("en", {
   timeStyle: "short",
 });
 
+/** What to paste into a coding tool to build with a design. */
+export const buildPrompt = (link: string) =>
+  `Read the design file at ${link} (use curl if your web tool cannot open local addresses), open the screenshots it lists, and build me an app in this design: `;
+
 export function Helix() {
   return (
     <span className="helix" aria-hidden="true">

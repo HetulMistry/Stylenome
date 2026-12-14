@@ -1204,6 +1204,19 @@ footer .wordmark svg {
 .site-form input {
   flex-basis: 240px;
 }
+.site-form .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-weight: 400;
+}
+.site-form .check input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-accent);
+}
 .filter,
 .mashup input:not([type="checkbox"], [type="range"], [type="color"]),
 .rename input,
@@ -1283,6 +1296,69 @@ footer .wordmark svg {
   padding: 8px 12px;
   color: var(--color-muted);
 }
+/* Page actions at the pointer */
+.context-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 208px;
+  padding: 4px;
+  color: var(--color-foreground);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px var(--color-hairline);
+  font-size: 14px;
+}
+.context-menu:popover-open {
+  display: grid;
+}
+.context-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 6px;
+  text-align: left;
+}
+.context-menu [role="menuitem"]:is(:hover, :focus-visible) {
+  background: var(--color-subtle);
+}
+.context-menu [role="menuitem"]:focus-visible {
+  outline-offset: -3px;
+}
+.context-menu .lucide {
+  width: 16px;
+  height: 16px;
+  color: var(--color-muted);
+}
+.context-menu .trailing {
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+}
+.context-menu .danger,
+.context-menu .danger .lucide {
+  color: var(--color-danger);
+}
+.context-menu form {
+  display: flex;
+  gap: 4px;
+}
+.context-menu input {
+  width: 200px;
+  height: 36px;
+  padding-inline: 12px;
+  border: 1px solid var(--color-field);
+  border-radius: 6px;
+}
+.context-menu hr {
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+}
+
 /* The centered rule for the landing navigation must not apply here. */
 nav.tabs {
   position: static;
@@ -1779,7 +1855,8 @@ input[type="range"] {
   .wrap button:active:not([aria-disabled="true"]) {
     scale: 0.97;
   }
-  .select__menu {
+  .select__menu,
+  .context-menu:popover-open {
     animation: rise 180ms var(--ease-out);
   }
 

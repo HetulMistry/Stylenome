@@ -10,7 +10,7 @@ import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
-import { date, DeleteButton, Helix } from "../shared";
+import { buildPrompt, date, DeleteButton, Helix } from "../shared";
 
 const files = ["DESIGN.md", "CLAUDE.md", "AGENTS.md"];
 
@@ -142,7 +142,7 @@ function CopyButton({ label, text }: { label: string; text: string }) {
 
 function Result({ item }: { item: LibraryDetail }) {
   const link = item.link!;
-  const prompt = `Read the design file at ${link} (use curl if your web tool cannot open local addresses), open the screenshots it lists, and build me an app in this design: `;
+  const prompt = buildPrompt(link);
   const local = /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(link);
   return (
     <>
@@ -168,6 +168,14 @@ function Result({ item }: { item: LibraryDetail }) {
               <Download /> {file}
             </a>
           ))}
+          {item.content && (
+            <a
+              href={`${item.content}?download`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Download /> All website text
+            </a>
+          )}
         </div>
         {local && (
           <p>

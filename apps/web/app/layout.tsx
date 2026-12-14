@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Providers } from "./providers";
 import "@fontsource-variable/geist";
 import "./globals.css";
+import { ContextMenu } from "./ui/context-menu";
 import { themeScript } from "./ui/theme-script";
 
 export const metadata: Metadata = {
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <Providers>{children}</Providers>
+        <ContextMenu />
         <a href="#" className="to-top" aria-label="Back to top">
           ↑
         </a>

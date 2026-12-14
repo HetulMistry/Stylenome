@@ -30,6 +30,48 @@ function stored() {
   }
 }
 
+/** Flips the theme, spreading the new one out from the given point. */
+export function switchTheme(x: number, y: number) {
+  const next: Theme = current() === "dark" ? "light" : "dark";
+  const swap = () => {
+    apply(next);
+    try {
+      localStorage.setItem(themeKey, next);
+    } catch {
+      // Private browsing can disable storage. The choice lasts for the page.
+    }
+  };
+  if (
+    !document.startViewTransition ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    swap();
+    return;
+  }
+  const radius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+  document
+    .startViewTransition(swap)
+    .ready.then(() => {
+      document.documentElement.animate(
+        {
+          clipPath: [
+            `circle(0 at ${x}px ${y}px)`,
+            `circle(${radius}px at ${x}px ${y}px)`,
+          ],
+        },
+        {
+          duration: 620,
+          easing: "cubic-bezier(.65, 0, .35, 1)",
+          pseudoElement: "::view-transition-new(root)",
+        },
+      );
+    })
+    .catch(() => {});
+}
+
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, current, () => "light");
 
@@ -55,48 +97,9 @@ export function ThemeToggle() {
   }, []);
 
   function toggle(event: MouseEvent<HTMLButtonElement>) {
-    const next: Theme = current() === "dark" ? "light" : "dark";
-    const swap = () => {
-      apply(next);
-      try {
-        localStorage.setItem(themeKey, next);
-      } catch {
-        // Private browsing can disable storage. The choice lasts for the page.
-      }
-    };
-    if (
-      !document.startViewTransition ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      swap();
-      return;
-    }
     // The new theme spreads out from the button that asked for it.
     const box = event.currentTarget.getBoundingClientRect();
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    const radius = Math.hypot(
-      Math.max(x, window.innerWidth - x),
-      Math.max(y, window.innerHeight - y),
-    );
-    document
-      .startViewTransition(swap)
-      .ready.then(() => {
-        document.documentElement.animate(
-          {
-            clipPath: [
-              `circle(0 at ${x}px ${y}px)`,
-              `circle(${radius}px at ${x}px ${y}px)`,
-            ],
-          },
-          {
-            duration: 620,
-            easing: "cubic-bezier(.65, 0, .35, 1)",
-            pseudoElement: "::view-transition-new(root)",
-          },
-        );
-      })
-      .catch(() => {});
+    switchTheme(box.left + box.width / 2, box.top + box.height / 2);
   }
 
   const label = `Switch to ${theme === "dark" ? "light" : "dark"} theme`;

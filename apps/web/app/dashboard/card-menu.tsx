@@ -1,0 +1,180 @@
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { LibraryItem } from "@stylenome/api-client";
+import {
+  ArrowRight,
+  BookmarkMinus,
+  Download,
+  ExternalLink,
+  Globe,
+  Link2,
+  MessageSquareText,
+  Pencil,
+  SquareArrowOutUpRight,
+  Trash2,
+} from "lucide-react";
+import Link from "next/link";
+import { useState, type Ref } from "react";
+import { api } from "../../lib/api";
+import { explain } from "../account";
+import { Button } from "../ui/button";
+import { CopyItem, Menu, type MenuHandle } from "../ui/menu";
+import { buildPrompt } from "./shared";
+
+/** Actions for one saved design. */
+export function CardMenu({
+  ref,
+  item,
+  onClose,
+}: {
+  ref: Ref<MenuHandle>;
+  item: LibraryItem | undefined;
+  onClose: () => void;
+}) {
+  const client = useQueryClient();
+  const refresh = () => client.invalidateQueries({ queryKey: ["library"] });
+  const update = useMutation({
+    mutationFn: ({
+      id,
+      ...change
+    }: {
+      id: string;
+      name?: string;
+      saved?: boolean;
+    }) => api.updateItem(id, change),
+    onSettled: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deleteItem(id),
+    onSettled: refresh,
+  });
+  const error = update.error ?? remove.error;
+
+  return (
+    <>
+      {error && <p role="alert">{explain(error)}</p>}
+      <Menu ref={ref} label={`Actions for ${item?.name ?? "design"}`}>
+        {item && (
+          <Items
+            item={item}
+            onClose={onClose}
+            onRename={(name) => update.mutate({ id: item.id, name })}
+            onUnsave={() => update.mutate({ id: item.id, saved: false })}
+            onDelete={() => remove.mutate(item.id)}
+          />
+        )}
+      </Menu>
+    </>
+  );
+}
+
+function Items({
+  item,
+  onClose,
+  onRename,
+  onUnsave,
+  onDelete,
+}: {
+  item: LibraryItem;
+  onClose: () => void;
+  onRename: (name: string) => void;
+  onUnsave: () => void;
+  onDelete: () => void;
+}) {
+  const [renaming, setRenaming] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const { link, url } = item;
+  const page = `/dashboard/${item.id}`;
+  const then = (action: () => void) => () => {
+    onClose();
+    action();
+  };
+
+  if (renaming)
+    return (
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const name = String(
+            new FormData(event.currentTarget).get("name") ?? "",
+          ).trim();
+          onClose();
+          if (name && name !== item.name) onRename(name);
+        }}
+      >
+        <input
+          name="name"
+          aria-label="Design name"
+          defaultValue={item.name}
+          maxLength={100}
+          autoFocus
+          onFocus={(event) => event.target.select()}
+        />
+        <Button type="submit" size="sm">
+          Rename
+        </Button>
+      </form>
+    );
+
+  return (
+    <>
+      <Link href={page} role="menuitem" onClick={onClose}>
+        <ArrowRight aria-hidden="true" /> Open
+      </Link>
+      <a
+        href={page}
+        target="_blank"
+        rel="noreferrer"
+        role="menuitem"
+        onClick={onClose}
+      >
+        <SquareArrowOutUpRight aria-hidden="true" /> Open in new tab
+      </a>
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          role="menuitem"
+          onClick={onClose}
+        >
+          <Globe aria-hidden="true" /> Visit website
+          <ExternalLink aria-hidden="true" className="trailing" />
+        </a>
+      )}
+      <hr />
+      {link && (
+        <>
+          <CopyItem label="Copy design link" icon={Link2} text={() => link} />
+          <CopyItem
+            label="Copy build prompt"
+            icon={MessageSquareText}
+            text={() => buildPrompt(link)}
+          />
+          <a href={`${link}?download`} role="menuitem" onClick={onClose}>
+            <Download aria-hidden="true" /> Download DESIGN.md
+          </a>
+          <hr />
+        </>
+      )}
+      <button type="button" role="menuitem" onClick={() => setRenaming(true)}>
+        <Pencil aria-hidden="true" /> Rename
+      </button>
+      <button type="button" role="menuitem" onClick={then(onUnsave)}>
+        <BookmarkMinus aria-hidden="true" /> Remove from library
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="danger"
+        onClick={confirming ? then(onDelete) : () => setConfirming(true)}
+      >
+        <Trash2 aria-hidden="true" />
+        <span aria-live="polite">
+          {confirming ? "Confirm delete" : "Delete"}
+        </span>
+      </button>
+    </>
+  );
+}

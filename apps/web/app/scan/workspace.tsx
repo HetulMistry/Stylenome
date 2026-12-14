@@ -94,7 +94,7 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
           {failure ??
             (busy
               ? progress[status && status !== "failed" ? status : "queued"]
-              : "Reads one public page. Page scripts stay off, so sites that need JavaScript may look incomplete.")}
+              : "Reads one public page, scrolling through it so animated content appears.")}
         </p>
       </form>
       {id && system.data && !failure && (
