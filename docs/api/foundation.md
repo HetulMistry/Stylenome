@@ -21,4 +21,14 @@ Local mode also serves these routes. All but the design files and screenshots ne
 
 `STYLENOME_PUBLIC_URL` changes the address written into design links.
 
+## MCP access
+
+`/api/v1/dna/<id>/mcp` is a share link: it needs no session, and the random id is the permission. It is stateless streamable HTTP. A request is refused with `403` when its `Origin` is not the web origin (`INVALID_ORIGIN`) or its `Host` is not the loopback address or the host of `STYLENOME_PUBLIC_URL` (`INVALID_HOST`). The route allows 600 requests a minute per client. `ask_design` and `plan_screen` need a configured model, run two at a time at most, and share a limit of 20 calls a minute; beyond it they return an error result.
+
+## Accounts
+
+Five failed logins for an email lock it for five minutes (`429 TOO_MANY_ATTEMPTS`), and `login` and `register` are limited to 10 a minute per client. The session cookie is `HttpOnly` and `SameSite=Strict`, and also `Secure` when `STYLENOME_PUBLIC_URL` is HTTPS. Sessions live in memory, so restarting the API logs everyone out. Auth responses are sent with `Cache-Control: no-store`. Every non-safe request must carry the web origin.
+
+To test the MCP route by hand, see "MCP server" in the README.
+
 List endpoints accept `limit` and `offset`. The error envelope includes `code`, `message`, and `requestId`. Fetch `GET /api/v1/openapi.json` from the running API for its route and input schema.

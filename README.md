@@ -59,6 +59,18 @@ Every finished design also has an MCP server at `<link>/mcp` (the design file li
 
 With a model configured, `ask_design` and `plan_screen` also let the agent ask the model about the design; they receive the whole design file, brief included. Like the other links, the random address is the only permission, and requests from a web page of another origin are refused.
 
+**Who can reach it.** The MCP link needs no login: the random id in the address is the permission, so a coding agent can use it without a browser session. The API listens on `127.0.0.1` only, so in local mode just programs on your computer can connect, such as Claude Code or Cursor, which pass the results to their model. A hosted chat that runs in the cloud cannot reach it. Anyone who has the link can read that design, so do not share it, and do not expose the API to a network without adding real authorization first. The server also refuses requests from other web origins and, through the `Host` check, DNS-rebinding attempts, and it allows 20 AI tool calls a minute across all designs.
+
+**Try it.**
+
+1. Run `pnpm dev:local`, log in and scan a site.
+2. Copy the design's MCP link from its page. It looks like `http://127.0.0.1:4000/api/v1/dna/<id>/mcp`.
+3. Connect an agent: `claude mcp add --transport http stylenome <link>`, then ask it to call `get_design_overview` and `get_tokens`.
+4. Or inspect the tools without a model: `npx @modelcontextprotocol/inspector`, choose "Streamable HTTP" and paste the link.
+5. `pnpm test` runs `tests/security/mcp.test.ts`, which connects a real MCP client.
+
+`ask_design` and `plan_screen` appear only when `STYLENOME_AI_PROVIDER` is set.
+
 The dashboard keeps a scan history and a library of saved designs. A mashup takes color, typography, spacing, shape, components, motion, responsive behavior and voice from different scans, with an optional accent color or hue shift.
 
 Screens behind a login are not read. Only GET requests leave the scanned page, so sites that load content another way may be incomplete. Scan sites you are allowed to analyze, and give your own product its own name, copy, logo and imagery.
