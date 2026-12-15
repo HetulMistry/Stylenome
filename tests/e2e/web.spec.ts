@@ -170,14 +170,18 @@ test("a right click opens page actions", async ({ page }) => {
   await page.mouse.click(8, 600);
   await expect(menu).toBeHidden();
 
-  // A left click does nothing, and links keep the browser's own menu.
+  // A left click does nothing, and a link adds its own actions.
   await page.mouse.click(8, 300);
   await expect(menu).toBeHidden();
   await page.getByRole("link", { name: "View sample report" }).click(right);
-  await expect(menu).toBeHidden();
+  await expect(
+    page.getByRole("menuitem", { name: "Open link in new tab" }),
+  ).toBeFocused();
 });
 
 test("a library card opens actions for its design", async ({ page }) => {
+  // A smooth scroll still running would close the menu.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const item = {
     id: "one",
     kind: "scan",
@@ -218,14 +222,18 @@ test("a library card opens actions for its design", async ({ page }) => {
 
   // Scrolling closes the menu, so let the page settle before opening it.
   const openMenu = async () => {
-    await card.scrollIntoViewIfNeeded();
-    await page.evaluate(
-      () =>
-        new Promise((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(done)),
-        ),
-    );
-    await card.click({ button: "right" });
+    // Retried, because a late scroll after a tab change closes the menu.
+    await expect(async () => {
+      await card.scrollIntoViewIfNeeded();
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
+      await card.click({ button: "right" });
+      await expect(menu).toBeVisible({ timeout: 500 });
+    }).toPass();
   };
 
   await openMenu();
@@ -239,10 +247,32 @@ test("a library card opens actions for its design", async ({ page }) => {
     .poll(() => changes)
     .toContainEqual(["/api/v1/library/one", { name: "Renamed" }]);
 
+  await openMenu();
+  await page.getByRole("menuitem", { name: "Rescan website" }).click();
+  await expect(menu).toBeHidden();
+  await expect
+    .poll(() => changes)
+    .toContainEqual(["/api/v1/library/one/rescan", null]);
+
+  // A history row, its link included, opens the same actions.
+  await page.getByRole("link", { name: "Scan history" }).click();
+  await page.getByRole("link", { name: "example.com" }).click({
+    button: "right",
+  });
+  await expect(page.getByRole("menu")).toHaveCount(1);
+  await expect(
+    page.getByRole("menuitem", { name: "Rescan website" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Library" }).click();
+  await expect(
+    page.getByRole("searchbox", { name: "Filter the library" }),
+  ).toBeVisible();
+
   // Deleting takes a second click.
   await openMenu();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  expect(changes).toHaveLength(1);
+  expect(changes).toHaveLength(2);
   await page.getByRole("menuitem", { name: "Confirm delete" }).click();
   await expect
     .poll(() => changes)

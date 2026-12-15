@@ -10,9 +10,11 @@ import {
 import { parseArgs } from "node:util";
 import { join, resolve } from "node:path";
 import {
+  captureMotion,
   chromiumExecutable,
   contentNotice,
   defaultScrapePages,
+  motionFiles,
   renderPage,
   renderReport,
   resolveFixture,
@@ -30,6 +32,8 @@ const help = `Stylenome
       Render the bundled fixture and save JSON, CSS and PNG artifacts.
   stylenome scrape <url> [--out ./scrape] [--max-pages 500]
       Crawl a public website and save all of its text and HTML.
+  stylenome motion <url> [--out ./motion] [--pages 1]
+      Rebuild a public website's animations, transitions and interactions.
   stylenome export <artifact-key> [--from ./data]
       Print an existing JSON or CSS artifact.
   stylenome doctor
@@ -140,6 +144,46 @@ try {
           failed: report.failed.length,
           blockedByRobots: report.blockedByRobots.length,
           unread: report.unread.length,
+        },
+        null,
+        2,
+      ),
+    );
+  } else if (command === "motion") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        out: { type: "string", default: "./motion" },
+        pages: { type: "string", default: "1" },
+      },
+    });
+    const [url] = positionals;
+    const maxPages = Number(values.pages);
+    if (positionals.length !== 1 || !url)
+      throw new Error("Provide one website address.");
+    if (!Number.isInteger(maxPages) || maxPages < 1)
+      throw new Error("--pages must be a positive whole number.");
+    const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const report = await captureMotion({
+      url: target,
+      maxPages,
+      progress: (step) => console.error(step),
+    });
+    const folder = join(
+      resolve(values.out),
+      `${new URL(target).hostname}-${Date.now()}`,
+    );
+    await mkdir(folder, { recursive: true });
+    for (const [name, body] of Object.entries(motionFiles(report)))
+      await writeFile(join(folder, name), body);
+    console.log(
+      JSON.stringify(
+        {
+          folder,
+          animations: report.tracks.length,
+          libraries: report.libraries,
+          notes: report.notes,
         },
         null,
         2,
