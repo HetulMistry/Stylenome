@@ -1434,8 +1434,7 @@ button.danger {
 }
 .history li {
   display: grid;
-  /* A set width keeps rows aligned, with or without a rescan button. */
-  grid-template-columns: minmax(0, 1fr) 140px 180px 200px;
+  grid-template-columns: minmax(0, 1fr) 140px 180px auto;
   align-items: center;
   gap: 8px 24px;
   padding: 16px 0;
@@ -1453,12 +1452,6 @@ button.danger {
   display: block;
   font-size: 14px;
   color: var(--color-muted);
-}
-.design-status {
-  margin-bottom: 24px;
-}
-.history .row {
-  justify-content: end;
 }
 .history small[data-failed="true"] {
   color: var(--color-danger);
@@ -2001,41 +1994,4 @@ input[type="range"] {
   header .masthead:has(.account) .wordmark {
     font-size: 0;
   }
-}
-
-/* Design brief */
-.brief {
-  border-top: 1px solid var(--color-border);
-  padding-block: 16px;
-}
-.brief summary {
-  cursor: pointer;
-  font-weight: 500;
-}
-.brief-body {
-  max-width: 72ch;
-  margin-top: 12px;
-  font-size: 14px;
-  line-height: 1.65;
-}
-.brief-body p {
-  margin-block: 0 8px;
-}
-.brief-body .bullet {
-  margin-block: 0 4px;
-  padding-inline-start: 16px;
-  text-indent: -12px;
-}
-.brief-body .bullet::before {
-  content: "– ";
-  color: var(--color-muted);
-}
-.brief-body h4 {
-  margin-block: 20px 8px;
-  font-size: 15px;
-  font-weight: 550;
-}
-.brief-body code {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
 }

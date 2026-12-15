@@ -6,24 +6,20 @@ import {
   LayoutGrid,
   Link2,
   ScanSearch,
-  SquareArrowOutUpRight,
   SunMoon,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useRef } from "react";
 import { CopyItem, Menu, type MenuHandle } from "./menu";
 import { switchTheme } from "./theme-toggle";
 
-// The browser's own menu does more for these, such as pasting or saving.
-const native =
-  "input:not([type=checkbox], [type=radio]), textarea, video, audio, [contenteditable]";
+// The browser's own menu does more for these, such as opening or pasting.
+const native = "a, input, textarea, img, video, audio, [contenteditable]";
 
 /** Page actions at the pointer, in place of the browser's right-click menu. */
 export function ContextMenu() {
   const menu = useRef<MenuHandle>(null);
   const point = useRef({ x: 0, y: 0 });
-  const [link, setLink] = useState<string>();
 
   useEffect(() => {
     // Read on press, because macOS selects a word before the menu event.
@@ -46,8 +42,6 @@ export function ContextMenu() {
         return menu.current?.close();
       event.preventDefault();
       point.current = { x: event.clientX, y: event.clientY };
-      const anchor = (event.target as Element).closest("a[href]");
-      flushSync(() => setLink((anchor as HTMLAnchorElement | null)?.href));
       menu.current?.open(event.clientX, event.clientY);
     };
 
@@ -63,21 +57,6 @@ export function ContextMenu() {
 
   return (
     <Menu ref={menu} label="Page actions">
-      {link && (
-        <>
-          <a
-            href={link}
-            target="_blank"
-            rel="noreferrer"
-            role="menuitem"
-            onClick={close}
-          >
-            <SquareArrowOutUpRight aria-hidden="true" /> Open link in new tab
-          </a>
-          <CopyItem label="Copy link" icon={Link2} text={() => link} />
-          <hr />
-        </>
-      )}
       <Link href="/" role="menuitem" onClick={close}>
         <Home aria-hidden="true" /> Home
       </Link>
@@ -88,13 +67,11 @@ export function ContextMenu() {
         <LayoutGrid aria-hidden="true" /> Your designs
       </Link>
       <hr />
-      {!link && (
-        <CopyItem
-          label="Copy page link"
-          icon={Link2}
-          text={() => location.href}
-        />
-      )}
+      <CopyItem
+        label="Copy page link"
+        icon={Link2}
+        text={() => location.href}
+      />
       <button
         type="button"
         role="menuitem"

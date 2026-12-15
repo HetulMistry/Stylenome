@@ -157,17 +157,5 @@ export const siteDnaSchema = z.object({
   provenance: record.nullable(),
 });
 export type SiteDna = z.infer<typeof siteDnaSchema>;
-
-/** The in-depth design reading an AI model wrote from a scan. */
-export const briefSchema = z.object({
-  model: z.string(),
-  writtenAt: z.string(),
-  sections: z.array(
-    z.object({ id: z.string(), title: z.string(), body: z.string() }),
-  ),
-  /** Parts the model could not write. */
-  skipped: z.array(z.string()),
-});
-export type Brief = z.infer<typeof briefSchema>;
 export type TypeStep = z.infer<typeof typeStepSchema>;
 export type DnaColor = z.infer<typeof colorSchema>;
