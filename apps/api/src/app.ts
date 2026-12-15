@@ -42,6 +42,7 @@ export async function createApp({
   auth,
   library,
   ai,
+  allowedHosts,
 }: {
   db: DatabasePort;
   enqueue: Parameters<Database["createScan"]>[1];
@@ -57,6 +58,8 @@ export async function createApp({
   library?: Library;
   /** Adds the AI tools to each design's MCP server. Off by default. */
   ai?: AIProvider;
+  /** Host headers the MCP routes answer to. Any host when left out. */
+  allowedHosts?: ReadonlySet<string>;
 }) {
   const app = Fastify({
     bodyLimit: 16_384,
@@ -73,6 +76,10 @@ export async function createApp({
     openapi: { info: { title: "Stylenome", version } },
   });
 
+  app.addHook("onSend", async (_request, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+  });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof DomainError) {
       return reply.code(error.status).send({
@@ -250,7 +257,9 @@ export async function createApp({
     });
   // Registered apart from the library: agents send no web Origin.
   if (auth && library)
-    await app.register(mcpRoutes(library, origin, ai), { prefix });
+    await app.register(mcpRoutes(library, origin, ai, allowedHosts), {
+      prefix,
+    });
 
   if (storage) {
     const artifact = scanId.extend({ format: z.enum(["json", "css", "png"]) });

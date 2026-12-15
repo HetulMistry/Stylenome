@@ -28,7 +28,12 @@ const db = new MemoryStore(
     scanPage({ id, url, storage, progress, signal: stopping.signal }),
   (err, scanId) => logger.error({ err, scanId }, "Scan failed"),
 );
-const account = await LocalAccounts.open(config.STORAGE_ROOT);
+const publicUrl =
+  process.env.STYLENOME_PUBLIC_URL ??
+  `http://127.0.0.1:${config.STYLENOME_API_PORT}`;
+const account = await LocalAccounts.open(config.STORAGE_ROOT, {
+  secure: new URL(publicUrl).protocol === "https:",
+});
 // A known test login for development. Never seeded in production.
 if (
   process.env.NODE_ENV !== "production" &&
@@ -37,9 +42,7 @@ if (
   await account.seedDevLogin();
 const library = await Library.open({
   root: join(config.STORAGE_ROOT, "library"),
-  publicUrl:
-    process.env.STYLENOME_PUBLIC_URL ??
-    `http://127.0.0.1:${config.STYLENOME_API_PORT}`,
+  publicUrl,
   scan: (options) =>
     scanSite({
       ...options,
@@ -64,6 +67,14 @@ const app = await createApp({
   auth: { account },
   library,
   ai,
+  allowedHosts: new Set(
+    [
+      `127.0.0.1:${config.STYLENOME_API_PORT}`,
+      `localhost:${config.STYLENOME_API_PORT}`,
+      `[::1]:${config.STYLENOME_API_PORT}`,
+      new URL(publicUrl).host,
+    ].map((host) => host.toLowerCase()),
+  ),
   enqueue: async () => null,
   origin: config.STYLENOME_WEB_ORIGIN,
   loggerInstance: logger,

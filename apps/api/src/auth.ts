@@ -34,6 +34,9 @@ export const devLogin = {
 const cookieName = "stylenome_session";
 const lifetimeSeconds = 7 * 24 * 60 * 60;
 const maxAccounts = 100;
+const maxFailures = 5;
+const lockSeconds = 5 * 60;
+const maxTracked = 1000;
 
 /**
  * The accounts of a local installation, kept in a file with salted password
@@ -45,13 +48,22 @@ export class LocalAccounts {
     string,
     { userId: string; expires: number }
   >();
+  /** Failed logins per email, so a guessed password costs minutes. */
+  private readonly failures = new Map<
+    string,
+    { count: number; until: number }
+  >();
   private writing: Promise<void> = Promise.resolve();
   private seeded = false;
 
-  private constructor(private readonly root: string) {}
+  private constructor(
+    private readonly root: string,
+    private readonly secure: boolean,
+  ) {}
 
-  static async open(root: string) {
-    const local = new LocalAccounts(root);
+  /** Pass `secure` when the API is served over HTTPS. */
+  static async open(root: string, { secure = false } = {}) {
+    const local = new LocalAccounts(root, secure);
     const read = async (name: string): Promise<unknown> => {
       try {
         return JSON.parse(await readFile(join(root, name), "utf8"));
@@ -110,16 +122,40 @@ export class LocalAccounts {
   }
 
   async login({ email, password }: Credentials) {
+    const now = Date.now();
+    const failed = this.failures.get(email);
+    if (failed && failed.until > now)
+      throw new DomainError(
+        "TOO_MANY_ATTEMPTS",
+        "Too many failed logins. Try again in a few minutes.",
+        429,
+      );
     const account = this.accounts.find((item) => item.email === email);
     // Hashing for unknown emails too keeps the two failures alike.
     const hash = await derive(password, account?.salt ?? "none", 64);
-    if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, "hex")))
+    if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))) {
+      this.fail(email, now);
       throw new DomainError(
         "INVALID_LOGIN",
         "The email or password is incorrect.",
         401,
       );
+    }
+    this.failures.delete(email);
     return this.openSession(account.id);
+  }
+
+  private fail(email: string, now: number) {
+    for (const [key, { until }] of this.failures)
+      if (until && until <= now) this.failures.delete(key);
+    if (!this.failures.has(email) && this.failures.size >= maxTracked) return;
+    const count = (this.failures.get(email)?.count ?? 0) + 1;
+    this.failures.set(
+      email,
+      count >= maxFailures
+        ? { count: 0, until: now + lockSeconds * 1000 }
+        : { count, until: 0 },
+    );
   }
 
   logout(cookie: string | undefined) {
@@ -188,7 +224,7 @@ export class LocalAccounts {
   }
 
   private cookie(value: string, maxAge: number) {
-    return `${cookieName}=${value}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
+    return `${cookieName}=${value}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${this.secure ? "; Secure" : ""}`;
   }
 }
 
@@ -199,7 +235,10 @@ export interface AuthOptions {
 /** SameSite treats every local port as one site, so check the exact origin. */
 export const sameOrigin =
   (origin: string) => async (request: FastifyRequest) => {
-    if (request.method === "POST" && request.headers.origin !== origin)
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      request.headers.origin !== origin
+    )
       throw new DomainError("INVALID_ORIGIN", "Origin not allowed.", 403);
   };
 
@@ -213,6 +252,10 @@ export function authRoutes(
     const config = { rateLimit: { max: 10, timeWindow: "1 minute" } };
 
     app.addHook("onRequest", sameOrigin(origin));
+    // Responses carry sessions and credentials hints, so nothing may cache them.
+    app.addHook("onSend", async (_request, reply) => {
+      reply.header("cache-control", "no-store");
+    });
 
     app.get(
       "/auth/session",

@@ -16,6 +16,7 @@ export function mcpRoutes(
   library: Library,
   origin: string,
   ai?: AIProvider,
+  hosts?: ReadonlySet<string>,
 ): FastifyPluginAsync {
   return async (app) => {
     app.route({
@@ -29,6 +30,9 @@ export function mcpRoutes(
         const from = request.headers.origin;
         if (from && from !== origin)
           throw new DomainError("INVALID_ORIGIN", "Origin not allowed.", 403);
+        // A rebound DNS name reaches this server with a foreign Host.
+        if (hosts && !hosts.has((request.headers.host ?? "").toLowerCase()))
+          throw new DomainError("INVALID_HOST", "Host not allowed.", 403);
         const design = library.design(params.parse(request.params).id);
         const headers = new Headers();
         for (const [name, value] of Object.entries(request.headers))
