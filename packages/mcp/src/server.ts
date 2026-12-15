@@ -25,7 +25,9 @@ type MotionName = (typeof motionNames)[number];
 
 const maxText = 60_000;
 const maxAiCalls = 2;
+const maxAiPerMinute = 20;
 let aiCalls = 0;
+let aiStarts: number[] = [];
 
 const clip = (value: string) =>
   value.length > maxText
@@ -308,11 +310,15 @@ export function createDesignServer(source: DesignSource, ai?: AIProvider) {
 
   if (useAi) {
     const ask = async (request: string, signal: AbortSignal) => {
-      if (aiCalls >= maxAiCalls)
+      // The link is the only permission, so cap what it can spend on the model.
+      const now = Date.now();
+      aiStarts = aiStarts.filter((at) => now - at < 60_000);
+      if (aiCalls >= maxAiCalls || aiStarts.length >= maxAiPerMinute)
         return refuse(
           new DomainError("AI_BUSY", "The AI is busy. Try again soon.", 429),
         );
       aiCalls += 1;
+      aiStarts.push(now);
       try {
         const answer = await useAi.generate({
           system,
