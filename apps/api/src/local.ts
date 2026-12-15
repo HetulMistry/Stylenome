@@ -1,15 +1,13 @@
 import { join } from "node:path";
-import { aiFromEnv, writeBrief } from "@stylenome/ai";
 import { loadConfig } from "@stylenome/config";
 import { fixtureUrl } from "@stylenome/contracts";
-import { captureMotion, scanPage, scanSite, scrapeSite } from "@stylenome/core";
+import { scanPage, scanSite, scrapeSite } from "@stylenome/core";
 import { createLogger } from "@stylenome/logger";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import { LocalStorage } from "@stylenome/storage";
 import { createApp } from "./app.js";
 import { LocalAccounts } from "./auth.js";
 import { Library } from "./library.js";
-import type { WriteBrief } from "./library.js";
 import { MemoryStore } from "./memory.js";
 
 // Single-operator mode: no PostgreSQL or worker, and public pages are allowed.
@@ -17,23 +15,13 @@ const config = loadConfig();
 const logger = createLogger("api-local", config.LOG_LEVEL);
 const storage = new LocalStorage(config.STORAGE_ROOT);
 const stopping = new AbortController();
-const ai = aiFromEnv();
-// Without a model there is no brief, and the design file is measurements only.
-const brief: WriteBrief | undefined = ai.capabilities.text
-  ? (options) => writeBrief({ ai, ...options })
-  : undefined;
 
 const db = new MemoryStore(
   ({ id, url }, progress) =>
     scanPage({ id, url, storage, progress, signal: stopping.signal }),
   (err, scanId) => logger.error({ err, scanId }, "Scan failed"),
 );
-const publicUrl =
-  process.env.STYLENOME_PUBLIC_URL ??
-  `http://127.0.0.1:${config.STYLENOME_API_PORT}`;
-const account = await LocalAccounts.open(config.STORAGE_ROOT, {
-  secure: new URL(publicUrl).protocol === "https:",
-});
+const account = await LocalAccounts.open(config.STORAGE_ROOT);
 // A known test login for development. Never seeded in production.
 if (
   process.env.NODE_ENV !== "production" &&
@@ -42,7 +30,9 @@ if (
   await account.seedDevLogin();
 const library = await Library.open({
   root: join(config.STORAGE_ROOT, "library"),
-  publicUrl,
+  publicUrl:
+    process.env.STYLENOME_PUBLIC_URL ??
+    `http://127.0.0.1:${config.STYLENOME_API_PORT}`,
   scan: (options) =>
     scanSite({
       ...options,
@@ -53,28 +43,13 @@ const library = await Library.open({
       ...options,
       signal: AbortSignal.any([options.signal!, stopping.signal]),
     }),
-  ...(brief ? { brief } : {}),
-  motion: (options) =>
-    captureMotion({
-      ...options,
-      signal: AbortSignal.any([options.signal!, stopping.signal]),
-    }),
-  onError: (err, id) => logger.error({ err, id }, "Scan task failed"),
+  onError: (err, id) => logger.error({ err, id }, "Site scan failed"),
 });
 
 const app = await createApp({
   db,
   auth: { account },
   library,
-  ai,
-  allowedHosts: new Set(
-    [
-      `127.0.0.1:${config.STYLENOME_API_PORT}`,
-      `localhost:${config.STYLENOME_API_PORT}`,
-      `[::1]:${config.STYLENOME_API_PORT}`,
-      new URL(publicUrl).host,
-    ].map((host) => host.toLowerCase()),
-  ),
   enqueue: async () => null,
   origin: config.STYLENOME_WEB_ORIGIN,
   loggerInstance: logger,

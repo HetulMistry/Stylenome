@@ -11,29 +11,16 @@ import {
 import { join } from "node:path";
 import { z } from "zod";
 import type { LibraryItem, mashupInput } from "@stylenome/contracts";
-import {
-  contentNotice,
-  motionFileNames,
-  motionFiles,
-  renderPage,
-  renderReport,
-  triggers,
-} from "@stylenome/core";
-import type {
-  captureMotion,
-  MotionFile,
-  scanSite,
-  scrapeSite,
-} from "@stylenome/core";
+import { contentNotice, renderPage, renderReport } from "@stylenome/core";
+import type { scanSite, scrapeSite } from "@stylenome/core";
 import {
   aspects,
-  briefSchema,
   mashup,
   principles,
   renderDna,
   siteDnaSchema,
 } from "@stylenome/dna";
-import type { Brief, SiteDna } from "@stylenome/dna";
+import type { SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
 
 const storedSchema = z.object({
@@ -47,30 +34,11 @@ const storedSchema = z.object({
   saved: z.boolean(),
   createdAt: z.string(),
   content: z.boolean().default(false),
-  maxPages: z.number().default(12),
-  /** Set while an existing result is being replaced. */
-  rescanning: z.boolean().default(false),
-  rescannedAt: z.string().optional(),
-  motion: z.boolean().default(false),
-  /** What the motion capture found. Null when it was skipped or failed. */
-  motionSummary: z
-    .object({
-      counts: z.record(z.string(), z.number()),
-      libraries: z.array(z.string()),
-      notes: z.array(z.string()),
-    })
-    .nullable()
-    .default(null),
 });
 type Stored = z.infer<typeof storedSchema>;
 interface Entry {
   item: Stored;
   dna: SiteDna | null;
-  /** The AI's reading of the design, when one was written. */
-  brief: Brief | null;
-  /** The step of a brief being written now. */
-  briefing: string | null;
-  briefFailure: string | null;
   progress: LibraryItem["progress"];
   abort?: AbortController;
 }
@@ -89,26 +57,7 @@ type Scrape = (
   >,
 ) => ReturnType<typeof scrapeSite>;
 
-/** Has an AI model write the in-depth brief of a design. */
-export type WriteBrief = (input: {
-  dna: SiteDna;
-  markdown: string;
-  text: string | undefined;
-  shots: { path: string; width: number; bytes: Uint8Array }[];
-  progress: (step: string) => void;
-  signal: AbortSignal;
-  onError: (error: unknown, part: string) => void;
-}) => Promise<Brief>;
-
-type Motion = (
-  options: Pick<
-    Parameters<typeof captureMotion>[0],
-    "url" | "signal" | "progress"
-  >,
-) => ReturnType<typeof captureMotion>;
-
 const contentFile = "content.md";
-const briefFile = "brief.json";
 const shotPattern = /^\d{1,2}-\d{3,4}\.jpg$/;
 const activePerUser = 3;
 
@@ -126,9 +75,6 @@ export class Library {
       publicUrl: string;
       scan: Scan;
       scrape?: Scrape;
-      motion?: Motion;
-      /** Present only when an AI model is configured. */
-      brief?: WriteBrief;
       onError: (error: unknown, id: string) => void;
     },
   ) {}
@@ -145,29 +91,14 @@ export class Library {
       try {
         const item = storedSchema.parse(await read("item.json"));
         const dna =
-          item.status === "completed" || item.rescanning
+          item.status === "completed"
             ? siteDnaSchema.parse(await read("dna.json"))
             : null;
-        const brief = dna
-          ? await read(briefFile)
-              .then((value) => briefSchema.parse(value))
-              .catch(() => null)
-          : null;
-        const entry: Entry = {
-          item,
-          dna,
-          brief,
-          briefing: null,
-          briefFailure: null,
-          progress: null,
-        };
+        const entry: Entry = { item, dna, progress: null };
         library.entries.set(item.id, entry);
         if (item.status === "queued" || item.status === "scanning") {
-          item.status = item.rescanning ? "completed" : "failed";
-          item.failure = item.rescanning
-            ? "Stylenome stopped before the rescan finished. The earlier result is kept."
-            : "Stylenome stopped before this scan finished.";
-          item.rescanning = false;
+          item.status = "failed";
+          item.failure = "Stylenome stopped before this scan finished.";
           await library.save(item);
         }
       } catch (error) {
@@ -190,7 +121,10 @@ export class Library {
     const { dna } = entry;
     return {
       ...this.summary(entry),
-      content: entry.item.content && dna ? `${this.base(id)}/CONTENT.md` : null,
+      content:
+        entry.item.content && entry.item.status === "completed"
+          ? `${this.base(id)}/CONTENT.md`
+          : null,
       markdown: dna && this.markdown(id),
       principles: dna && principles(dna),
       colors: dna?.color.colors.map(({ hex, role }) => ({ hex, role })) ?? [],
@@ -203,65 +137,13 @@ export class Library {
       pages: dna?.pages.map(({ path, sections }) => ({ path, sections })) ?? [],
       screenshots:
         dna?.screenshots.map(({ file, path, width }) => ({
-          url: this.shot(entry.item, file),
+          url: `${this.base(id)}/shots/${file}`,
           path,
           width,
         })) ?? [],
-      motion:
-        entry.item.motion && dna
-          ? {
-              summary: entry.item.motionSummary,
-              files: entry.item.motionSummary
-                ? motionFileNames.map((name) => ({
-                    name,
-                    url: `${this.base(id)}/motion/${name}`,
-                  }))
-                : [],
-            }
-          : null,
       coverage: dna?.coverage ?? null,
       provenance: dna?.provenance ?? null,
-      brief:
-        dna && entry.item.kind === "scan"
-          ? {
-              available: Boolean(this.options.brief),
-              status: entry.briefing
-                ? ("writing" as const)
-                : entry.briefFailure
-                  ? ("failed" as const)
-                  : entry.brief
-                    ? ("ready" as const)
-                    : ("none" as const),
-              step: entry.briefing,
-              failure: entry.briefFailure,
-              model: entry.brief?.model ?? null,
-              writtenAt: entry.brief?.writtenAt ?? null,
-              skipped: entry.brief?.skipped ?? [],
-              sections: entry.brief?.sections ?? [],
-            }
-          : null,
     };
-  }
-
-  /** Has the AI write the brief of a finished scan, now or again. */
-  async writeBrief(userId: string, id: string) {
-    const entry = this.owned(userId, id);
-    if (!this.options.brief)
-      throw new DomainError("AI_DISABLED", "No AI model is configured.", 503);
-    if (!entry.dna || entry.item.kind !== "scan")
-      throw new DomainError(
-        "NOT_READY",
-        "Only a finished scan has a brief.",
-        409,
-      );
-    if (entry.briefing)
-      throw new DomainError(
-        "BRIEF_RUNNING",
-        "The brief is being written.",
-        409,
-      );
-    this.enqueueBrief(entry);
-    return this.detail(userId, id).brief;
   }
 
   async createScan(
@@ -269,9 +151,18 @@ export class Library {
     url: string,
     maxPages: number,
     fullText = false,
-    motion = false,
   ) {
-    this.requireCapacity(userId);
+    const active = [...this.entries.values()].filter(
+      ({ item }) =>
+        item.userId === userId &&
+        (item.status === "queued" || item.status === "scanning"),
+    );
+    if (active.length >= activePerUser)
+      throw new DomainError(
+        "SCAN_LIMIT",
+        "Wait for one of your running scans to finish.",
+        429,
+      );
     const entry = await this.create(userId, {
       kind: "scan",
       name: new URL(url).hostname.replace(/^www\./, "").slice(0, 100),
@@ -279,31 +170,10 @@ export class Library {
       status: "queued",
       saved: false,
       content: fullText && Boolean(this.options.scrape),
-      motion: motion && Boolean(this.options.motion),
-      maxPages,
     });
-    this.enqueue(entry);
-    return this.summary(entry);
-  }
-
-  /**
-   * Scans a website again with its earlier settings. The design keeps its id,
-   * name and links, and its earlier result stays until the new one is ready.
-   */
-  async rescan(userId: string, id: string) {
-    const entry = this.owned(userId, id);
-    const { item } = entry;
-    if (item.kind !== "scan")
-      throw new DomainError("NOT_A_SCAN", "A mashup has no website.", 409);
-    if (item.status === "queued" || item.status === "scanning")
-      throw new DomainError("SCAN_RUNNING", "This scan is still running.", 409);
-    this.requireCapacity(userId);
-    // Changed before the first await, so that a second request is refused.
-    item.status = "queued";
-    item.failure = null;
-    item.rescanning = entry.dna !== null;
-    await this.save(item);
-    this.enqueue(entry);
+    const abort = new AbortController();
+    entry.abort = abort;
+    this.tail = this.tail.then(() => this.run(entry, maxPages, abort.signal));
     return this.summary(entry);
   }
 
@@ -334,8 +204,6 @@ export class Library {
       status: "completed",
       saved: true,
       content: false,
-      motion: false,
-      maxPages: 1,
     });
     entry.dna = dna;
     await this.write(entry.item.id, "dna.json", JSON.stringify(dna));
@@ -368,32 +236,7 @@ export class Library {
   markdown(id: string) {
     const dna = this.entries.get(id)?.dna;
     if (!dna) throw new DomainError("NOT_FOUND", "Design not found.", 404);
-    return renderDna(dna, {
-      screenshotBase: `${this.base(id)}/shots`,
-      brief: this.entries.get(id)?.brief ?? null,
-    });
-  }
-
-  /** What the MCP server of a share link reads. */
-  design(id: string) {
-    const markdown = this.markdown(id);
-    const { item, dna, brief } = this.entries.get(id)!;
-    return {
-      name: item.name,
-      dna: dna!,
-      markdown,
-      ...(brief ? { brief } : {}),
-      screenshot: (file: string) => this.screenshot(id, file),
-      ...(item.content
-        ? { text: async () => (await this.content(id)).toString("utf8") }
-        : {}),
-      ...(item.motionSummary
-        ? {
-            motion: async (file: MotionFile) =>
-              (await this.motionFile(id, file)).toString("utf8"),
-          }
-        : {}),
-    };
+    return renderDna(dna, { screenshotBase: `${this.base(id)}/shots` });
   }
 
   /** Every page of text from the site, behind the same kind of share link. */
@@ -401,7 +244,8 @@ export class Library {
     const entry = this.entries.get(id);
     const missing = () =>
       new DomainError("NOT_FOUND", "Website text not found.", 404);
-    if (!entry?.item.content || !entry.dna) throw missing();
+    if (!entry?.item.content || entry.item.status !== "completed")
+      throw missing();
     return readFile(join(this.options.root, entry.item.id, contentFile)).catch(
       () => {
         throw missing();
@@ -418,54 +262,13 @@ export class Library {
     });
   }
 
-  /** A file of the rebuilt motion, behind the same kind of share link. */
-  async motionFile(id: string, file: MotionFile) {
-    const entry = this.entries.get(id);
-    const missing = () =>
-      new DomainError("NOT_FOUND", "Motion file not found.", 404);
-    if (!entry?.item.motionSummary || !entry.dna) throw missing();
-    return readFile(join(this.options.root, entry.item.id, file)).catch(() => {
-      throw missing();
-    });
-  }
-
-  /** Resolves when queued scans and the briefs they start have finished. */
-  async idle() {
-    let seen: Promise<void>;
-    do {
-      seen = this.tail;
-      await seen;
-    } while (seen !== this.tail);
+  /** Resolves when queued scans have finished. */
+  idle() {
+    return this.tail;
   }
 
   private base(id: string) {
     return `${this.options.publicUrl.replace(/\/$/, "")}/api/v1/dna/${id}`;
-  }
-
-  private requireCapacity(userId: string) {
-    const active = [...this.entries.values()].filter(
-      ({ item }) =>
-        item.userId === userId &&
-        (item.status === "queued" || item.status === "scanning"),
-    );
-    if (active.length >= activePerUser)
-      throw new DomainError(
-        "SCAN_LIMIT",
-        "Wait for one of your running scans to finish.",
-        429,
-      );
-  }
-
-  private enqueue(entry: Entry) {
-    const abort = new AbortController();
-    entry.abort = abort;
-    this.tail = this.tail.then(() => this.run(entry, abort.signal));
-  }
-
-  /** A rescan reuses file names, so its images need a new address. */
-  private shot({ id, rescannedAt }: Stored, file: string) {
-    const version = rescannedAt ? `?v=${Date.parse(rescannedAt)}` : "";
-    return `${this.base(id)}/shots/${file}${version}`;
   }
 
   private owned(userId: string, id: string) {
@@ -494,8 +297,7 @@ export class Library {
         [],
       font: dna?.typography.families[0]?.name ?? null,
       link: dna ? `${this.base(item.id)}/DESIGN.md` : null,
-      mcp: dna ? `${this.base(item.id)}/mcp` : null,
-      thumbnail: shot ? this.shot(item, shot.file) : null,
+      thumbnail: shot ? `${this.base(item.id)}/shots/${shot.file}` : null,
     };
   }
 
@@ -503,27 +305,15 @@ export class Library {
     userId: string,
     item: Pick<
       Stored,
-      | "kind"
-      | "name"
-      | "url"
-      | "status"
-      | "saved"
-      | "content"
-      | "motion"
-      | "maxPages"
+      "kind" | "name" | "url" | "status" | "saved" | "content"
     >,
   ) {
     const entry: Entry = {
-      brief: null,
-      briefing: null,
-      briefFailure: null,
       item: {
         ...item,
         id: randomUUID(),
         userId,
         failure: null,
-        rescanning: false,
-        motionSummary: null,
         createdAt: new Date().toISOString(),
       },
       dna: null,
@@ -534,7 +324,7 @@ export class Library {
     return entry;
   }
 
-  private async run(entry: Entry, signal: AbortSignal) {
+  private async run(entry: Entry, maxPages: number, signal: AbortSignal) {
     const { item } = entry;
     const live = () => this.entries.has(item.id);
     if (!live()) return;
@@ -543,7 +333,7 @@ export class Library {
       await this.save(item);
       const { dna, shots } = await this.options.scan({
         url: item.url!,
-        maxPages: item.maxPages,
+        maxPages,
         signal,
         progress: (progress) => {
           entry.progress = progress;
@@ -554,120 +344,32 @@ export class Library {
         if (shotPattern.test(file)) await this.write(item.id, file, bytes);
       await this.write(item.id, "dna.json", JSON.stringify(dna));
       if (item.content) await this.saveContent(entry, signal);
-      if (item.motion) await this.saveMotion(entry, signal);
       if (!live()) return await this.discard(item.id);
-      if (item.rescanning) {
-        item.rescannedAt = new Date().toISOString();
-        await this.removeStaleShots(
-          item.id,
-          shots.map(({ file }) => file),
-        );
-      }
       entry.dna = dna;
       item.status = "completed";
     } catch (error) {
       if (!live()) return;
       this.options.onError(error, item.id);
-      const reason =
+      item.status = "failed";
+      item.failure =
         error instanceof DomainError
           ? error.message
           : "The scan failed. The API log has the details.";
-      item.status = item.rescanning ? "completed" : "failed";
-      item.failure = item.rescanning
-        ? `${reason} The earlier result is kept.`
-        : reason;
     }
-    const finished = item.status === "completed" && !item.failure;
-    item.rescanning = false;
     entry.progress = null;
     // Deleted while files were being written: clean up what was left behind.
     if (live()) await this.save(item).catch(() => {});
     else await this.discard(item.id);
-    // The design is usable now; the brief arrives when the model is done.
-    if (live() && finished && this.options.brief) this.enqueueBrief(entry);
-  }
-
-  private enqueueBrief(entry: Entry) {
-    entry.briefing = "Waiting for the model";
-    entry.briefFailure = null;
-    const abort = new AbortController();
-    entry.abort = abort;
-    this.tail = this.tail.then(() => this.runBrief(entry, abort.signal));
-  }
-
-  /** The earlier brief is kept when a new one cannot be written. */
-  private async runBrief(entry: Entry, signal: AbortSignal) {
-    const { item, dna } = entry;
-    const live = () => this.entries.get(item.id) === entry;
-    try {
-      if (!dna || !live()) return;
-      const folder = join(this.options.root, item.id);
-      const shots = (
-        await Promise.all(
-          dna.screenshots.map(async ({ file, path, width }) =>
-            shotPattern.test(file)
-              ? readFile(join(folder, file)).then(
-                  (bytes) => ({ path, width, bytes }),
-                  () => null,
-                )
-              : null,
-          ),
-        )
-      ).filter((shot) => shot !== null);
-      const text = item.content
-        ? (await readFile(join(folder, contentFile)).catch(() => null))
-            ?.toString("utf8")
-            .slice(0, 20_000)
-        : undefined;
-      const brief = await this.options.brief!({
-        dna,
-        markdown: renderDna(dna),
-        text,
-        shots,
-        signal,
-        progress: (step) => {
-          entry.briefing = step;
-        },
-        onError: (error, part) =>
-          this.options.onError(
-            new Error(`Design brief, ${part}: ${String(error)}`),
-            item.id,
-          ),
-      });
-      if (!live()) return;
-      await this.write(item.id, briefFile, JSON.stringify(brief));
-      entry.brief = brief;
-    } catch (error) {
-      if (!live() || signal.aborted) return;
-      this.options.onError(error, item.id);
-      entry.briefFailure =
-        error instanceof DomainError
-          ? error.message
-          : "The design brief could not be written.";
-    } finally {
-      entry.briefing = null;
-    }
   }
 
   private discard(id: string) {
     return rm(join(this.options.root, id), { recursive: true, force: true });
   }
 
-  private async removeStaleShots(id: string, current: string[]) {
-    const folder = join(this.options.root, id);
-    for (const file of await readdir(folder))
-      if (shotPattern.test(file) && !current.includes(file))
-        await rm(join(folder, file), { force: true });
-  }
-
-  /**
-   * A crawl that stops early still leaves what it read, and says so. A rescan
-   * keeps the earlier, complete text instead.
-   */
+  /** A crawl that stops early still leaves what it read, and says so. */
   private async saveContent(entry: Entry, signal: AbortSignal) {
     const { item } = entry;
-    const target = join(this.options.root, item.id, contentFile);
-    const file = `${target}.new`;
+    const file = join(this.options.root, item.id, contentFile);
     await writeFile(file, `# ${item.url}\n\n${contentNotice}\n\n`, {
       mode: 0o600,
     });
@@ -688,49 +390,10 @@ export class Library {
     } catch (error) {
       if (!this.entries.has(item.id)) return;
       this.options.onError(error, item.id);
-      if (item.rescanning) {
-        item.failure = "The website text could not be read again.";
-        return rm(file, { force: true });
-      }
       await appendFile(
         file,
         "## Incomplete\n\nReading the website stopped early. Pages may be missing.\n",
       );
-    }
-    if (this.entries.has(item.id)) await rename(file, target);
-  }
-
-  /**
-   * The design is worth keeping when its motion cannot be read. A failed rescan
-   * of the motion keeps the earlier files.
-   */
-  private async saveMotion(entry: Entry, signal: AbortSignal) {
-    const { item } = entry;
-    try {
-      const report = await this.options.motion!({
-        url: item.url!,
-        signal,
-        progress: (step) => {
-          entry.progress = { step, scanned: 0, total: 1 };
-        },
-      });
-      if (!this.entries.has(item.id)) return;
-      for (const [name, body] of Object.entries(motionFiles(report)))
-        await this.write(item.id, name, body);
-      item.motionSummary = {
-        counts: Object.fromEntries(
-          triggers.map((trigger) => [
-            trigger,
-            report.tracks.filter((track) => track.trigger === trigger).length,
-          ]),
-        ),
-        libraries: report.libraries,
-        notes: report.notes,
-      };
-    } catch (error) {
-      if (!this.entries.has(item.id)) return;
-      this.options.onError(error, item.id);
-      if (item.rescanning) item.failure = "The motion could not be read again.";
     }
   }
 

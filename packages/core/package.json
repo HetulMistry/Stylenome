@@ -27,7 +27,6 @@
     "@stylenome/exporters": "workspace:*",
     "@stylenome/storage": "workspace:*",
     "@stylenome/dna": "workspace:*",
-    "@stylenome/errors": "workspace:*",
-    "@stylenome/motion": "workspace:*"
+    "@stylenome/errors": "workspace:*"
   }
 }

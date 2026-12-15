@@ -17,9 +17,9 @@ node apps/web/.agents/skills/unslop-anything/scripts/detect.js apps/web/app apps
 
 The project owner chose react-select for dropdowns. Use the wrapper in `apps/web/app/ui/select.tsx`.
 
-Right-click menus are built on the browser's popover API in `apps/web/app/ui/menu.tsx`. The page actions replace the browser's menu, and on a link they also open or copy that link. Text fields, video, audio and selected text keep the browser's own menu. A library card and a scan history row open actions for their design. Shift with a right click always reaches the browser's menu.
+Right-click menus are built on the browser's popover API in `apps/web/app/ui/menu.tsx`. Empty page space opens the page actions; links, form fields, images, media and selected text keep the browser's own menu there. A library card opens actions for its design. Shift with a right click always reaches the browser's menu.
 
-The light and dark themes are color tokens in `apps/web/app/globals.css`. The first visit follows the system setting, and the header toggle saves the visitor's choice in the browser. The project owner asked for the themes of their portfolio: presets and custom palettes derive every token from an accent and a background in `apps/web/app/ui/themes/palette.ts`, and the switch effects in that folder are ported from the portfolio, including their glows. Animations use CSS, scroll timelines and View Transitions, so no animation library is installed. All motion stops when the system asks for reduced motion.
+The light and dark themes are color tokens in `apps/web/app/globals.css`. The first visit follows the system setting, and the header toggle saves the visitor's choice in the browser. Animations use CSS, scroll timelines and View Transitions, so no animation library is installed. All motion stops when the system asks for reduced motion.
 
 ## Pinned review tools
 

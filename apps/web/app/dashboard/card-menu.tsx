@@ -5,45 +5,25 @@ import type { LibraryItem } from "@stylenome/api-client";
 import {
   ArrowRight,
   BookmarkMinus,
-  BookmarkPlus,
   Download,
   ExternalLink,
   Globe,
   Link2,
   MessageSquareText,
   Pencil,
-  Plug,
-  RefreshCw,
   SquareArrowOutUpRight,
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, type MouseEvent, type Ref } from "react";
-import { flushSync } from "react-dom";
+import { useState, type Ref } from "react";
 import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button } from "../ui/button";
 import { CopyItem, Menu, type MenuHandle } from "../ui/menu";
-import { buildPrompt, running, useRescan } from "./shared";
+import { buildPrompt } from "./shared";
 
-/** Right-click actions for the designs in a list: one menu for all of them. */
-export function useCardMenu() {
-  const menu = useRef<MenuHandle>(null);
-  const [target, setTarget] = useState<LibraryItem>();
-  function openMenu(event: MouseEvent, item: LibraryItem) {
-    // Shift with a right click always reaches the browser's menu.
-    if (event.shiftKey && event.button === 2) return;
-    event.preventDefault();
-    flushSync(() => setTarget(item));
-    menu.current?.open(event.clientX, event.clientY);
-  }
-  const cardMenu = (
-    <CardMenu ref={menu} item={target} onClose={() => menu.current?.close()} />
-  );
-  return { openMenu, cardMenu };
-}
-
-function CardMenu({
+/** Actions for one saved design. */
+export function CardMenu({
   ref,
   item,
   onClose,
@@ -69,8 +49,7 @@ function CardMenu({
     mutationFn: (id: string) => api.deleteItem(id),
     onSettled: refresh,
   });
-  const rescan = useRescan();
-  const error = update.error ?? remove.error ?? rescan.error;
+  const error = update.error ?? remove.error;
 
   return (
     <>
@@ -81,8 +60,7 @@ function CardMenu({
             item={item}
             onClose={onClose}
             onRename={(name) => update.mutate({ id: item.id, name })}
-            onRescan={() => rescan.mutate(item.id)}
-            onSave={() => update.mutate({ id: item.id, saved: !item.saved })}
+            onUnsave={() => update.mutate({ id: item.id, saved: false })}
             onDelete={() => remove.mutate(item.id)}
           />
         )}
@@ -95,20 +73,18 @@ function Items({
   item,
   onClose,
   onRename,
-  onRescan,
-  onSave,
+  onUnsave,
   onDelete,
 }: {
   item: LibraryItem;
   onClose: () => void;
   onRename: (name: string) => void;
-  onRescan: () => void;
-  onSave: () => void;
+  onUnsave: () => void;
   onDelete: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const { link, mcp, url } = item;
+  const { link, url } = item;
   const page = `/dashboard/${item.id}`;
   const then = (action: () => void) => () => {
     onClose();
@@ -176,9 +152,6 @@ function Items({
             icon={MessageSquareText}
             text={() => buildPrompt(link)}
           />
-          {mcp && (
-            <CopyItem label="Copy MCP link" icon={Plug} text={() => mcp} />
-          )}
           <a href={`${link}?download`} role="menuitem" onClick={onClose}>
             <Download aria-hidden="true" /> Download DESIGN.md
           </a>
@@ -188,21 +161,8 @@ function Items({
       <button type="button" role="menuitem" onClick={() => setRenaming(true)}>
         <Pencil aria-hidden="true" /> Rename
       </button>
-      {url && !running(item) && (
-        <button type="button" role="menuitem" onClick={then(onRescan)}>
-          <RefreshCw aria-hidden="true" /> Rescan website
-        </button>
-      )}
-      <button type="button" role="menuitem" onClick={then(onSave)}>
-        {item.saved ? (
-          <>
-            <BookmarkMinus aria-hidden="true" /> Remove from library
-          </>
-        ) : (
-          <>
-            <BookmarkPlus aria-hidden="true" /> Save to library
-          </>
-        )}
+      <button type="button" role="menuitem" onClick={then(onUnsave)}>
+        <BookmarkMinus aria-hidden="true" /> Remove from library
       </button>
       <button
         type="button"
