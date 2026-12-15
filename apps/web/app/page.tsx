@@ -1,13 +1,10 @@
-import {
-  ArrowDown,
-  ArrowUpRight,
-  ChevronDown,
-  SquareTerminal,
-} from "lucide-react";
+import { ArrowDown, ArrowUpRight, SquareTerminal } from "lucide-react";
 import { AccountButton } from "./account";
 import { buttonVariants } from "./ui/button";
 import { ProductDemo } from "./sample-report";
 import { Navigation } from "./navigation";
+import { CommandBlock } from "./copy-command";
+import { StepAccordion } from "./step-accordion";
 import { ThemeToggle } from "./ui/theme-toggle";
 import { Wordmark } from "./wordmark";
 
@@ -101,45 +98,24 @@ export default function Home() {
               Follow a button’s color from the sample page to a CSS variable.
             </p>
           </div>
-          <ol>
-            {steps.map(({ name, description, label, example }, index) => (
-              <li key={name}>
-                <details open={index === 0}>
-                  <summary>
-                    <h3>
-                      <span>0{index + 1}</span>
-                      {name}
-                      <ChevronDown />
-                    </h3>
-                  </summary>
-                  <div>
-                    <p>{description}</p>
-                    <pre>
-                      <span>{label}</span>
-                      <code>{example}</code>
-                    </pre>
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ol>
+          <StepAccordion steps={steps} />
         </section>
         <section id="self-host" className="info">
           <h2>Run it locally</h2>
           <div>
             <p>
               Use Node.js 24 LTS and pnpm 12.29.0 in a local clone of Stylenome.
-              The CLI runs the bundled sample offline and saves the results in{" "}
-              <code>./data</code>. To scan a public page, run{" "}
-              <code>pnpm dev:local</code> and open{" "}
+              Copy the commands below to run the bundled sample offline with the
+              CLI. It saves the results in <code>./data</code>. To scan a public
+              page, run <code>pnpm dev:local</code> and open{" "}
               <a href="/scan">Scan a website</a>.
             </p>
-            <pre>
-              <code>{`pnpm install
+            <CommandBlock
+              command={`pnpm install
 pnpm exec playwright install chromium
 pnpm build:cli
-node apps/cli/dist/index.js scan --out ./data`}</code>
-            </pre>
+node apps/cli/dist/index.js scan --out ./data`}
+            />
             <a className="text-link" href={repo + "#run-locally"}>
               Full setup guide <ArrowUpRight />
             </a>
