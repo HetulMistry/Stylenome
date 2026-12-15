@@ -26,9 +26,6 @@
     "@stylenome/logger": "workspace:*",
     "@stylenome/security": "workspace:*",
     "@stylenome/storage": "workspace:*",
-    "@stylenome/dna": "workspace:*",
-    "@stylenome/ai": "workspace:*",
-    "@stylenome/mcp": "workspace:*",
-    "@modelcontextprotocol/server": "^2.5.0"
+    "@stylenome/dna": "workspace:*"
   }
 }

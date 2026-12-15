@@ -3,22 +3,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, type LibraryItem } from "@stylenome/api-client";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
+import type { MenuHandle } from "../ui/menu";
 import { Select } from "../ui/select";
-import { useCardMenu } from "./card-menu";
+import { CardMenu } from "./card-menu";
 import { Mashup } from "./mashup";
 import { useRequiredSession } from "./session";
-import {
-  date,
-  DeleteButton,
-  Helix,
-  Palette,
-  running,
-  useRescan,
-} from "./shared";
+import { date, DeleteButton, Helix, Palette } from "./shared";
 
 type Tab = "history" | "library" | "mashup";
 const tabs: [Tab, string][] = [
@@ -26,6 +21,8 @@ const tabs: [Tab, string][] = [
   ["library", "Library"],
   ["mashup", "Mashup"],
 ];
+const running = ({ status }: LibraryItem) =>
+  status === "queued" || status === "scanning";
 
 export function Dashboard({ tab }: { tab: Tab }) {
   const session = useRequiredSession();
@@ -67,8 +64,9 @@ export function Dashboard({ tab }: { tab: Tab }) {
         <Saved items={library.data.filter((item) => item.saved)} />
       )}
       {tab === "mashup" && (
-        // A design being rescanned still has its earlier result to combine.
-        <Mashup items={library.data.filter((item) => item.link)} />
+        <Mashup
+          items={library.data.filter((item) => item.status === "completed")}
+        />
       )}
     </>
   );
@@ -79,7 +77,6 @@ function NewScan() {
   const [url, setUrl] = useState("");
   const [pages, setPages] = useState(12);
   const [fullText, setFullText] = useState(true);
-  const [motion, setMotion] = useState(true);
   const scan = useMutation({
     mutationFn: () => {
       const value = url.trim();
@@ -93,7 +90,7 @@ function NewScan() {
           },
           400,
         );
-      return api.scanSite(target, pages, fullText, motion);
+      return api.scanSite(target, pages, fullText);
     },
     onSuccess: () => {
       setUrl("");
@@ -142,14 +139,6 @@ function NewScan() {
         />
         Also save all text from every page (takes longer)
       </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={motion}
-          onChange={(event) => setMotion(event.target.checked)}
-        />
-        Also rebuild animations and interactions from the first page
-      </label>
       <p id="site-status" role="status" data-failed={scan.isError}>
         {scan.error
           ? explain(scan.error)
@@ -170,7 +159,7 @@ function useDelete() {
 function statusText({ status, progress, failure }: LibraryItem) {
   if (status === "failed") return failure ?? "Failed";
   if (status === "queued") return "Waiting to start";
-  if (status === "completed") return failure ?? "Ready";
+  if (status === "completed") return "Ready";
   if (!progress) return "Starting";
   return progress.scanned
     ? `${progress.step} (${progress.scanned} of up to ${progress.total} pages)`
@@ -179,24 +168,21 @@ function statusText({ status, progress, failure }: LibraryItem) {
 
 function History({ items }: { items: LibraryItem[] }) {
   const remove = useDelete();
-  const rescan = useRescan();
-  const error = remove.error ?? rescan.error;
-  const { openMenu, cardMenu } = useCardMenu();
   if (!items.length)
     return <p className="empty">Scan a website to start your history</p>;
   return (
     <>
-      {error && <p role="alert">{explain(error)}</p>}
+      {remove.error && <p role="alert">{explain(remove.error)}</p>}
       <ul className="history">
         {items.map((item) => (
-          <li key={item.id} onContextMenu={(event) => openMenu(event, item)}>
+          <li key={item.id}>
             <div>
-              {item.link ? (
+              {item.status === "completed" ? (
                 <Link href={`/dashboard/${item.id}`}>{item.name}</Link>
               ) : (
                 <span>{item.name}</span>
               )}
-              <small data-failed={Boolean(item.failure)} role="status">
+              <small data-failed={item.status === "failed"} role="status">
                 {running(item) && <Helix />}
                 {statusText(item)}
               </small>
@@ -205,37 +191,29 @@ function History({ items }: { items: LibraryItem[] }) {
             <time dateTime={item.createdAt}>
               {date.format(new Date(item.createdAt))}
             </time>
-            <div className="row">
-              {item.url && !running(item) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label={`Rescan ${item.name}`}
-                  aria-disabled={rescan.isPending}
-                  onClick={() => {
-                    if (!rescan.isPending) rescan.mutate(item.id);
-                  }}
-                >
-                  Rescan
-                </Button>
-              )}
-              <DeleteButton
-                name={item.name}
-                pending={remove.isPending}
-                onDelete={() => remove.mutate(item.id)}
-              />
-            </div>
+            <DeleteButton
+              name={item.name}
+              pending={remove.isPending}
+              onDelete={() => remove.mutate(item.id)}
+            />
           </li>
         ))}
       </ul>
-      {cardMenu}
     </>
   );
 }
 
 function Saved({ items }: { items: LibraryItem[] }) {
   const [filter, setFilter] = useState("");
-  const { openMenu, cardMenu } = useCardMenu();
+  const menu = useRef<MenuHandle>(null);
+  const [target, setTarget] = useState<LibraryItem>();
+  function openMenu(event: MouseEvent, item: LibraryItem) {
+    // Shift with a right click always reaches the browser's menu.
+    if (event.shiftKey && event.button === 2) return;
+    event.preventDefault();
+    flushSync(() => setTarget(item));
+    menu.current?.open(event.clientX, event.clientY);
+  }
   if (!items.length)
     return (
       <p className="empty">
@@ -275,9 +253,7 @@ function Saved({ items }: { items: LibraryItem[] }) {
               )}
               <Palette colors={item.palette} />
               <b>{item.name}</b>
-              <small>
-                {running(item) ? "Rescanning" : (item.font ?? "System font")}
-              </small>
+              <small>{item.font ?? "System font"}</small>
             </Link>
           </li>
         ))}
@@ -288,7 +264,11 @@ function Saved({ items }: { items: LibraryItem[] }) {
       >
         Combine designs
       </Link>
-      {cardMenu}
+      <CardMenu
+        ref={menu}
+        item={target}
+        onClose={() => menu.current?.close()}
+      />
     </>
   );
 }

@@ -28,29 +28,8 @@ export interface LibraryDetail extends LibraryItem {
   type: { role: string; size: number; weight: number }[];
   pages: { path: string; sections: string[] }[];
   screenshots: { url: string; path: string; width: number }[];
-  /** Rebuilt animations, when the scan asked for them. */
-  motion: {
-    summary: {
-      counts: Record<string, number>;
-      libraries: string[];
-      notes: string[];
-    } | null;
-    files: { name: string; url: string }[];
-  } | null;
   coverage: { discovered: number; scanned: number; notes: string[] } | null;
   provenance: Record<string, string> | null;
-  /** The AI's in-depth reading of the design. Null for a mashup. */
-  brief: {
-    /** Whether an AI model is configured to write one. */
-    available: boolean;
-    status: "none" | "writing" | "ready" | "failed";
-    step: string | null;
-    failure: string | null;
-    model: string | null;
-    writtenAt: string | null;
-    skipped: string[];
-    sections: { id: string; title: string; body: string }[];
-  } | null;
 }
 export interface MashupRequest {
   name: string;
@@ -113,17 +92,8 @@ export function createApiClient(origin: string) {
     logout: () => call("/auth/logout", { method: "POST" }),
     library: () => call<LibraryItem[]>("/library"),
     libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
-    scanSite: (
-      url: string,
-      maxPages: number,
-      fullText = false,
-      motion = false,
-    ) =>
-      post<LibraryItem>("/library/scans", { url, maxPages, fullText, motion }),
-    rescanItem: (id: string) =>
-      call<LibraryItem>(`/library/${id}/rescan`, { method: "POST" }),
-    writeBrief: (id: string) =>
-      call<unknown>(`/library/${id}/brief`, { method: "POST" }),
+    scanSite: (url: string, maxPages: number, fullText = false) =>
+      post<LibraryItem>("/library/scans", { url, maxPages, fullText }),
     updateItem: (id: string, change: { name?: string; saved?: boolean }) =>
       post<LibraryItem>(`/library/${id}`, change),
     deleteItem: (id: string) =>

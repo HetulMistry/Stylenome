@@ -132,13 +132,6 @@ it("keeps each account's designs private but shares them by link", async () => {
   for (const file of ["item.json", "..%2F..%2Faccounts.json"])
     expect((await call(`/dna/${id}/shots/${file}`)).statusCode).toBe(404);
 
-  const rescan = (cookie: string, from = origin) =>
-    call(`/library/${id}/rescan`, cookie, {}, from);
-  expect((await rescan(owner, "http://127.0.0.1:9999")).statusCode).toBe(403);
-  expect((await rescan(other)).statusCode).toBe(404);
-  expect((await rescan(owner)).statusCode).toBe(202);
-  await library.idle();
-
   // Saved designs survive a restart.
   await call(`/library/${id}`, owner, { saved: true, name: "Kept" });
   const reopened = await openLibrary();
@@ -214,49 +207,4 @@ it("saves the website text when asked and keeps it if the crawl stops", async ()
   const text = String(await withText.content(id));
   expect(text).toContain("Every word");
   expect(text).toContain("stopped early");
-});
-
-it("rescans in place and keeps the earlier result if the rescan fails", async () => {
-  let attempt = 0;
-  const pages: number[] = [];
-  const open = () =>
-    Library.open({
-      root: join(root, "rescan"),
-      publicUrl: "http://127.0.0.1:4000",
-      scan: async ({ maxPages }) => {
-        pages.push(maxPages);
-        if (++attempt === 2) throw new Error("Site down");
-        return {
-          dna,
-          shots: [{ file: "1-1440.jpg", bytes: Buffer.from(`v${attempt}`) }],
-        };
-      },
-      onError: () => undefined,
-    });
-  const library = await open();
-  const user = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
-  const { id } = await library.createScan(user, "https://example.com/", 6);
-  await library.idle();
-  await library.update(user, id, { name: "Kept", saved: true });
-
-  const queued = library.rescan(user, id);
-  await expect(library.rescan(user, id)).rejects.toThrow("still running");
-  await queued;
-  await library.idle();
-  expect(library.detail(user, id)).toMatchObject({
-    status: "completed",
-    name: "Kept",
-    saved: true,
-  });
-  expect(library.detail(user, id).failure).toContain("earlier result");
-  expect(String(await library.screenshot(id, "1-1440.jpg"))).toBe("v1");
-
-  await library.rescan(user, id);
-  await library.idle();
-  expect(library.detail(user, id).failure).toBeNull();
-  expect(library.detail(user, id).thumbnail).toMatch(/1-1440\.jpg\?v=\d+$/);
-  expect(String(await library.screenshot(id, "1-1440.jpg"))).toBe("v3");
-  expect((await open()).markdown(id)).toContain("# Design DNA");
-  expect(pages).toEqual([6, 6, 6]);
-  await expect(library.rescan("someone-else", id)).rejects.toThrow("not found");
 });

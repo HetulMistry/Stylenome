@@ -128,15 +128,6 @@ async function runScan(
   }
 }
 
-export { captureMotion, maxMotionPages } from "./motion.js";
-export type { MotionOptions } from "./motion.js";
-export {
-  motionFileNames,
-  motionFiles,
-  motionReportSchema,
-  triggers,
-} from "@stylenome/motion";
-export type { MotionFile, MotionReport } from "@stylenome/motion";
 export { maxSitePages, scanSite } from "./site.js";
 export type { SiteProgress, SiteScanOptions } from "./site.js";
 export {

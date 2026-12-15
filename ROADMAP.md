@@ -8,6 +8,6 @@
 6. Scan workspace and full report viewer beyond the interactive landing page sample.
 7. Adaptive, evidence-backed brand guidelines and developer documentation.
 8. Layout, motion, accessibility, and design relationship analysis.
-9. Exports and integrations for DTCG, Penpot, Figma, Storybook, and SDK. A per-design MCP server exists; a hosted multi-design service remains.
+9. Exports and integrations for DTCG, Penpot, Figma, Storybook, SDK, and MCP.
 10. Optional local AI for interpretation and recommendations.
 11. Scheduled scans, versioning, visual regression, brand drift, and governed overrides.
