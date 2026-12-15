@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@stylenome/dna": "workspace:*",
     "@stylenome/errors": "workspace:*"
   }
 }

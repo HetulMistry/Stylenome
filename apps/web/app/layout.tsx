@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Providers } from "./providers";
 import "@fontsource-variable/geist";
 import "./globals.css";
+import "./ui/themes/themes.css";
 import { ContextMenu } from "./ui/context-menu";
 import { themeScript } from "./ui/theme-script";
 

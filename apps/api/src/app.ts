@@ -19,6 +19,8 @@ import { authRoutes } from "./auth.js";
 import type { AuthOptions } from "./auth.js";
 import { libraryRoutes } from "./library-routes.js";
 import type { Library } from "./library.js";
+import { mcpRoutes } from "./mcp-routes.js";
+import type { AIProvider } from "@stylenome/ai";
 import type { StorageProvider } from "@stylenome/storage";
 
 export type DatabasePort = Pick<
@@ -39,6 +41,8 @@ export async function createApp({
   storage,
   auth,
   library,
+  ai,
+  allowedHosts,
 }: {
   db: DatabasePort;
   enqueue: Parameters<Database["createScan"]>[1];
@@ -52,6 +56,10 @@ export async function createApp({
   auth?: AuthOptions;
   /** Adds saved site scans, design files and mashups. Needs auth. */
   library?: Library;
+  /** Adds the AI tools to each design's MCP server. Off by default. */
+  ai?: AIProvider;
+  /** Host headers the MCP routes answer to. Any host when left out. */
+  allowedHosts?: ReadonlySet<string>;
 }) {
   const app = Fastify({
     bodyLimit: 16_384,
@@ -68,6 +76,10 @@ export async function createApp({
     openapi: { info: { title: "Stylenome", version } },
   });
 
+  app.addHook("onSend", async (_request, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "no-referrer");
+  });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof DomainError) {
       return reply.code(error.status).send({
@@ -241,6 +253,11 @@ export async function createApp({
   if (auth) await app.register(authRoutes(auth, origin), { prefix });
   if (auth && library)
     await app.register(libraryRoutes(library, auth.account, origin), {
+      prefix,
+    });
+  // Registered apart from the library: agents send no web Origin.
+  if (auth && library)
+    await app.register(mcpRoutes(library, origin, ai, allowedHosts), {
       prefix,
     });
 
