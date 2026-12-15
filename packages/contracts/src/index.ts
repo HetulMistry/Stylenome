@@ -73,6 +73,8 @@ export const siteScanInput = z.strictObject({
   maxPages: z.number().int().min(1).max(30).default(12),
   /** Also crawl every page and save all of its text. */
   fullText: z.boolean().default(false),
+  /** Also record animations and interactions, and rebuild them. */
+  motion: z.boolean().default(false),
 });
 export const libraryUpdateInput = z.strictObject({
   name: z.string().trim().min(1).max(100).optional(),
@@ -105,6 +107,7 @@ export interface LibraryItem {
   url: string | null;
   status: "queued" | "scanning" | "completed" | "failed";
   progress: { step: string; scanned: number; total: number } | null;
+  /** Why a scan failed, or why a finished design kept an earlier result. */
   failure: string | null;
   saved: boolean;
   createdAt: string;
@@ -112,6 +115,8 @@ export interface LibraryItem {
   font: string | null;
   /** Public address of the design file, once it exists. */
   link: string | null;
+  /** Address of the design's MCP server, once it exists. */
+  mcp: string | null;
   thumbnail: string | null;
 }
 
