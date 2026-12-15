@@ -19,6 +19,8 @@ import { authRoutes } from "./auth.js";
 import type { AuthOptions } from "./auth.js";
 import { libraryRoutes } from "./library-routes.js";
 import type { Library } from "./library.js";
+import { mcpRoutes } from "./mcp-routes.js";
+import type { AIProvider } from "@stylenome/ai";
 import type { StorageProvider } from "@stylenome/storage";
 
 export type DatabasePort = Pick<
@@ -39,6 +41,7 @@ export async function createApp({
   storage,
   auth,
   library,
+  ai,
 }: {
   db: DatabasePort;
   enqueue: Parameters<Database["createScan"]>[1];
@@ -52,6 +55,8 @@ export async function createApp({
   auth?: AuthOptions;
   /** Adds saved site scans, design files and mashups. Needs auth. */
   library?: Library;
+  /** Adds the AI tools to each design's MCP server. Off by default. */
+  ai?: AIProvider;
 }) {
   const app = Fastify({
     bodyLimit: 16_384,
@@ -243,6 +248,9 @@ export async function createApp({
     await app.register(libraryRoutes(library, auth.account, origin), {
       prefix,
     });
+  // Registered apart from the library: agents send no web Origin.
+  if (auth && library)
+    await app.register(mcpRoutes(library, origin, ai), { prefix });
 
   if (storage) {
     const artifact = scanId.extend({ format: z.enum(["json", "css", "png"]) });
