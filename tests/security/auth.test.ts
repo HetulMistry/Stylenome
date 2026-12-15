@@ -106,3 +106,41 @@ it("offers the test login only when it was seeded", async () => {
   expect((await get("/auth/session")).json().devLogin).toEqual(devLogin);
   expect((await post("login", devLogin)).statusCode).toBe(200);
 });
+
+it("locks an email after repeated failed logins, even with the right password", async () => {
+  await post("register", credentials);
+  for (let attempt = 0; attempt < 5; attempt += 1)
+    expect(
+      (await post("login", { ...login, password: "wrong-password" }))
+        .statusCode,
+    ).toBe(401);
+  expect((await post("login", login)).statusCode).toBe(429);
+  // Other accounts are not affected.
+  await post("register", { ...credentials, email: "other@example.com" });
+  expect(
+    (await post("login", { ...login, email: "other@example.com" })).statusCode,
+  ).toBe(200);
+});
+
+it("marks cookies Secure over HTTPS, and never caches auth responses", async () => {
+  const plain = await post("register", credentials);
+  expect(String(plain.headers["set-cookie"])).not.toContain("Secure");
+  expect(plain.headers["cache-control"]).toBe("no-store");
+  expect(plain.headers["x-content-type-options"]).toBe("nosniff");
+
+  await app.close();
+  await rm(root, { recursive: true, force: true });
+  root = await mkdtemp(join(tmpdir(), "stylenome-auth-"));
+  const account = await LocalAccounts.open(root, { secure: true });
+  app = await createApp({
+    db: new MemoryStore(
+      async () => undefined as never,
+      () => undefined,
+    ),
+    enqueue: async () => null,
+    origin,
+    auth: { account },
+  });
+  const secure = await post("register", credentials);
+  expect(String(secure.headers["set-cookie"])).toContain("; Secure");
+});

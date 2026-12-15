@@ -77,6 +77,7 @@ const brief = {
 async function serve(
   provider?: AIProvider,
   writer?: () => Promise<typeof brief>,
+  allowedHosts?: ReadonlySet<string>,
 ) {
   const root = await mkdtemp(join(tmpdir(), "stylenome-mcp-"));
   const library = await Library.open({
@@ -98,6 +99,7 @@ async function serve(
     auth: { account: await LocalAccounts.open(root) },
     library,
     ...(provider ? { ai: provider } : {}),
+    ...(allowedHosts ? { allowedHosts } : {}),
   });
   const { id } = await library.createScan(
     "7a1f4c1e-2a7b-4f6e-9a57-6d0b7a3f9e10",
@@ -259,6 +261,48 @@ it("refuses other origins and unknown designs", async () => {
       (await call("/api/v1/dna/00000000-0000-4000-8000-000000000000/mcp"))
         .statusCode,
     ).toBe(404);
+  } finally {
+    await server.close();
+  }
+});
+
+it("answers only to the configured hosts", async () => {
+  const server = await serve(undefined, undefined, new Set(["127.0.0.1:4000"]));
+  try {
+    const path = new URL(server.url).pathname;
+    const call = (host: string) =>
+      server.app.inject({
+        method: "POST",
+        url: path,
+        headers: {
+          host,
+          accept: "application/json, text/event-stream",
+          "content-type": "application/json",
+        },
+        payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+      });
+    expect((await call("rebound.example:4000")).statusCode).toBe(403);
+    expect((await call("127.0.0.1:4000")).statusCode).toBe(200);
+  } finally {
+    await server.close();
+  }
+});
+
+it("caps how often a share link can call the model", async () => {
+  const server = await serve(ai);
+  try {
+    const client = await connect(server.url);
+    const asks = await Promise.all(
+      Array.from({ length: 30 }, () =>
+        client.callTool({
+          name: "ask_design",
+          arguments: { question: "Which color for links?" },
+        }),
+      ),
+    );
+    expect(asks.some((result) => result.isError)).toBe(true);
+    expect(asks.some((result) => !result.isError)).toBe(true);
+    await client.close();
   } finally {
     await server.close();
   }
