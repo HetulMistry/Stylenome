@@ -5,6 +5,7 @@ export default [
   {
     ignores: [
       "**/dist/**",
+      "**/.astro/**",
       "**/.next/**",
       "**/next-env.d.ts",
       ".turbo/**",

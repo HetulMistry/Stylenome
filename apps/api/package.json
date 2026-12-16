@@ -29,6 +29,7 @@
     "@stylenome/dna": "workspace:*",
     "@stylenome/ai": "workspace:*",
     "@stylenome/mcp": "workspace:*",
-    "@modelcontextprotocol/server": "^2.5.0"
+    "@modelcontextprotocol/server": "^2.5.0",
+    "jose": "^6.3.1"
   }
 }
