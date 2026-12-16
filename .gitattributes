@@ -3,3 +3,5 @@
 /.husky/* text eol=lf
 *.Dockerfile text eol=lf
 /apps/web/.agents/skills/** -text
+*.rs text eol=lf
+*.conf text eol=lf
