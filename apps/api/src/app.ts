@@ -15,7 +15,7 @@ import type { PageQuery } from "@stylenome/contracts";
 import { resolveFixture } from "@stylenome/crawler";
 import type { Database, ScanRecord } from "@stylenome/database";
 import { DomainError } from "@stylenome/errors";
-import { authRoutes } from "./auth.js";
+import { authRoutes, sameOrigin } from "./auth.js";
 import type { AuthOptions } from "./auth.js";
 import { libraryRoutes } from "./library-routes.js";
 import type { Library } from "./library.js";
@@ -159,6 +159,22 @@ export async function createApp({
     app.swagger(),
   );
 
+  if (auth?.account.singleOperator) {
+    const checkOrigin = sameOrigin(origin);
+    app.addHook("onRequest", async (request, reply) => {
+      if (
+        request.method === "OPTIONS" ||
+        !/^\/api\/v1\/(projects|scans)(?:\/|$)/.test(
+          request.routeOptions.url ?? "",
+        )
+      )
+        return;
+      reply.header("cache-control", "private, no-store");
+      await checkOrigin(request);
+      await auth.account.require(request.headers.cookie);
+    });
+  }
+
   app.post(
     `${prefix}/projects`,
     {
@@ -178,7 +194,8 @@ export async function createApp({
     `${prefix}/projects`,
     { schema: { summary: "List projects" } },
     async (request) => {
-      auth?.account.require(request.headers.cookie);
+      if (auth && !auth.account.singleOperator)
+        await auth.account.require(request.headers.cookie);
       return db.listProjects(pageQuery.parse(request.query));
     },
   );
@@ -228,7 +245,8 @@ export async function createApp({
       },
     },
     async (request) => {
-      auth?.account.require(request.headers.cookie);
+      if (auth && !auth.account.singleOperator)
+        await auth.account.require(request.headers.cookie);
       const id = projectId.parse(request.params).projectId;
       if (!(await db.getProject(id)))
         throw new DomainError("NOT_FOUND", "Project not found.", 404);

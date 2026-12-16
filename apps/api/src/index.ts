@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { LocalStorage } from "@stylenome/storage";
+import { LocalAccounts } from "./auth.js";
 import { databaseUrl, loadConfig } from "@stylenome/config";
 import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
@@ -11,7 +14,18 @@ const db = new Database(url);
 const queue = openQueue(url, (error) =>
   logger.error({ err: error }, "Queue error"),
 );
+const account = await LocalAccounts.open(
+  join(config.STORAGE_ROOT, "operator"),
+  {
+    secure: new URL(config.STYLENOME_WEB_ORIGIN).protocol === "https:",
+    singleOperator: true,
+  },
+);
 const app = await createApp({
+  auth: { account },
+  storage: new LocalStorage(
+    process.env.STYLENOME_ARTIFACT_ROOT ?? config.STORAGE_ROOT,
+  ),
   db,
   enqueue: queue.send,
   origin: config.STYLENOME_WEB_ORIGIN,

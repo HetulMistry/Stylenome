@@ -1,10 +1,4 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  scrypt,
-  timingSafeEqual,
-} from "node:crypto";
+import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -12,11 +6,10 @@ import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { accountInput, signupInput } from "@stylenome/contracts";
 import type { SessionState } from "@stylenome/contracts";
+import { Sessions } from "./sessions.js";
 import { DomainError } from "@stylenome/errors";
 
 const derive = promisify<string, string, number, Buffer>(scrypt);
-const digest = (token: string) =>
-  createHash("sha256").update(token).digest("hex");
 const accountSchema = z.object({
   id: z.uuid(),
   email: z.string(),
@@ -31,8 +24,6 @@ export const devLogin = {
   email: "test@stylenome.local",
   password: "stylenome-dev",
 };
-const cookieName = "stylenome_session";
-const lifetimeSeconds = 7 * 24 * 60 * 60;
 const maxAccounts = 100;
 const maxFailures = 5;
 const lockSeconds = 5 * 60;
@@ -40,14 +31,10 @@ const maxTracked = 1000;
 
 /**
  * The accounts of a local installation, kept in a file with salted password
- * hashes. Sessions stay in memory, so a restart logs everyone out.
+ * hashes.
  */
 export class LocalAccounts {
   private accounts: Account[] = [];
-  private readonly sessions = new Map<
-    string,
-    { userId: string; expires: number }
-  >();
   /** Failed logins per email, so a guessed password costs minutes. */
   private readonly failures = new Map<
     string,
@@ -58,12 +45,20 @@ export class LocalAccounts {
 
   private constructor(
     private readonly root: string,
-    private readonly secure: boolean,
+    private readonly sessions: Sessions,
+    readonly singleOperator: boolean,
   ) {}
 
   /** Pass `secure` when the API is served over HTTPS. */
-  static async open(root: string, { secure = false } = {}) {
-    const local = new LocalAccounts(root, secure);
+  static async open(
+    root: string,
+    { secure = false, singleOperator = false } = {},
+  ) {
+    const local = new LocalAccounts(
+      root,
+      await Sessions.open(root, secure),
+      singleOperator,
+    );
     const read = async (name: string): Promise<unknown> => {
       try {
         return JSON.parse(await readFile(join(root, name), "utf8"));
@@ -91,6 +86,8 @@ export class LocalAccounts {
         await local.save();
       }
     }
+    if (singleOperator && local.accounts.length > 1)
+      throw new Error("Use a dedicated single-operator account directory.");
     return local;
   }
 
@@ -100,25 +97,28 @@ export class LocalAccounts {
     this.seeded = true;
   }
 
-  state(cookie: string | undefined): SessionState {
-    const user = this.user(cookie);
+  async state(cookie: string | undefined): Promise<SessionState> {
+    const user = await this.user(cookie);
     return {
+      ...(this.singleOperator ? { fixtureOnly: true } : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
       devLogin: this.seeded ? devLogin : null,
     };
   }
 
-  require(cookie: string | undefined) {
-    const user = this.user(cookie);
+  async require(cookie: string | undefined) {
+    const user = await this.user(cookie);
     if (!user)
       throw new DomainError("LOGIN_REQUIRED", "Log in to continue.", 401);
     return user;
   }
 
   async register(input: z.infer<typeof signupInput>) {
+    if (input.email === devLogin.email)
+      throw new DomainError("ACCOUNT_EXISTS", "This email is reserved.", 409);
     const account = await this.add(input);
-    return this.openSession(account.id);
+    return this.sessions.issue(account.id);
   }
 
   async login({ email, password }: Credentials) {
@@ -133,7 +133,11 @@ export class LocalAccounts {
     const account = this.accounts.find((item) => item.email === email);
     // Hashing for unknown emails too keeps the two failures alike.
     const hash = await derive(password, account?.salt ?? "none", 64);
-    if (!account || !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))) {
+    if (
+      !account ||
+      (!this.seeded && account.email === devLogin.email) ||
+      !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))
+    ) {
       this.fail(email, now);
       throw new DomainError(
         "INVALID_LOGIN",
@@ -142,7 +146,7 @@ export class LocalAccounts {
       );
     }
     this.failures.delete(email);
-    return this.openSession(account.id);
+    return this.sessions.issue(account.id);
   }
 
   private fail(email: string, now: number) {
@@ -159,8 +163,7 @@ export class LocalAccounts {
   }
 
   logout(cookie: string | undefined) {
-    this.sessions.delete(this.key(cookie));
-    return this.cookie("", 0);
+    return this.sessions.revoke(cookie);
   }
 
   private async add({ email, password, name }: z.infer<typeof signupInput>) {
@@ -173,7 +176,7 @@ export class LocalAccounts {
         "An account with this email already exists. Log in instead.",
         409,
       );
-    if (this.accounts.length >= maxAccounts)
+    if (this.accounts.length >= (this.singleOperator ? 1 : maxAccounts))
       throw new DomainError(
         "ACCOUNT_LIMIT",
         "This installation cannot take more accounts.",
@@ -181,50 +184,35 @@ export class LocalAccounts {
       );
     const account = { id: randomUUID(), email, name, salt, hash };
     this.accounts.push(account);
-    await this.save();
+    try {
+      await this.save();
+    } catch (error) {
+      this.accounts = this.accounts.filter((item) => item !== account);
+      throw error;
+    }
     return account;
   }
 
   private save() {
-    this.writing = this.writing.then(async () => {
-      await mkdir(this.root, { recursive: true, mode: 0o700 });
-      const temporary = join(this.root, `.${randomUUID()}.tmp`);
-      await writeFile(temporary, JSON.stringify(this.accounts), {
-        mode: 0o600,
+    this.writing = this.writing
+      .catch(() => {})
+      .then(async () => {
+        await mkdir(this.root, { recursive: true, mode: 0o700 });
+        const temporary = join(this.root, `.${randomUUID()}.tmp`);
+        await writeFile(temporary, JSON.stringify(this.accounts), {
+          mode: 0o600,
+        });
+        await rename(temporary, join(this.root, "accounts.json"));
       });
-      await rename(temporary, join(this.root, "accounts.json"));
-    });
     return this.writing;
   }
 
-  private openSession(userId: string) {
-    const now = Date.now();
-    for (const [key, { expires }] of this.sessions)
-      if (expires <= now) this.sessions.delete(key);
-    const token = randomBytes(32).toString("base64url");
-    this.sessions.set(digest(token), {
-      userId,
-      expires: now + lifetimeSeconds * 1000,
-    });
-    return this.cookie(token, lifetimeSeconds);
-  }
-
-  private user(cookie: string | undefined) {
-    const session = this.sessions.get(this.key(cookie));
-    if (!session || session.expires <= Date.now()) return undefined;
-    return this.accounts.find(({ id }) => id === session.userId);
-  }
-
-  private key(cookie = "") {
-    const pair = cookie
-      .split(";")
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(`${cookieName}=`));
-    return digest(pair?.slice(cookieName.length + 1) ?? "");
-  }
-
-  private cookie(value: string, maxAge: number) {
-    return `${cookieName}=${value}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${this.secure ? "; Secure" : ""}`;
+  private async user(cookie: string | undefined) {
+    const subject = await this.sessions.subject(cookie);
+    return this.accounts.find(
+      ({ id, email }) =>
+        id === subject && (this.seeded || email !== devLogin.email),
+    );
   }
 }
 
@@ -286,7 +274,7 @@ export function authRoutes(
       { schema: { summary: "Log out" } },
       async (request, reply) =>
         reply
-          .header("set-cookie", account.logout(request.headers.cookie))
+          .header("set-cookie", await account.logout(request.headers.cookie))
           .send({ ok: true }),
     );
   };

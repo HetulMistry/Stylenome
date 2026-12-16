@@ -33,21 +33,22 @@ export function libraryRoutes(
   return async (app) => {
     const json = (schema: z.ZodType) =>
       z.toJSONSchema(schema, { io: "input", target: "draft-7" });
-    const user = (request: { headers: { cookie?: string | undefined } }) =>
-      account.require(request.headers.cookie).id;
+    const user = async (request: {
+      headers: { cookie?: string | undefined };
+    }) => (await account.require(request.headers.cookie)).id;
 
     app.addHook("onRequest", sameOrigin(origin));
 
     app.get(
       "/library",
       { schema: { summary: "List your scans and mashups" } },
-      async (request) => library.list(user(request)),
+      async (request) => library.list(await user(request)),
     );
     app.get(
       "/library/:id",
       { schema: { summary: "Get one design", params: json(params) } },
       async (request) =>
-        library.detail(user(request), params.parse(request.params).id),
+        library.detail(await user(request), params.parse(request.params).id),
     );
     app.post(
       "/library/scans",
@@ -56,7 +57,7 @@ export function libraryRoutes(
         schema: { summary: "Scan a website", body: json(siteScanInput) },
       },
       async (request, reply) => {
-        const userId = user(request);
+        const userId = await user(request);
         const { url, maxPages, fullText, motion } = siteScanInput.parse(
           request.body,
         );
@@ -76,7 +77,7 @@ export function libraryRoutes(
         schema: { summary: "Scan a website again", params: json(params) },
       },
       async (request, reply) => {
-        const userId = user(request);
+        const userId = await user(request);
         const { id } = params.parse(request.params);
         const { url } = library.detail(userId, id);
         // The address may point somewhere else since the first scan.
@@ -98,7 +99,7 @@ export function libraryRoutes(
           .code(202)
           .send(
             await library.writeBrief(
-              user(request),
+              await user(request),
               params.parse(request.params).id,
             ),
           ),
@@ -107,7 +108,7 @@ export function libraryRoutes(
       "/library/mashups",
       { schema: { summary: "Combine designs", body: json(mashupInput) } },
       async (request, reply) => {
-        const userId = user(request);
+        const userId = await user(request);
         return reply
           .code(201)
           .send(
@@ -126,7 +127,7 @@ export function libraryRoutes(
       },
       async (request) =>
         library.update(
-          user(request),
+          await user(request),
           params.parse(request.params).id,
           libraryUpdateInput.parse(request.body),
         ),
@@ -135,7 +136,10 @@ export function libraryRoutes(
       "/library/:id/delete",
       { schema: { summary: "Delete a design", params: json(params) } },
       async (request) => {
-        await library.remove(user(request), params.parse(request.params).id);
+        await library.remove(
+          await user(request),
+          params.parse(request.params).id,
+        );
         return { ok: true };
       },
     );

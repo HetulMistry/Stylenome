@@ -62,6 +62,7 @@ export const signupInput = accountInput.extend({
   name: z.string().trim().min(1).max(80),
 });
 export interface SessionState {
+  fixtureOnly?: boolean;
   email: string | null;
   name: string | null;
   /** The seeded test account of a development installation. */
