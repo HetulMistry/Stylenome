@@ -13,7 +13,7 @@ const aliases = readdirSync(packages, { withFileTypes: true })
 export default defineConfig({
   resolve: { alias: aliases },
   test: {
-    exclude: ["**/node_modules/**", "**/dist/**", "tests/e2e/**"],
+    exclude: ["**/node_modules/**", "**/dist/**", "tests/e2e/**", "data/**"],
     testTimeout: 50_000,
   },
 });
