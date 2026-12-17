@@ -1,3 +1,4 @@
+import { median } from "./median.js";
 import { normalizeColor } from "@stylenome/intelligence";
 import type { CapturedElement, PageCapture } from "./collect.js";
 import type { CssFacts } from "./css.js";
@@ -33,8 +34,6 @@ const top = <T>(items: Iterable<T>, max: number) =>
   tally(items)
     .slice(0, max)
     .map(({ item }) => item);
-const median = (values: number[]) =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /** Strips anything that could break out of the Markdown the DNA file is made of. */
 export const sanitize = (value: string, max = 90) =>
