@@ -1,3 +1,4 @@
+import { Providers } from "./providers";
 import { ArrowDown, ArrowUpRight, SquareTerminal } from "lucide-react";
 import { AccountButton } from "./account";
 import { buttonVariants } from "./ui/button";
@@ -36,7 +37,7 @@ const steps = [
 
 export default function Home() {
   return (
-    <>
+    <Providers>
       <header id="top">
         <div className="wrap masthead">
           <Wordmark />
@@ -104,16 +105,16 @@ export default function Home() {
           <h2>Run it locally</h2>
           <div>
             <p>
-              Use Node.js 24 LTS and pnpm 12.29.0 in a local clone of Stylenome.
+              Use Node.js 24 LTS and Bun 1.4.5 in a local clone of Stylenome.
               Copy the commands below to run the bundled sample offline with the
               CLI. It saves the results in <code>./data</code>. To scan a public
-              page, run <code>pnpm dev:local</code> and open{" "}
+              page, run <code>bun run dev:local</code> and open{" "}
               <a href="/scan">Scan a website</a>.
             </p>
             <CommandBlock
-              command={`pnpm install
-pnpm exec playwright install chromium
-pnpm build:cli
+              command={`bun install
+bun run playwright install chromium
+bun run build:cli
 node apps/cli/dist/index.js scan --out ./data`}
             />
             <a className="text-link" href={repo + "#run-locally"}>
@@ -128,6 +129,6 @@ node apps/cli/dist/index.js scan --out ./data`}
         <a href={repo + "/blob/main/ROADMAP.md"}>Roadmap</a>
         <a href={repo}>GitHub</a>
       </footer>
-    </>
+    </Providers>
   );
 }

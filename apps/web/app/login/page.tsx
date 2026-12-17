@@ -1,13 +1,11 @@
-import type { Metadata } from "next";
+import { Providers } from "../providers";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { Wordmark } from "../wordmark";
 import { AccountForm } from "./form";
 
-export const metadata: Metadata = { title: "Log in · Stylenome" };
-
 export default function LoginPage() {
   return (
-    <>
+    <Providers>
       <header>
         <div className="wrap masthead">
           <Wordmark href="/" />
@@ -17,6 +15,6 @@ export default function LoginPage() {
       <main className="wrap scan">
         <AccountForm mode="login" />
       </main>
-    </>
+    </Providers>
   );
 }

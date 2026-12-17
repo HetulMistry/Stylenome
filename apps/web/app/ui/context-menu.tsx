@@ -9,7 +9,6 @@ import {
   SquareArrowOutUpRight,
   SunMoon,
 } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CopyItem, Menu, type MenuHandle } from "./menu";
@@ -78,15 +77,15 @@ export function ContextMenu() {
           <hr />
         </>
       )}
-      <Link href="/" role="menuitem" onClick={close}>
+      <a href="/" role="menuitem" onClick={close}>
         <Home aria-hidden="true" /> Home
-      </Link>
-      <Link href="/scan" role="menuitem" onClick={close}>
+      </a>
+      <a href="/scan" role="menuitem" onClick={close}>
         <ScanSearch aria-hidden="true" /> Scan a website
-      </Link>
-      <Link href="/dashboard" role="menuitem" onClick={close}>
+      </a>
+      <a href="/dashboard" role="menuitem" onClick={close}>
         <LayoutGrid aria-hidden="true" /> Your designs
-      </Link>
+      </a>
       <hr />
       {!link && (
         <CopyItem

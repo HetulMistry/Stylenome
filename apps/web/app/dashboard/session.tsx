@@ -1,7 +1,6 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { api } from "../../lib/api";
 import { sessionKey, useSession } from "../account";
@@ -9,12 +8,11 @@ import { Button } from "../ui/button";
 
 /** Sends visitors without a session to the login page. */
 export function useRequiredSession() {
-  const router = useRouter();
   const session = useSession();
   const loggedOut = session.isSuccess && !session.data.email;
   useEffect(() => {
-    if (loggedOut) router.replace("/login");
-  }, [loggedOut, router]);
+    if (loggedOut) window.location.replace("/login");
+  }, [loggedOut]);
   return session;
 }
 

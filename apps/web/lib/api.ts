@@ -1,8 +1,5 @@
 import { createApiClient } from "@stylenome/api-client";
-import { apiOriginSchema, defaultApiOrigin } from "./env";
 
-export const api = createApiClient(
-  apiOriginSchema.parse(
-    process.env.NEXT_PUBLIC_STYLENOME_API_URL ?? defaultApiOrigin,
-  ),
-);
+// Validated in astro.config.ts and embedded in both bundles by Vite.
+declare const __STYLENOME_API_ORIGIN__: string;
+export const api = createApiClient(__STYLENOME_API_ORIGIN__);

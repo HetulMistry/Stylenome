@@ -10,8 +10,6 @@ import {
   Play,
   RefreshCw,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "../../../lib/api";
 import { explain } from "../../account";
@@ -31,7 +29,6 @@ import {
 const files = ["DESIGN.md", "CLAUDE.md", "AGENTS.md"];
 
 export function DesignDetail({ id }: { id: string }) {
-  const router = useRouter();
   const client = useQueryClient();
   const email = useRequiredSession().data?.email;
   const design = useQuery({
@@ -53,7 +50,7 @@ export function DesignDetail({ id }: { id: string }) {
   const remove = useMutation({
     mutationFn: () => api.deleteItem(id),
     onSuccess: async () => {
-      router.replace("/dashboard");
+      window.location.replace("/dashboard");
       client.removeQueries({ queryKey: ["library", id] });
       await refresh();
     },
@@ -69,9 +66,9 @@ export function DesignDetail({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/dashboard" className="text-link">
+      <a href="/dashboard" className="text-link">
         <ArrowLeft /> All designs
-      </Link>
+      </a>
       <div className="dashboard-title">
         <div>
           <h1>{item.name}</h1>

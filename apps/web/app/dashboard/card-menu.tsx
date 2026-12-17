@@ -17,7 +17,6 @@ import {
   SquareArrowOutUpRight,
   Trash2,
 } from "lucide-react";
-import Link from "next/link";
 import { useRef, useState, type MouseEvent, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { api } from "../../lib/api";
@@ -143,9 +142,9 @@ function Items({
 
   return (
     <>
-      <Link href={page} role="menuitem" onClick={onClose}>
+      <a href={page} role="menuitem" onClick={onClose}>
         <ArrowRight aria-hidden="true" /> Open
-      </Link>
+      </a>
       <a
         href={page}
         target="_blank"

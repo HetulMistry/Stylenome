@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowUpRight, Menu, X } from "lucide-react";
-import Link from "next/link";
 import { useRef, useState } from "react";
 
 export function Navigation({ docs }: { docs: string }) {
@@ -32,9 +31,9 @@ export function Navigation({ docs }: { docs: string }) {
         {open ? <X /> : <Menu />}
       </button>
       <div id="menu" data-open={open}>
-        <Link onClick={() => setOpen(false)} href="/scan">
+        <a onClick={() => setOpen(false)} href="/scan">
           Scan a website
-        </Link>
+        </a>
         <a onClick={() => setOpen(false)} href="#sample">
           Sample report
         </a>

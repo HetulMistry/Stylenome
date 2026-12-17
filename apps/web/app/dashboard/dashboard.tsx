@@ -2,9 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, type LibraryItem } from "@stylenome/api-client";
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
+import { ScanWorkspace } from "../scan/workspace";
 import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
 import { Select } from "../ui/select";
@@ -33,10 +33,11 @@ export function Dashboard({ tab }: { tab: Tab }) {
   const library = useQuery({
     queryKey: ["library"],
     queryFn: () => api.library(),
-    enabled: Boolean(email),
+    enabled: Boolean(email) && !session.data?.fixtureOnly,
     refetchInterval: ({ state }) => (state.data?.some(running) ? 1500 : false),
   });
 
+  if (email && session.data?.fixtureOnly) return <ScanWorkspace />;
   const error = session.error ?? library.error;
   if (error && !library.data) return <p role="alert">{explain(error)}</p>;
   if (!email || !library.data)
@@ -53,13 +54,13 @@ export function Dashboard({ tab }: { tab: Tab }) {
       <NewScan />
       <nav className="tabs" aria-label="Dashboard">
         {tabs.map(([key, label]) => (
-          <Link
+          <a
             key={key}
             href={`/dashboard?tab=${key}`}
             aria-current={tab === key ? "page" : undefined}
           >
             {label}
-          </Link>
+          </a>
         ))}
       </nav>
       {tab === "history" && <History items={library.data} />}
@@ -192,7 +193,7 @@ function History({ items }: { items: LibraryItem[] }) {
           <li key={item.id} onContextMenu={(event) => openMenu(event, item)}>
             <div>
               {item.link ? (
-                <Link href={`/dashboard/${item.id}`}>{item.name}</Link>
+                <a href={`/dashboard/${item.id}`}>{item.name}</a>
               ) : (
                 <span>{item.name}</span>
               )}
@@ -261,12 +262,11 @@ function Saved({ items }: { items: LibraryItem[] }) {
       <ul className="cards">
         {shown.map((item) => (
           <li key={item.id}>
-            <Link
+            <a
               href={`/dashboard/${item.id}`}
               onContextMenu={(event) => openMenu(event, item)}
             >
               {item.thumbnail ? (
-                /* The API serves this image, outside Next.js optimization. */
                 <img src={item.thumbnail} alt="" loading="lazy" />
               ) : (
                 <span className="blank">
@@ -278,16 +278,16 @@ function Saved({ items }: { items: LibraryItem[] }) {
               <small>
                 {running(item) ? "Rescanning" : (item.font ?? "System font")}
               </small>
-            </Link>
+            </a>
           </li>
         ))}
       </ul>
-      <Link
+      <a
         href="/dashboard?tab=mashup"
         className={buttonVariants({ variant: "outline", size: "sm" })}
       >
         Combine designs
-      </Link>
+      </a>
       {cardMenu}
     </>
   );

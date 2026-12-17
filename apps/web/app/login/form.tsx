@@ -1,8 +1,6 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { explain, sessionKey, useSession } from "../account";
@@ -15,7 +13,6 @@ interface Credentials {
 }
 
 export function AccountForm({ mode }: { mode: "login" | "signup" }) {
-  const router = useRouter();
   const client = useQueryClient();
   const session = useSession();
   const loggedIn = Boolean(session.data?.email);
@@ -29,8 +26,8 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
   });
 
   useEffect(() => {
-    if (loggedIn) router.replace("/dashboard");
-  }, [loggedIn, router]);
+    if (loggedIn) window.location.replace("/dashboard");
+  }, [loggedIn]);
 
   if (session.isPending || loggedIn)
     return <p role="status">Checking your session</p>;
@@ -93,9 +90,9 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
       </form>
       <p className="auth-switch">
         {creating ? "Already have an account? " : "New to Stylenome? "}
-        <Link href={creating ? "/login" : "/signup"}>
+        <a href={creating ? "/login" : "/signup"}>
           {creating ? "Log in" : "Create an account"}
-        </Link>
+        </a>
       </p>
       {devLogin && !creating && (
         <div className="dev-login">

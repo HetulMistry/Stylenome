@@ -1,23 +1,16 @@
-import type { Metadata } from "next";
+import { Providers } from "../providers";
 import { AccountButton } from "../account";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { Wordmark } from "../wordmark";
 import { ScanWorkspace } from "./workspace";
 
-export const metadata: Metadata = {
-  title: "Scan a website · Stylenome",
-  description: "Read the colors and typography a public web page uses.",
-};
-
-export default async function ScanPage({
-  searchParams,
+export default function ScanPage({
+  savedId,
 }: {
-  searchParams: Promise<{ id?: string | string[] }>;
+  savedId?: string | undefined;
 }) {
-  const { id } = await searchParams;
-  const savedId = typeof id === "string" ? id : undefined;
   return (
-    <>
+    <Providers>
       <header>
         <div className="wrap masthead">
           <Wordmark href="/" />
@@ -28,6 +21,6 @@ export default async function ScanPage({
       <main className="wrap scan">
         <ScanWorkspace key={savedId} savedId={savedId} />
       </main>
-    </>
+    </Providers>
   );
 }
