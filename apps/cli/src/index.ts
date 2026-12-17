@@ -57,7 +57,7 @@ try {
       console.log(`Chromium executable found at ${executable}`);
     } catch {
       throw new Error(
-        "Chromium is missing. Run pnpm exec playwright install chromium.",
+        "Chromium is missing. Run bun run playwright install chromium.",
       );
     }
   } else if (command === "config") {
