@@ -36,6 +36,7 @@ function ordered<T extends Aggregate>(map: Map<string, T>): T[] {
 export const frequencyAnalyzer = {
   id: "computed-style-frequency",
   analyze(observations: readonly Observation[]) {
+    const normalized = new Map<string, string | undefined>();
     const colors = new Map<string, Aggregate>();
     const typography = new Map<
       string,
@@ -44,7 +45,9 @@ export const frequencyAnalyzer = {
     for (const observation of observations) {
       const { id, property, value } = observation;
       if (property === "color" || property === "background-color") {
-        const color = normalizeColor(value);
+        if (!normalized.has(value))
+          normalized.set(value, normalizeColor(value));
+        const color = normalized.get(value);
         if (color)
           group(colors, color, { value: color, count: 0, evidenceIds: [] }, id);
       } else {
