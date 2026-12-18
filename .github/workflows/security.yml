@@ -13,15 +13,16 @@ jobs:
       HUSKY: 0
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
       - uses: actions/setup-node@v7
         with:
           node-version: 24.12.0
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --audit-level high
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:security
+      - run: bun install --frozen-lockfile
+      - run: bun audit --audit-level=high
+      - run: bun run playwright install --with-deps chromium
+      - run: bun run test:security
   secrets:
     runs-on: ubuntu-24.04
     steps:
