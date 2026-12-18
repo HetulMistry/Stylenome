@@ -1,6 +1,121 @@
-# Stylenome
+<div align="center">
+
+  <a href="https://github.com/HetulMistry/Stylenome">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+      <img alt="Stylenome logo" src="docs/assets/logo-light.svg" width="64" height="64" />
+    </picture>
+  </a>
+
+  <h1>Stylenome</h1>
+
+  <p>
+    <strong>Extract a website's design DNA.</strong><br />
+    Derive reusable brand kits, design tokens, full-site text, and rebuilt motion locally inside isolated Chromium.
+  </p>
+
+  <p>
+    <a href="https://github.com/HetulMistry/Stylenome/actions/workflows/ci.yml">
+      <img alt="CI status" src="https://github.com/HetulMistry/Stylenome/actions/workflows/ci.yml/badge.svg" />
+    </a>
+    <a href="LICENSE">
+      <img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-161618?style=flat-square" />
+    </a>
+    <img alt="Node.js 24 LTS" src="https://img.shields.io/badge/node-24%20LTS-253fbd?style=flat-square&logo=node.js&logoColor=white" />
+    <img alt="Bun 1.4.5" src="https://img.shields.io/badge/bun-1.4.5-161618?style=flat-square&logo=bun&logoColor=white" />
+    <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-253fbd?style=flat-square&logo=typescript&logoColor=white" />
+  </p>
+
+  <p>
+    <a href="#try-it-without-a-database">Quick Start</a> ·
+    <a href="#all-text-of-a-whole-website">Full-Site Text</a> ·
+    <a href="#design-dna-of-a-whole-website">Design DNA</a> ·
+    <a href="#mcp-server">MCP Server</a> ·
+    <a href="#animations-transitions-and-interactions">Motion</a> ·
+    <a href="#self-host">Self-Host</a> ·
+    <a href="#repository">Repository</a>
+  </p>
+
+  <br />
+
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
+    <img alt="Stylenome design DNA spectrum illustration showing extracted typography, color, motion, and spacing tokens" src="docs/assets/hero-light.svg" width="100%" />
+  </picture>
+
+</div>
+
+<br />
 
 Stylenome is an open-source, self-hostable foundation for deriving reusable brand kits and design systems from websites. The current scan runs the bundled design fixture in Chromium and produces evidence-backed color and typography observations, JSON and CSS exports, and a screenshot. It uses the same extraction pipeline from the CLI and the PostgreSQL-backed worker.
+
+<br />
+
+## What Stylenome extracts
+
+<table>
+  <tr>
+    <td width="33.33%" valign="top">
+      <strong>Design DNA</strong><br />
+      <sub><code>DESIGN.md</code> · <code>CLAUDE.md</code> · <code>AGENTS.md</code></sub>
+      <p>Crawls up to 30 public pages across desktop, tablet, and mobile widths to produce color roles, type scales, spacing, shape, component recipes, interaction states, and reference screenshots.</p>
+    </td>
+    <td width="33.33%" valign="top">
+      <strong>Full-site text</strong><br />
+      <sub><code>CONTENT.md</code> · <code>report.json</code></sub>
+      <p>Follows sitemaps and same-site links up to 500 pages (5,000 with <code>--max-pages</code>), saving combined text, per-page Markdown, server HTML, and rendered HTML.</p>
+    </td>
+    <td width="33.33%" valign="top">
+      <strong>Rebuilt motion</strong><br />
+      <sub><code>replay.html</code> · <code>motion.css</code> · <code>motion.js</code></sub>
+      <p>Records CSS animations, transitions, Web Animations, and script-driven style changes during scroll, hover, focus, and click interactions with zero-dependency output.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="33.33%" valign="top">
+      <strong>Per-design MCP server</strong><br />
+      <sub><code>/api/v1/dna/&lt;id&gt;/mcp</code></sub>
+      <p>Lets coding agents pull overviews, design briefs, CSS/Tailwind v4/JSON tokens, component recipes, screenshots, and deterministic <code>check_css</code> validation.</p>
+    </td>
+    <td width="33.33%" valign="top">
+      <strong>Deterministic &amp; local-first</strong><br />
+      <sub><code>SHA-256</code> · Chromium sandbox</sub>
+      <p>Measurements are deterministic, traceable to source observations, and generated without mandatory cloud APIs, commercial services, or telemetry.</p>
+    </td>
+    <td width="33.33%" valign="top">
+      <strong>Optional AI design briefs</strong><br />
+      <sub>Ollama · OpenRouter free tier</sub>
+      <p>Works completely offline by default. Configure a local or free provider to generate five-part design briefs from measurements, saved text, and screenshots.</p>
+    </td>
+  </tr>
+</table>
+
+## Choose your workflow
+
+<table>
+  <tr>
+    <td width="33.33%" valign="top">
+      <strong>Local mode (no DB)</strong>
+      <p><code>bun run dev:local</code></p>
+      <p>Web app, scan studio, dashboard, accounts, library, and mashups with local file persistence under <code>STORAGE_ROOT</code>.</p>
+      <a href="#try-it-without-a-database">Setup guide →</a>
+    </td>
+    <td width="33.33%" valign="top">
+      <strong>Standalone CLI</strong>
+      <p><code>node apps/cli/dist/index.js</code></p>
+      <p>Run offline fixture scans, full-site text scrapes, and motion reconstructions directly from your terminal.</p>
+      <a href="#all-text-of-a-whole-website">CLI commands →</a>
+    </td>
+    <td width="33.33%" valign="top">
+      <strong>Self-hosted stack</strong>
+      <p><code>docker compose up -d --build</code></p>
+      <p>Full API, PostgreSQL queue, isolated worker, migrations, and loopback-bound web gateway.</p>
+      <a href="#run-locally">Full stack guide →</a>
+    </td>
+  </tr>
+</table>
+
+---
 
 ## Try it without a database
 
@@ -47,6 +162,16 @@ Each design has a link ending in `DESIGN.md` and downloads named `DESIGN.md`, `C
 
 DESIGN.md alone holds measurements: tokens, scales, recipes. The philosophy of a platform, how it is organized, how its screens are composed and how it behaves is a reading of those measurements, and an AI model writes it. With a model configured, every finished scan gets a **design brief** in five parts: the design philosophy; information architecture and navigation; visual language and layout; interaction, content and experience; and how to apply the design to new screens. Each part is one request, so none is cut short, and the model sees the measurements, up to 20,000 characters of the saved website text and up to three screenshots. The brief is saved with the design as `brief.json`, added to DESIGN.md, CLAUDE.md and AGENTS.md as "In-depth design brief", and shown on the design page, where "Rewrite the brief" runs it again. Scans stay usable while it is being written. A free model can need several minutes, and a part that fails is named and skipped.
 
+<table>
+  <tr>
+    <td width="20%" valign="top"><strong>01</strong><br />Design philosophy</td>
+    <td width="20%" valign="top"><strong>02</strong><br />Information architecture &amp; navigation</td>
+    <td width="20%" valign="top"><strong>03</strong><br />Visual language &amp; layout</td>
+    <td width="20%" valign="top"><strong>04</strong><br />Interaction, content &amp; experience</td>
+    <td width="20%" valign="top"><strong>05</strong><br />Applying to new screens</td>
+  </tr>
+</table>
+
 Turn it on in `.env` and restart the API:
 
 ```sh
@@ -62,6 +187,19 @@ STYLENOME_AI_MODEL=openrouter/free
 Every finished design also has an MCP server at `<link>/mcp` (the design file link with `mcp` in place of `DESIGN.md`). The design page copies the link and a ready `claude mcp add` command. Where DESIGN.md is one file to read whole, the server lets an agent ask for only what it needs: the overview with the philosophy, `get_design_brief` for the in-depth brief or one part of it, tokens as CSS, a Tailwind v4 theme or JSON, a section, one component's recipes, a reference screenshot as an image, the saved website text and rebuilt motion when they exist, and `check_css`, which lists colors, fonts, type sizes, radii and spacing in the CSS it wrote that are not part of the design. `check_css` and the measurements are deterministic.
 
 With a model configured, `ask_design` and `plan_screen` also let the agent ask the model about the design; they receive the whole design file, brief included. Like the other links, the random address is the only permission, and requests from a web page of another origin are refused.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Deterministic tools</strong>
+      <p>Always available without an AI provider: <code>get_design_overview</code>, <code>get_design_brief</code>, <code>get_tokens</code> (CSS, Tailwind v4, JSON), section &amp; component recipe reads, reference screenshots, saved website text, rebuilt motion, and <code>check_css</code>.</p>
+    </td>
+    <td width="50%" valign="top">
+      <strong>Optional AI tools</strong>
+      <p>Appear only when <code>STYLENOME_AI_PROVIDER</code> is set: <code>ask_design</code> and <code>plan_screen</code>. Rate-limited to 20 AI tool calls per minute across all designs.</p>
+    </td>
+  </tr>
+</table>
 
 **Who can reach it.** The MCP link needs no login: the random id in the address is the permission, so a coding agent can use it without a browser session. The API listens on `127.0.0.1` only, so in local mode just programs on your computer can connect, such as Claude Code or Cursor, which pass the results to their model. A hosted chat that runs in the cloud cannot reach it. Anyone who has the link can read that design, so do not share it, and do not expose the API to a network without adding real authorization first. The server also refuses requests from other web origins and, through the `Host` check, DNS-rebinding attempts, and it allows 20 AI tool calls a minute across all designs.
 
@@ -87,6 +225,16 @@ node apps/cli/dist/index.js motion https://example.com --out ./motion
 ```
 
 Chromium loads the page, scrolls it, hovers and tabs through its controls and presses buttons, tabs and disclosures. CSS animations, CSS transitions, Web Animations and script-driven style changes are recorded under the action that caused them. The output folder holds `replay.html` (plays every animation on a stand-in, with speed and theme controls), `motion.css`, `motion.js` (scroll reveals and click states, no dependencies), `motion.json` and `MOTION.md`. `--pages` reads up to five pages.
+
+<table>
+  <tr>
+    <td width="20%" valign="top"><code>replay.html</code><br /><sub>Interactive stand-in with speed &amp; theme controls</sub></td>
+    <td width="20%" valign="top"><code>motion.css</code><br /><sub>Reconstructed animations &amp; transitions</sub></td>
+    <td width="20%" valign="top"><code>motion.js</code><br /><sub>Scroll reveals &amp; click states, zero deps</sub></td>
+    <td width="20%" valign="top"><code>motion.json</code><br /><sub>Structured capture record</sub></td>
+    <td width="20%" valign="top"><code>MOTION.md</code><br /><sub>Readable motion reference</sub></td>
+  </tr>
+</table>
 
 In the dashboard, keep "Also rebuild animations and interactions" checked. The design page then links to the replay and the files. This reads the first page only.
 
@@ -147,8 +295,35 @@ Run `bun install` and retain the generated lockfile before building the containe
 
 Local mode scans public pages and websites. The CLI `scrape` command crawls public websites; its `scan` command and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
 
-[Contributing](CONTRIBUTING.md) · [Apache-2.0 license](LICENSE)
-
 ## Private VPS and performance
 
 See [deployment and rollback](docs/deployment/pipeline.md) for the Nginx gateway, persistent operator account, optional landing preview, and Rust/Wasm build.
+
+---
+
+<table>
+  <tr>
+    <td width="25%" align="center"><a href="ARCHITECTURE.md">Architecture</a></td>
+    <td width="25%" align="center"><a href="docs/architecture/repository-map.md">Repository map</a></td>
+    <td width="25%" align="center"><a href="SECURITY.md">Security model</a></td>
+    <td width="25%" align="center"><a href="ROADMAP.md">Roadmap</a></td>
+  </tr>
+  <tr>
+    <td width="25%" align="center"><a href="docs/adr/README.md">ADRs</a></td>
+    <td width="25%" align="center"><a href="docs/api/foundation.md">API examples</a></td>
+    <td width="25%" align="center"><a href="docs/deployment/local-compose.md">Docker Compose</a></td>
+    <td width="25%" align="center"><a href="CONTRIBUTING.md">Contributing</a></td>
+  </tr>
+</table>
+
+<br />
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+    <img alt="Stylenome" src="docs/assets/logo-light.svg" width="24" height="24" />
+  </picture>
+  <p>
+    <sub><a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">Apache-2.0 license</a></sub>
+  </p>
+</div>

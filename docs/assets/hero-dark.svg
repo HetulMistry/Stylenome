@@ -1,0 +1,404 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="Stylenome design DNA spectrum illustration showing extracted typography, color, motion, and spacing tokens">
+  <defs>
+    <clipPath id="card-clip">
+      <rect x="1" y="1" width="1198" height="398" rx="16"/>
+    </clipPath>
+
+    <linearGradient id="bg-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f1116"/>
+      <stop offset="100%" stop-color="#141720"/>
+    </linearGradient>
+
+    <pattern id="dot-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1.05" fill="#383f52"/>
+    </pattern>
+
+    <radialGradient id="dot-fade" cx="50%" cy="50%" r="54%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="68%" stop-color="#ffffff" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+
+    <mask id="dot-mask">
+      <rect x="0" y="0" width="1200" height="400" fill="url(#dot-fade)"/>
+    </mask>
+
+    <radialGradient id="glow-blue" cx="28%" cy="52%" r="34%">
+      <stop offset="0%" stop-color="#2964ff" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#2964ff" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glow-magenta" cx="54%" cy="46%" r="30%">
+      <stop offset="0%" stop-color="#d833cf" stop-opacity="0.13"/>
+      <stop offset="100%" stop-color="#d833cf" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="glow-amber" cx="76%" cy="50%" r="28%">
+      <stop offset="0%" stop-color="#ff6034" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#ff6034" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="floor-shadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="shade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#140229" stop-opacity="0.42"/>
+    </linearGradient>
+
+    <rect id="swatch" x="-19" y="-89" width="38" height="178" rx="9"/>
+
+    <g id="face">
+      <use href="#swatch"/>
+      <use href="#swatch" fill="url(#shade)" stroke="#ffffff" stroke-opacity="0.40" stroke-width="1.15"/>
+    </g>
+
+    <path id="cross" d="M-7 0H7M0 -7V7" stroke="#5d657a" stroke-width="1.2" stroke-linecap="round"/>
+
+    <filter id="pill-shadow" x="-16%" y="-28%" width="132%" height="176%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#card-clip)">
+    <!-- Canvas base -->
+    <rect x="0" y="0" width="1200" height="400" fill="url(#bg-grad)"/>
+
+    <!-- Subtle chromatic aura behind the ribbon -->
+    <rect x="0" y="0" width="1200" height="400" fill="url(#glow-blue)"/>
+    <rect x="0" y="0" width="1200" height="400" fill="url(#glow-magenta)"/>
+    <rect x="0" y="0" width="1200" height="400" fill="url(#glow-amber)"/>
+
+    <!-- Architectural dot grid with vignette -->
+    <rect x="0" y="0" width="1200" height="400" fill="url(#dot-grid)" mask="url(#dot-mask)"/>
+
+    <!-- Subtle horizontal center rule -->
+    <line x1="72" y1="194" x2="1128" y2="194" stroke="#2a2e39" stroke-width="1" stroke-dasharray="3 6" opacity="0.65"/>
+
+    <!-- Soft ambient shadow below the ribbon -->
+    <ellipse cx="600" cy="314" rx="330" ry="18" fill="url(#floor-shadow)"/>
+
+    <!-- Corner registration crosshairs -->
+    <use href="#cross" x="30" y="32"/>
+    <use href="#cross" x="1170" y="32"/>
+    <use href="#cross" x="30" y="368"/>
+    <use href="#cross" x="1170" y="368"/>
+
+    <!-- Subtle studio corner captions -->
+    <text x="58" y="36" fill="#8891a6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" letter-spacing="0.08em">01 / DESIGN DNA</text>
+    <text x="1142" y="36" fill="#8891a6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" letter-spacing="0.08em" text-anchor="end">CHROMIUM · ISOLATED</text>
+    <text x="58" y="372" fill="#8891a6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" letter-spacing="0.08em">LOCAL-FIRST · OPEN SOURCE</text>
+    <text x="1142" y="372" fill="#8891a6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11" letter-spacing="0.08em" text-anchor="end">DETERMINISTIC EXTRACTION</text>
+
+    <!-- Signature twisted spectral swatch ribbon -->
+    <g transform="translate(600 194) rotate(-8)">
+      <g transform="matrix(0.512 -0.179 0.093 0.984 -318 0)">
+        <use href="#face" fill="#2964ff"/>
+      </g>
+      <g transform="matrix(0.502 -0.263 0.137 0.965 -309.846 0)">
+        <use href="#face" fill="#2d61ff"/>
+      </g>
+      <g transform="matrix(0.488 -0.346 0.18 0.938 -301.692 0)">
+        <use href="#face" fill="#305fff"/>
+      </g>
+      <g transform="matrix(0.471 -0.426 0.221 0.905 -293.538 0)">
+        <use href="#face" fill="#345cff"/>
+      </g>
+      <g transform="matrix(0.45 -0.502 0.261 0.865 -285.385 0)">
+        <use href="#face" fill="#385aff"/>
+      </g>
+      <g transform="matrix(0.425 -0.575 0.299 0.818 -277.231 0)">
+        <use href="#face" fill="#3b57ff"/>
+      </g>
+      <g transform="matrix(0.398 -0.644 0.335 0.765 -269.077 0)">
+        <use href="#face" fill="#3f54ff"/>
+      </g>
+      <g transform="matrix(0.367 -0.708 0.368 0.707 -260.923 0)">
+        <use href="#face" fill="#4352ff"/>
+      </g>
+      <g transform="matrix(0.334 -0.766 0.398 0.643 -252.769 0)">
+        <use href="#face" fill="#474fff"/>
+      </g>
+      <g transform="matrix(0.299 -0.819 0.426 0.574 -244.615 0)">
+        <use href="#face" fill="#4a4cff"/>
+      </g>
+      <g transform="matrix(0.261 -0.865 0.45 0.501 -236.462 0)">
+        <use href="#face" fill="#4e4aff"/>
+      </g>
+      <g transform="matrix(0.221 -0.905 0.471 0.424 -228.308 0)">
+        <use href="#face" fill="#5247ff"/>
+      </g>
+      <g transform="matrix(0.179 -0.939 0.488 0.344 -220.154 0)">
+        <use href="#face" fill="#5545ff"/>
+      </g>
+      <g transform="matrix(0.136 -0.965 0.502 0.262 -212 0)">
+        <use href="#face" fill="#5942ff"/>
+      </g>
+      <g transform="matrix(0.092 -0.984 0.512 0.178 -203.846 0)">
+        <use href="#face" fill="#5d41ff"/>
+      </g>
+      <g transform="matrix(0.048 -0.996 0.518 0.092 -195.692 0)">
+        <use href="#face" fill="#6241ff"/>
+      </g>
+      <g transform="matrix(0.003 -1 0.52 0.005 -187.538 0)">
+        <use href="#face" fill="#6640ff"/>
+      </g>
+      <g transform="matrix(-0.042 -0.997 0.518 -0.081 -179.385 0)">
+        <use href="#face" fill="#6a40ff"/>
+      </g>
+      <g transform="matrix(-0.087 -0.986 0.513 -0.167 -171.231 0)">
+        <use href="#face" fill="#6f3fff"/>
+      </g>
+      <g transform="matrix(-0.131 -0.968 0.503 -0.252 -163.077 0)">
+        <use href="#face" fill="#733eff"/>
+      </g>
+      <g transform="matrix(-0.174 -0.942 0.49 -0.335 -154.923 0)">
+        <use href="#face" fill="#773eff"/>
+      </g>
+      <g transform="matrix(-0.216 -0.91 0.473 -0.415 -146.769 0)">
+        <use href="#face" fill="#7b3dff"/>
+      </g>
+      <g transform="matrix(-0.256 -0.871 0.453 -0.492 -138.615 0)">
+        <use href="#face" fill="#803cff"/>
+      </g>
+      <g transform="matrix(-0.294 -0.825 0.429 -0.565 -130.462 0)">
+        <use href="#face" fill="#843cff"/>
+      </g>
+      <g transform="matrix(-0.33 -0.773 0.402 -0.635 -122.308 0)">
+        <use href="#face" fill="#883bff"/>
+      </g>
+      <g transform="matrix(-0.364 -0.715 0.372 -0.699 -114.154 0)">
+        <use href="#face" fill="#8d3bff"/>
+      </g>
+      <g transform="matrix(-0.394 -0.652 0.339 -0.758 -106 0)">
+        <use href="#face" fill="#913aff"/>
+      </g>
+      <g transform="matrix(-0.422 -0.584 0.304 -0.812 -97.846 0)">
+        <use href="#face" fill="#9639fb"/>
+      </g>
+      <g transform="matrix(-0.447 -0.511 0.266 -0.859 -89.692 0)">
+        <use href="#face" fill="#9c39f8"/>
+      </g>
+      <g transform="matrix(-0.468 -0.435 0.226 -0.9 -81.538 0)">
+        <use href="#face" fill="#a138f4"/>
+      </g>
+      <g transform="matrix(-0.486 -0.356 0.185 -0.935 -73.385 0)">
+        <use href="#face" fill="#a738f0"/>
+      </g>
+      <g transform="matrix(-0.5 -0.274 0.142 -0.962 -65.231 0)">
+        <use href="#face" fill="#ac37ed"/>
+      </g>
+      <g transform="matrix(-0.511 -0.189 0.098 -0.982 -57.077 0)">
+        <use href="#face" fill="#b237e9"/>
+      </g>
+      <g transform="matrix(-0.517 -0.104 0.054 -0.995 -48.923 0)">
+        <use href="#face" fill="#b736e5"/>
+      </g>
+      <g transform="matrix(-0.52 -0.017 0.009 -1 -40.769 0)">
+        <use href="#face" fill="#bd36e1"/>
+      </g>
+      <g transform="matrix(-0.519 0.069 -0.036 -0.998 -32.615 0)">
+        <use href="#face" fill="#c235de"/>
+      </g>
+      <g transform="matrix(-0.514 0.155 -0.081 -0.988 -24.462 0)">
+        <use href="#face" fill="#c835da"/>
+      </g>
+      <g transform="matrix(-0.505 0.24 -0.125 -0.971 -16.308 0)">
+        <use href="#face" fill="#cd34d6"/>
+      </g>
+      <g transform="matrix(-0.492 0.323 -0.168 -0.946 -8.154 0)">
+        <use href="#face" fill="#d334d3"/>
+      </g>
+      <g transform="matrix(-0.476 0.404 -0.21 -0.915 0 0)">
+        <use href="#face" fill="#d833cf"/>
+      </g>
+      <g transform="matrix(-0.456 0.481 -0.25 -0.877 8.154 0)">
+        <use href="#face" fill="#db33c7"/>
+      </g>
+      <g transform="matrix(-0.432 0.555 -0.289 -0.832 16.308 0)">
+        <use href="#face" fill="#de34c0"/>
+      </g>
+      <g transform="matrix(-0.406 0.625 -0.325 -0.78 24.462 0)">
+        <use href="#face" fill="#e134b8"/>
+      </g>
+      <g transform="matrix(-0.376 0.69 -0.359 -0.723 32.615 0)">
+        <use href="#face" fill="#e435b1"/>
+      </g>
+      <g transform="matrix(-0.344 0.75 -0.39 -0.661 40.769 0)">
+        <use href="#face" fill="#e735a9"/>
+      </g>
+      <g transform="matrix(-0.309 0.805 -0.418 -0.594 48.923 0)">
+        <use href="#face" fill="#ea35a2"/>
+      </g>
+      <g transform="matrix(-0.271 0.853 -0.444 -0.522 57.077 0)">
+        <use href="#face" fill="#ed369a"/>
+      </g>
+      <g transform="matrix(-0.232 0.895 -0.465 -0.446 65.231 0)">
+        <use href="#face" fill="#f03693"/>
+      </g>
+      <g transform="matrix(-0.191 0.93 -0.484 -0.367 73.385 0)">
+        <use href="#face" fill="#f3368b"/>
+      </g>
+      <g transform="matrix(-0.148 0.958 -0.498 -0.285 81.538 0)">
+        <use href="#face" fill="#f63784"/>
+      </g>
+      <g transform="matrix(-0.105 0.98 -0.509 -0.201 89.692 0)">
+        <use href="#face" fill="#f9377c"/>
+      </g>
+      <g transform="matrix(-0.06 0.993 -0.517 -0.116 97.846 0)">
+        <use href="#face" fill="#fc3875"/>
+      </g>
+      <g transform="matrix(-0.015 1 -0.52 -0.029 106 0)">
+        <use href="#face" fill="#ff386d"/>
+      </g>
+      <g transform="matrix(0.03 0.998 -0.519 0.057 114.154 0)">
+        <use href="#face" fill="#ff3b69"/>
+      </g>
+      <g transform="matrix(0.074 0.99 -0.515 0.143 122.308 0)">
+        <use href="#face" fill="#ff3e64"/>
+      </g>
+      <g transform="matrix(0.119 0.974 -0.506 0.228 130.462 0)">
+        <use href="#face" fill="#ff4160"/>
+      </g>
+      <g transform="matrix(0.162 0.95 -0.494 0.312 138.615 0)">
+        <use href="#face" fill="#ff445b"/>
+      </g>
+      <g transform="matrix(0.204 0.92 -0.478 0.393 146.769 0)">
+        <use href="#face" fill="#ff4757"/>
+      </g>
+      <g transform="matrix(0.245 0.882 -0.459 0.471 154.923 0)">
+        <use href="#face" fill="#ff4a53"/>
+      </g>
+      <g transform="matrix(0.284 0.838 -0.436 0.545 163.077 0)">
+        <use href="#face" fill="#ff4e4e"/>
+      </g>
+      <g transform="matrix(0.32 0.788 -0.41 0.616 171.231 0)">
+        <use href="#face" fill="#ff514a"/>
+      </g>
+      <g transform="matrix(0.354 0.732 -0.381 0.682 179.385 0)">
+        <use href="#face" fill="#ff5446"/>
+      </g>
+      <g transform="matrix(0.386 0.67 -0.348 0.742 187.538 0)">
+        <use href="#face" fill="#ff5741"/>
+      </g>
+      <g transform="matrix(0.415 0.603 -0.314 0.797 195.692 0)">
+        <use href="#face" fill="#ff5a3d"/>
+      </g>
+      <g transform="matrix(0.44 0.532 -0.277 0.847 203.846 0)">
+        <use href="#face" fill="#ff5d38"/>
+      </g>
+      <g transform="matrix(0.463 0.457 -0.238 0.89 212 0)">
+        <use href="#face" fill="#ff6034"/>
+      </g>
+      <g transform="matrix(0.481 0.378 -0.197 0.926 220.154 0)">
+        <use href="#face" fill="#ff6633"/>
+      </g>
+      <g transform="matrix(0.497 0.297 -0.154 0.955 228.308 0)">
+        <use href="#face" fill="#ff6c32"/>
+      </g>
+      <g transform="matrix(0.508 0.213 -0.111 0.977 236.462 0)">
+        <use href="#face" fill="#ff7231"/>
+      </g>
+      <g transform="matrix(0.516 0.128 -0.066 0.992 244.615 0)">
+        <use href="#face" fill="#ff7830"/>
+      </g>
+      <g transform="matrix(0.52 0.042 -0.022 0.999 252.769 0)">
+        <use href="#face" fill="#ff7e2f"/>
+      </g>
+      <g transform="matrix(0.519 -0.045 0.023 0.999 260.923 0)">
+        <use href="#face" fill="#ff842e"/>
+      </g>
+      <g transform="matrix(0.515 -0.131 0.068 0.991 269.077 0)">
+        <use href="#face" fill="#ff892e"/>
+      </g>
+      <g transform="matrix(0.508 -0.217 0.113 0.976 277.231 0)">
+        <use href="#face" fill="#ff8f2d"/>
+      </g>
+      <g transform="matrix(0.496 -0.3 0.156 0.954 285.385 0)">
+        <use href="#face" fill="#ff952c"/>
+      </g>
+      <g transform="matrix(0.481 -0.382 0.198 0.924 293.538 0)">
+        <use href="#face" fill="#ff9b2b"/>
+      </g>
+      <g transform="matrix(0.462 -0.46 0.239 0.888 301.692 0)">
+        <use href="#face" fill="#ffa12a"/>
+      </g>
+      <g transform="matrix(0.439 -0.535 0.278 0.845 309.846 0)">
+        <use href="#face" fill="#ffa729"/>
+      </g>
+      <g transform="matrix(0.414 -0.606 0.315 0.795 318 0)">
+        <use href="#face" fill="#ffad28"/>
+      </g>
+    </g>
+
+    <!-- Signal leader lines & anchors -->
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M544.081 126.951 L513.13 96 L228 96" stroke="#0f1116" stroke-width="4.2" opacity="0.72"/>
+      <path d="M344.678 295.484 L344.162 296 L210 296" stroke="#0f1116" stroke-width="4.2" opacity="0.72"/>
+      <path d="M827.945 89.717 L834.228 96 L974 96" stroke="#0f1116" stroke-width="4.2" opacity="0.72"/>
+      <path d="M816.533 234.172 L878.361 296 L978 296" stroke="#0f1116" stroke-width="4.2" opacity="0.72"/>
+
+      <path d="M544.081 126.951 L513.13 96 L228 96" stroke="#913aff" stroke-width="1.9"/>
+      <path d="M344.678 295.484 L344.162 296 L210 296" stroke="#2964ff" stroke-width="1.9"/>
+      <path d="M827.945 89.717 L834.228 96 L974 96" stroke="#ff6034" stroke-width="1.9"/>
+      <path d="M816.533 234.172 L878.361 296 L978 296" stroke="#e5325b" stroke-width="1.9"/>
+    </g>
+
+    <!-- Anchor dots on the ribbon -->
+    <g>
+      <circle cx="544.081" cy="126.951" r="8.5" fill="#0f1116" opacity="0.6"/>
+      <circle cx="344.678" cy="295.484" r="8.5" fill="#0f1116" opacity="0.6"/>
+      <circle cx="827.945" cy="89.717" r="8.5" fill="#0f1116" opacity="0.6"/>
+      <circle cx="816.533" cy="234.172" r="8.5" fill="#0f1116" opacity="0.6"/>
+      <circle cx="544.081" cy="126.951" r="5" fill="#0f1116" stroke="#913aff" stroke-width="2.2"/>
+      <circle cx="344.678" cy="295.484" r="5" fill="#0f1116" stroke="#2964ff" stroke-width="2.2"/>
+      <circle cx="827.945" cy="89.717" r="5" fill="#0f1116" stroke="#ff6034" stroke-width="2.2"/>
+      <circle cx="816.533" cy="234.172" r="5" fill="#0f1116" stroke="#e5325b" stroke-width="2.2"/>
+    </g>
+
+    <!-- Token annotation pill: Typography -->
+    <g transform="translate(72 74)" filter="url(#pill-shadow)">
+      <rect x="0" y="0" width="156" height="44" rx="10" fill="#171a22" stroke="#323848" stroke-width="1.15"/>
+      <rect x="12" y="10" width="24" height="24" rx="6" fill="#913aff" fill-opacity="0.15"/>
+      <text x="24" y="26.5" fill="#e9ecf4" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" text-anchor="middle">Aa</text>
+      <text x="48" y="26.5" fill="#e9ecf4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="500">Typography</text>
+    </g>
+
+    <!-- Token annotation pill: Color -->
+    <g transform="translate(72 274)" filter="url(#pill-shadow)">
+      <rect x="0" y="0" width="138" height="44" rx="10" fill="#171a22" stroke="#323848" stroke-width="1.15"/>
+      <rect x="13" y="13" width="18" height="18" rx="5" fill="#294dc4"/>
+      <rect x="13" y="13" width="18" height="18" rx="5" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="1"/>
+      <text x="43" y="26.5" fill="#e9ecf4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="500">#294DC4</text>
+    </g>
+
+    <!-- Token annotation pill: Motion -->
+    <g transform="translate(974 74)" filter="url(#pill-shadow)">
+      <rect x="0" y="0" width="154" height="44" rx="10" fill="#171a22" stroke="#323848" stroke-width="1.15"/>
+      <rect x="12" y="10" width="24" height="24" rx="6" fill="#ff6034" fill-opacity="0.15"/>
+      <path d="M17 27 C20 27 21 17 31 17" fill="none" stroke="#ff6034" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="47" y="26.5" fill="#e9ecf4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="500">motion.css</text>
+    </g>
+
+    <!-- Token annotation pill: Scale & Spacing -->
+    <g transform="translate(978 274)" filter="url(#pill-shadow)">
+      <rect x="0" y="0" width="150" height="44" rx="10" fill="#171a22" stroke="#323848" stroke-width="1.15"/>
+      <rect x="12" y="10" width="24" height="24" rx="6" fill="#e5325b" fill-opacity="0.15"/>
+      <path d="M16.5 16.5v11M31.5 16.5v11M17 22h14M19.5 19.5 17 22l2.5 2.5M28.5 19.5 31 22l-2.5 2.5" fill="none" stroke="#e5325b" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="47" y="26.5" fill="#e9ecf4" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="500">8px · 1.5</text>
+    </g>
+
+    <!-- Subtle bottom-center caption pill -->
+    <g transform="translate(495 352)">
+      <rect x="0" y="0" width="210" height="24" rx="12" fill="#171a22" stroke="#323848" stroke-width="1"/>
+      <circle cx="15" cy="12" r="3" fill="#9db0ff"/>
+      <text x="27" y="16" fill="#98a1b6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="10.5" letter-spacing="0.06em">DESIGN.md · MCP · JSON</text>
+    </g>
+  </g>
+
+  <!-- Crisp outer border -->
+  <rect x="1" y="1" width="1198" height="398" rx="16" fill="none" stroke="#2a2e39" stroke-width="1.5"/>
+</svg>

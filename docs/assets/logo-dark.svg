@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Stylenome logo">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9db0ff" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#3b404d" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#3b404d" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#181a20" stroke="url(#rim)" stroke-width="1.5"/>
+  <g transform="translate(8 8) scale(1.3333)">
+    <path fill="#f5f6fa" d="M5 15 16 4h15L20 15zm0 8 6-6h20l-6 6zm0 9 7-7h15l-7 7z"/>
+  </g>
+</svg>
