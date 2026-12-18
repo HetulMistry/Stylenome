@@ -4,24 +4,28 @@ Stylenome is an open-source, self-hostable foundation for deriving reusable bran
 
 ## Try it without a database
 
-Use Node.js 24 LTS and pnpm 12.29.0.
+Use Node.js 24 LTS and Bun 1.4.5. Bun manages the existing workspaces and runs the Astro web app. Node runs the API, worker and CLI. When switching from pnpm, start with a clean checkout or remove the old root and workspace `node_modules` directories before installing. Use the committed `bun.lock` for frozen CI and Docker installs.
+
+The web app reads `PUBLIC_STYLENOME_API_URL` at build time and defaults to `http://127.0.0.1:4000`. Local builds also accept the previous `NEXT_PUBLIC_STYLENOME_API_URL`.
 
 ```sh
-pnpm install
-pnpm exec playwright install chromium
-pnpm dev:local
+bun install
+bun run playwright install chromium
+bun run dev:local
 ```
 
-Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read its colors, typography, and screenshot. JSON and CSS exports are in the report. Local mode keeps projects and scans in memory, so restarting clears them. Artifact files stay in `STORAGE_ROOT`.
+Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read its colors, typography, and screenshot. JSON and CSS exports are in the report. Local mode keeps transient projects and scan jobs in memory. Accounts, saved dashboard entries and artifacts persist under `STORAGE_ROOT` (default `./data`). Back up this directory before changing storage settings.
 
-Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes, and saved designs in `STORAGE_ROOT/library`. Restarting logs you out. Outside `NODE_ENV=production`, local mode creates the test account `test@stylenome.local` and shows it on the login page. Set `STYLENOME_DEV_LOGIN=false` to turn that off.
+For existing local accounts, run only `bun run dev:local` and open [Log in](http://127.0.0.1:3000/login). The default development server redirects `localhost:3000` to this origin for cookie and origin checks. Stop `bun run dev` first because it uses the same ports and a separate operator account directory.
+
+Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes, and saved designs in `STORAGE_ROOT/library`. JWT sessions survive restarts for up to seven days. Logout revokes the current token. Protect `STORAGE_ROOT/sessions.json` like a password because it contains the signing key. Outside `NODE_ENV=production`, local mode creates the test account `test@stylenome.local` and shows it on the login page. Set `STYLENOME_DEV_LOGIN=false` to turn that off.
 
 Both scans run page scripts and scroll through each page, so content that appears on scroll is read. Reveal effects are not allowed to play backwards, and anything still hidden below the first screen is shown before reading.
 
 ## All text of a whole website
 
 ```sh
-pnpm build:cli
+bun run build:cli
 node apps/cli/dist/index.js scrape https://example.com --out ./scrape
 ```
 
@@ -33,7 +37,7 @@ Not included: screens behind a login, text drawn inside images or canvas, and co
 
 ## Design DNA of a whole website
 
-With `pnpm dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign up, or use the development test login shown on that page. Enter a website address in the dashboard.
+With `bun run dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign up, or use the development test login shown on that page. Enter a website address in the dashboard.
 
 Stylenome reads robots.txt and the sitemap, follows the site's own links, and tries a few conventional paths such as `/pricing` and `/login`. It reads up to 30 public pages in Chromium, the first four at desktop, tablet and mobile widths. The result is a design file with the inferred design philosophy and UX principles, color roles, type scales, spacing, shape, component recipes, interaction states, responsive behavior, motion, content voice, accessibility notes, page patterns and reference screenshots. The measurements are deterministic. The principles are rules applied to those measurements, so treat them as informed readings rather than the designer's intent. When an AI model is configured (see below), it also writes an in-depth design brief from the measurements, the text and the screenshots.
 
@@ -63,11 +67,11 @@ With a model configured, `ask_design` and `plan_screen` also let the agent ask t
 
 **Try it.**
 
-1. Run `pnpm dev:local`, log in and scan a site.
+1. Run `bun run dev:local`, log in and scan a site.
 2. Copy the design's MCP link from its page. It looks like `http://127.0.0.1:4000/api/v1/dna/<id>/mcp`.
 3. Connect an agent: `claude mcp add --transport http stylenome <link>`, then ask it to call `get_design_overview` and `get_tokens`.
 4. Or inspect the tools without a model: `npx @modelcontextprotocol/inspector`, choose "Streamable HTTP" and paste the link.
-5. `pnpm test` runs `tests/security/mcp.test.ts`, which connects a real MCP client.
+5. `bun run test` runs `tests/security/mcp.test.ts`, which connects a real MCP client.
 
 `ask_design` and `plan_screen` appear only when `STYLENOME_AI_PROVIDER` is set.
 
@@ -78,7 +82,7 @@ Screens behind a login are not read. Only GET requests leave the scanned page, s
 ## Animations, transitions and interactions
 
 ```sh
-pnpm build:cli
+bun run build:cli
 node apps/cli/dist/index.js motion https://example.com --out ./motion
 ```
 
@@ -96,26 +100,28 @@ The palette button in the header opens the themes: light, dark and 30 presets, a
 
 ## Run locally
 
-Use Node.js 24 LTS, pnpm 12.29.0, and Docker Compose or a local PostgreSQL instance. Install Chromium through Playwright. Use a regular OS user with Chromium sandbox support.
+Use Node.js 24 LTS, Bun 1.4.5, and Docker Compose or a local PostgreSQL instance. Install Chromium through Playwright. Use a regular OS user with Chromium sandbox support.
 
 ```sh
-pnpm install
-pnpm setup
-pnpm exec playwright install chromium
-pnpm infra:up
-pnpm build:services
-pnpm db:migrate
-pnpm dev
+bun install
+bun run setup
+bun run playwright install chromium
+bun run infra:up
+bun run build:services
+bun run db:migrate
+bun run dev
 ```
+
+Development Compose publishes PostgreSQL on `127.0.0.1:55433` to avoid conflicts with local PostgreSQL installations. If you already have an .env file using the previous Compose port, change the port in DATABASE_URL from 5432 to 55433 and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
 
 The landing page is available on [port 3000](http://127.0.0.1:3000). The API provides [readiness](http://127.0.0.1:4000/ready) and [OpenAPI JSON](http://127.0.0.1:4000/api/v1/openapi.json). The interactive report uses a static selection of colors and type from the bundled fixture. Select a swatch, font or size to inspect its CSS and copy the value. Export CSS downloads the color variables. For development without Compose, set `DATABASE_URL` in `.env` and run the same migration against that database.
 
-To start just the landing page after installing dependencies, run `pnpm exec turbo run dev --filter=@stylenome/web`. This builds the shared packages first. The sample requires no API or database.
+To start just the landing page after installing dependencies, run `bun run turbo run dev --filter=@stylenome/web`. This builds the shared packages first. The sample requires no API or database.
 
 ## Run a fixture scan without PostgreSQL
 
 ```sh
-pnpm build:cli
+bun run build:cli
 node apps/cli/dist/index.js doctor
 node apps/cli/dist/index.js scan --out ./data
 node apps/cli/dist/index.js export <artifact-key> --from ./data
@@ -125,13 +131,13 @@ The scan prints artifact keys and SHA-256 hashes. Supply a JSON or CSS artifact 
 
 ## Self-host
 
-Run `pnpm install` and retain the generated lockfile before building the containers. Copy `.env.example` to `.env` or use `pnpm setup`. Configure `POSTGRES_PASSWORD` using URL-safe characters and run `docker compose up -d --build`. The migration service runs before the API. The stack uses separate persistent database and artifact volumes and binds the web and API ports to loopback. See the [deployment guide](docs/deployment/local-compose.md) for sandbox support and operational details.
+Run `bun install` and retain the generated lockfile before building the containers. Copy `.env.example` to `.env` or use `bun run setup`. Configure `POSTGRES_PASSWORD` using URL-safe characters and run `docker compose up -d --build`. The migration service runs before the API. The stack uses separate persistent database and artifact volumes and binds the web and API ports to loopback. See the [deployment guide](docs/deployment/local-compose.md) for sandbox support and operational details.
 
 ## Repository
 
 | Area                    | Responsibility                                                      |
 | ----------------------- | ------------------------------------------------------------------- |
-| `apps/web`              | Next.js landing page and interactive fixture report                 |
+| `apps/web`              | Astro landing page and interactive fixture report                   |
 | `apps/api`              | Fastify project and scan endpoints, request validation, and OpenAPI |
 | `apps/worker`           | PostgreSQL-backed fixture execution                                 |
 | `apps/cli`              | Standalone fixture analysis, website scraping, artifacts            |
@@ -142,3 +148,7 @@ Run `pnpm install` and retain the generated lockfile before building the contain
 Local mode scans public pages and websites. The CLI `scrape` command crawls public websites; its `scan` command and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
 
 [Contributing](CONTRIBUTING.md) · [Apache-2.0 license](LICENSE)
+
+## Private VPS and performance
+
+See [deployment and rollback](docs/deployment/pipeline.md) for the Nginx gateway, persistent operator account, optional landing preview, and Rust/Wasm build.
