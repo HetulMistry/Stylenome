@@ -2,7 +2,7 @@
 
 This guide runs the Compose stack (`compose.yml`) on one Linux server and reaches it only through an SSH tunnel. It matches the project's current security model: the API, web app and PostgreSQL stay bound to loopback or the internal Docker network, and nothing is exposed to the public internet.
 
-**Do not put this stack behind a public domain yet.** `SECURITY.md` says to keep the web and API on loopback until authentication, authorization and workspace isolation exist. The PostgreSQL-mode API in `apps/api/src/index.ts` has no login, and its worker accepts only the bundled fixture URL. Public exposure is blocked on that work, not on hosting.
+Keep the operator interface private. The worker installation permits a single account and the bundled fixture only. For automated releases with the loopback Nginx gateway use [the CI deployment guide](pipeline.md).
 
 The commands marked `bash` run on the Linux server. Commands marked `powershell` run on your Windows machine.
 
@@ -92,7 +92,7 @@ cd ~/stylenome
 git checkout main
 ```
 
-Use the Node version in `.nvmrc` only if you build outside Docker. The Dockerfile pins `node:24.12.0` and `pnpm@12.29.0` itself, so the host needs only Docker.
+Use the Node version in `.nvmrc` only if you build outside Docker. The Dockerfile pins `node:24.12.0` and `bun@1.4.5` itself, so the host needs only Docker.
 
 ## 6. Configure the environment
 
@@ -106,7 +106,7 @@ Set these values. Leave the rest as they are.
 ```dotenv
 POSTGRES_PASSWORD=REPLACE_WITH_A_LONG_URL_SAFE_PASSWORD
 STYLENOME_WEB_ORIGIN=http://127.0.0.1:3000
-NEXT_PUBLIC_STYLENOME_API_URL=http://127.0.0.1:4000
+PUBLIC_STYLENOME_API_URL=http://127.0.0.1:4000
 WORKER_CONCURRENCY=1
 LOG_LEVEL=info
 ```
@@ -116,8 +116,8 @@ The images already set `NODE_ENV=production`, so you do not need to set it here.
 Notes:
 
 - `POSTGRES_PASSWORD` defaults to `stylenome-local` in `compose.yml`. Replace it. Use letters, digits, `-` and `_` only, because the value is embedded in `DATABASE_URL`.
-- `STYLENOME_WEB_ORIGIN` and `NEXT_PUBLIC_STYLENOME_API_URL` stay on `127.0.0.1` because you will reach the app through an SSH tunnel, and the API's origin check expects this origin.
-- `NEXT_PUBLIC_STYLENOME_API_URL` is baked into the web build at image build time. If you change it, rebuild with `--build`.
+- `STYLENOME_WEB_ORIGIN` and `PUBLIC_STYLENOME_API_URL` stay on `127.0.0.1` because you will reach the app through an SSH tunnel, and the API's origin check expects this origin.
+- `PUBLIC_STYLENOME_API_URL` is baked into the web build at image build time. If you change it, rebuild with `--build`.
 - Do not set `STYLENOME_AI_*` unless you need them. They are local-mode features. Leave them unset in production, so no data leaves the server.
 - `.env` is git-ignored. Keep it that way.
 
@@ -230,13 +230,15 @@ docker compose ps
 
 ### Back up
 
-Create a backup directory and run both backups. Schedule them with cron after you test them once.
+Create a backup directory and back up all three volumes. Schedule them with cron after you test them once.
 
 ```bash
+umask 077
 mkdir -p ~/backups
 STAMP=$(date +%Y%m%d-%H%M%S)
 docker compose exec -T postgres pg_dump -U stylenome -d stylenome --format=custom > ~/backups/db-$STAMP.dump
 docker run --rm -v stylenome_artifacts:/data:ro -v ~/backups:/backup alpine tar -czf /backup/artifacts-$STAMP.tar.gz -C /data .
+docker run --rm -v stylenome_auth:/data:ro -v ~/backups:/backup alpine tar -czf /backup/auth-$STAMP.tar.gz -C /data .
 ls -lh ~/backups
 ```
 
@@ -281,15 +283,15 @@ Do not add `-v`. That deletes the `postgres` and `artifacts` volumes.
 
 ## 12. Troubleshooting
 
-| Symptom                                       | Likely cause                                          | Check                                                         |
-| --------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------- |
-| `migrate` fails                               | PostgreSQL not ready, or wrong `POSTGRES_PASSWORD`    | `docker compose logs postgres migrate`                        |
-| `api` never becomes healthy                   | Migration failed, or `DATABASE_URL` mismatch          | `docker compose logs api`, `curl http://127.0.0.1:4000/ready` |
-| Browser shows the app but calls fail          | Tunnel not running, or URL is not `127.0.0.1`         | Keep the `ssh -N` window open. Use `http://127.0.0.1:3000`    |
-| Login or API calls refused with origin errors | Browser is not using the configured origin            | Use `127.0.0.1:3000` exactly, not `localhost`                 |
-| Scans fail with Chromium errors               | Sandbox blocked                                       | Section 7                                                     |
-| Disk fills up                                 | Artifacts or logs grow                                | `docker system df`, `du -sh` on the volume, prune old backups |
-| Build is slow or fails on small servers       | Not enough RAM during `pnpm install` or Next.js build | Add swap or use a 4 GB+ server                                |
+| Symptom                                       | Likely cause                                       | Check                                                         |
+| --------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------- |
+| `migrate` fails                               | PostgreSQL not ready, or wrong `POSTGRES_PASSWORD` | `docker compose logs postgres migrate`                        |
+| `api` never becomes healthy                   | Migration failed, or `DATABASE_URL` mismatch       | `docker compose logs api`, `curl http://127.0.0.1:4000/ready` |
+| Browser shows the app but calls fail          | Tunnel not running, or URL is not `127.0.0.1`      | Keep the `ssh -N` window open. Use `http://127.0.0.1:3000`    |
+| Login or API calls refused with origin errors | Browser is not using the configured origin         | Use `127.0.0.1:3000` exactly, not `localhost`                 |
+| Scans fail with Chromium errors               | Sandbox blocked                                    | Section 7                                                     |
+| Disk fills up                                 | Artifacts or logs grow                             | `docker system df`, `du -sh` on the volume, prune old backups |
+| Build is slow or fails on small servers       | Not enough RAM during `bun install` or Astro build | Add swap or use a 4 GB+ server                                |
 
 Add swap if the build runs out of memory:
 
@@ -300,7 +302,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ## 13. What this guide does not cover
 
-- **Public access.** Needs authentication, authorization and workspace isolation first (`SECURITY.md`, `ROADMAP.md`). Then add a TLS reverse proxy (Caddy or Nginx), open 443 only, and set `STYLENOME_WEB_ORIGIN` and `NEXT_PUBLIC_STYLENOME_API_URL` to the public HTTPS origins.
+- **Public access.** Needs multi-user authorization and workspace isolation first (`SECURITY.md`, `ROADMAP.md`). Then add a TLS reverse proxy (Caddy or Nginx), open 443 only, and set `STYLENOME_WEB_ORIGIN` and `PUBLIC_STYLENOME_API_URL` to the public HTTPS origins.
 - **Public scans in PostgreSQL mode.** The worker accepts only the fixture URL. Public scanning is on the roadmap.
 - **Managed PostgreSQL.** Optional. It adds a paid dependency, which the project does not require.
 - **Monitoring.** Not included. Add a host-level agent or uptime check if you need one.
