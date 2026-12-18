@@ -23,6 +23,8 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 3000 },
   devToolbar: { enabled: false },
   vite: {
+    // A fallback port would no longer match the API's allowed web origin.
+    server: { strictPort: true },
     define: {
       __STYLENOME_API_ORIGIN__: JSON.stringify(apiOrigin),
     },
