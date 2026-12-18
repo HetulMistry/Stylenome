@@ -15,9 +15,6 @@
   </p>
 
   <p>
-    <a href="https://github.com/HetulMistry/Stylenome/actions/workflows/ci.yml">
-      <img alt="CI status" src="https://github.com/HetulMistry/Stylenome/actions/workflows/ci.yml/badge.svg" />
-    </a>
     <a href="LICENSE">
       <img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-161618?style=flat-square" />
     </a>
