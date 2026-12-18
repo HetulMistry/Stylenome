@@ -1,6 +1,6 @@
 # Architecture decision records
 
-- [pnpm workspaces and Turborepo](0001-monorepo.md)
+- [Bun workspaces and Turborepo](0001-monorepo.md)
 - [TypeScript-first implementation](0002-typescript.md)
 - [Modular monolith and isolated worker](0003-worker.md)
 - [Hybrid crawling](0004-crawl.md)
