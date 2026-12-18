@@ -136,11 +136,16 @@ test("mobile menu closes on Escape and follows section links", async ({
   await expect(
     page.getByRole("heading", { name: "How it works" }),
   ).toBeInViewport();
-  const readStyles = page
-    .locator("summary")
-    .filter({ hasText: "Read the styles" });
+  const readStyles = page.getByRole("button", { name: /Read the styles/ });
+  const readStylesPanel = page.getByRole("region", {
+    name: /Read the styles/,
+  });
+  await expect(readStyles).toHaveAttribute("aria-expanded", "false");
+  await expect(readStylesPanel).toHaveCSS("opacity", "0");
   await readStyles.focus();
   await page.keyboard.press("Enter");
+  await expect(readStyles).toHaveAttribute("aria-expanded", "true");
+  await expect(readStylesPanel).toHaveCSS("opacity", "1");
   await expect(page.getByText("Computed style")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
