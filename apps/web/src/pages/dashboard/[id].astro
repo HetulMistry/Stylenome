@@ -1,0 +1,11 @@
+---
+import Layout from "../../Layout.astro";
+import Page from "../../../app/dashboard/[id]/page";
+
+const { id } = Astro.params;
+if (!id) return new Response(null, { status: 404 });
+---
+
+<Layout title="Design — Stylenome">
+  <Page client:load id={id} />
+</Layout>

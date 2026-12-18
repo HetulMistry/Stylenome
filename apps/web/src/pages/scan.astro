@@ -1,0 +1,10 @@
+---
+import Layout from "../Layout.astro";
+import Page from "../../app/scan/page";
+
+const ids = Astro.url.searchParams.getAll("id");
+---
+
+<Layout title="Scan a website — Stylenome" description="Read the colors and typography a public web page uses.">
+  <Page client:load savedId={ids.length === 1 ? ids[0] : undefined} />
+</Layout>

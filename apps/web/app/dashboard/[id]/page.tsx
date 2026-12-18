@@ -1,19 +1,12 @@
-import type { Metadata } from "next";
+import { Providers } from "../../providers";
 import { ThemeToggle } from "../../ui/theme-toggle";
 import { Wordmark } from "../../wordmark";
 import { AccountBar } from "../session";
 import { DesignDetail } from "./detail";
 
-export const metadata: Metadata = { title: "Design · Stylenome" };
-
-export default async function DesignPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  const { id } = await params;
+export default function DesignPage({ id }: { id: string }) {
   return (
-    <>
+    <Providers>
       <header>
         <div className="wrap masthead">
           <Wordmark href="/" />
@@ -24,6 +17,6 @@ export default async function DesignPage({
       <main className="wrap scan">
         <DesignDetail id={id} />
       </main>
-    </>
+    </Providers>
   );
 }

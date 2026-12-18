@@ -86,7 +86,7 @@ export function ScanReport({
           <Download /> CSS
         </a>
       </div>
-      {/* The API serves this image, so Next.js image optimization does not apply. */}
+
       <img
         className="capture"
         src={api.artifactUrl(id, "png")}

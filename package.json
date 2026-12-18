@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
-  "packageManager": "pnpm@12.29.0",
+  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=24.12.0 <25"
   },
@@ -13,6 +13,7 @@
     "setup": "node scripts/setup.mjs",
     "dev": "turbo watch dev",
     "dev:local": "turbo run dev:local",
+    "build:wasm": "bun run --cwd packages/dna build:wasm",
     "build:services": "turbo run build --filter=./apps/api --filter=./apps/worker --filter=./apps/cli",
     "build": "turbo run build",
     "lint": "eslint .",
@@ -25,11 +26,11 @@
     "test:security": "vitest run tests/security",
     "test:integration": "vitest run tests/integration",
     "test:e2e": "playwright test",
-    "doctor": "pnpm build:cli && pnpm --filter @stylenome/cli start doctor",
+    "doctor": "bun run build:cli && bun run --cwd apps/cli start doctor",
     "build:cli": "turbo run build --filter=@stylenome/cli",
-    "db:generate": "turbo run build --filter=@stylenome/database && pnpm --filter @stylenome/database db:generate",
-    "db:migrate": "turbo run build --filter=@stylenome/database && pnpm --filter @stylenome/database exec node --env-file-if-exists=../../.env dist/migrate.js",
-    "db:studio": "turbo run build --filter=@stylenome/database && pnpm --filter @stylenome/database db:studio",
+    "db:generate": "turbo run build --filter=@stylenome/database && bun run --cwd packages/database db:generate",
+    "db:migrate": "turbo run build --filter=@stylenome/database && node --env-file-if-exists=.env packages/database/dist/migrate.js",
+    "db:studio": "turbo run build --filter=@stylenome/database && bun run --cwd packages/database db:studio",
     "infra:up": "docker compose -f compose.dev.yml up -d --wait",
     "infra:down": "docker compose -f compose.dev.yml down",
     "clean": "node scripts/clean.mjs",
@@ -47,6 +48,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^9.39.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.0.0",
     "eslint": "^10.16.0",
@@ -57,5 +59,13 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vitest": "^5.1.2"
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "esbuild",
+    "sharp"
+  ]
 }

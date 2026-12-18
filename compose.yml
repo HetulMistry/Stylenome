@@ -48,7 +48,12 @@ services:
     environment:
       <<: *database-env
       STYLENOME_HOST: 0.0.0.0
+      STORAGE_ROOT: /var/lib/stylenome-auth
+      STYLENOME_ARTIFACT_ROOT: /var/lib/stylenome
       STYLENOME_WEB_ORIGIN: ${STYLENOME_WEB_ORIGIN:-http://127.0.0.1:3000}
+    volumes:
+      - auth:/var/lib/stylenome-auth
+      - artifacts:/var/lib/stylenome:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -95,7 +100,7 @@ services:
       dockerfile: infrastructure/docker/services.Dockerfile
       target: web
       args:
-        NEXT_PUBLIC_STYLENOME_API_URL: ${NEXT_PUBLIC_STYLENOME_API_URL:-http://127.0.0.1:4000}
+        PUBLIC_STYLENOME_API_URL: ${PUBLIC_STYLENOME_API_URL:-${NEXT_PUBLIC_STYLENOME_API_URL:-http://127.0.0.1:4000}}
     ports:
       - "127.0.0.1:3000:3000"
     networks: [front]
@@ -103,7 +108,7 @@ services:
       test:
         [
           "CMD",
-          "node",
+          "bun",
           "-e",
           "fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
         ]
@@ -119,3 +124,4 @@ networks:
 volumes:
   postgres:
   artifacts:
+  auth:

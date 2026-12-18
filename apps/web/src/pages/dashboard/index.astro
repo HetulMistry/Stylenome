@@ -1,0 +1,10 @@
+---
+import Layout from "../../Layout.astro";
+import Page from "../../../app/dashboard/page";
+
+const tabs = Astro.url.searchParams.getAll("tab");
+---
+
+<Layout title="Dashboard — Stylenome">
+  <Page client:load tab={tabs.length === 1 ? tabs[0] : undefined} />
+</Layout>

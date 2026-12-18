@@ -2,20 +2,33 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LibraryDetail } from "@stylenome/api-client";
-import { ArrowLeft, Check, Copy, Download } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  Check,
+  Copy,
+  Download,
+  Play,
+  RefreshCw,
+} from "lucide-react";
 import { useState } from "react";
 import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
-import { buildPrompt, date, DeleteButton, Helix } from "../shared";
+import { DesignBrief } from "./brief";
+import {
+  buildPrompt,
+  date,
+  DeleteButton,
+  Helix,
+  mcpCommand,
+  running,
+  useRescan,
+} from "../shared";
 
 const files = ["DESIGN.md", "CLAUDE.md", "AGENTS.md"];
 
 export function DesignDetail({ id }: { id: string }) {
-  const router = useRouter();
   const client = useQueryClient();
   const email = useRequiredSession().data?.email;
   const design = useQuery({
@@ -23,7 +36,8 @@ export function DesignDetail({ id }: { id: string }) {
     queryFn: () => api.libraryItem(id),
     enabled: Boolean(email),
     refetchInterval: ({ state }) =>
-      state.data?.status === "queued" || state.data?.status === "scanning"
+      state.data &&
+      (running(state.data) || state.data.brief?.status === "writing")
         ? 1500
         : false,
   });
@@ -36,22 +50,25 @@ export function DesignDetail({ id }: { id: string }) {
   const remove = useMutation({
     mutationFn: () => api.deleteItem(id),
     onSuccess: async () => {
-      router.replace("/dashboard");
+      window.location.replace("/dashboard");
       client.removeQueries({ queryKey: ["library", id] });
       await refresh();
     },
   });
 
-  if (design.error) return <p role="alert">{explain(design.error)}</p>;
+  const rescan = useRescan();
+
+  if (design.error && !design.data)
+    return <p role="alert">{explain(design.error)}</p>;
   if (!design.data) return <p role="status">Loading the design</p>;
   const item = design.data;
-  const error = save.error ?? remove.error;
+  const error = save.error ?? remove.error ?? rescan.error;
 
   return (
     <>
-      <Link href="/dashboard" className="text-link">
+      <a href="/dashboard" className="text-link">
         <ArrowLeft /> All designs
-      </Link>
+      </a>
       <div className="dashboard-title">
         <div>
           <h1>{item.name}</h1>
@@ -70,6 +87,19 @@ export function DesignDetail({ id }: { id: string }) {
             {item.saved ? <Check /> : null}
             {item.saved ? "In library" : "Save to library"}
           </Button>
+          {item.url && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-disabled={rescan.isPending || running(item)}
+              onClick={() => {
+                if (!rescan.isPending && !running(item)) rescan.mutate(id);
+              }}
+            >
+              <RefreshCw />
+              {running(item) && item.markdown ? "Rescanning" : "Rescan"}
+            </Button>
+          )}
           <DeleteButton
             name={item.name}
             pending={remove.isPending}
@@ -100,14 +130,13 @@ export function DesignDetail({ id }: { id: string }) {
           Rename
         </Button>
       </form>
-      {item.status !== "completed" ? (
-        <p role="status">
-          {item.status !== "failed" && <Helix />}
+      {(item.status !== "completed" || item.failure) && (
+        <p role="status" className="design-status">
+          {running(item) && <Helix />}
           {item.failure ?? item.progress?.step ?? "Waiting to start"}
         </p>
-      ) : (
-        <Result item={item} />
       )}
+      {item.markdown && <Result item={item} />}
     </>
   );
 }
@@ -137,6 +166,75 @@ function CopyButton({ label, text }: { label: string; text: string }) {
             : label}
       </span>
     </Button>
+  );
+}
+
+const motionLabels: Record<string, string> = {
+  load: "On load",
+  scroll: "On scroll",
+  hover: "On hover",
+  focus: "On focus",
+  click: "On click",
+};
+
+function Motion({
+  motion: { summary, files },
+}: {
+  motion: NonNullable<LibraryDetail["motion"]>;
+}) {
+  const replay = files.find(({ name }) => name === "replay.html");
+  return (
+    <section className="block" aria-labelledby="motion">
+      <h2 id="motion">Motion</h2>
+      {!summary ? (
+        <p>The motion of this website could not be read</p>
+      ) : (
+        <>
+          <dl className="facts">
+            {Object.entries(summary.counts).map(([trigger, count]) => (
+              <div key={trigger}>
+                <dt>{motionLabels[trigger] ?? trigger}</dt>
+                <dd>{count}</dd>
+              </div>
+            ))}
+            {summary.libraries.length > 0 && (
+              <div>
+                <dt>Libraries</dt>
+                <dd>{summary.libraries.join(", ")}</dd>
+              </div>
+            )}
+          </dl>
+          <div className="row">
+            {replay && (
+              <a
+                href={replay.url}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ size: "sm" })}
+              >
+                <Play /> Play the rebuilt motion
+              </a>
+            )}
+            {files.map(({ name, url }) => (
+              <a
+                key={name}
+                href={`${url}?download`}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Download /> {name}
+              </a>
+            ))}
+          </div>
+          <ul>
+            {summary.notes.map((note) => (
+              <li key={note}>
+                <small>{note}</small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -177,6 +275,28 @@ function Result({ item }: { item: LibraryDetail }) {
             </a>
           )}
         </div>
+        {item.mcp && (
+          <>
+            <div className="row">
+              <input
+                readOnly
+                aria-label="MCP server link"
+                value={item.mcp}
+                onFocus={(event) => event.target.select()}
+              />
+              <CopyButton label="Copy MCP link" text={item.mcp} />
+              <CopyButton
+                label="Copy Claude Code command"
+                text={mcpCommand(item.name, item.mcp)}
+              />
+            </div>
+            <p>
+              The MCP link lets a coding tool read the design brief, tokens,
+              components and screenshots as it needs them, and check its CSS
+              against the design
+            </p>
+          </>
+        )}
         {local && (
           <p>
             This link works for tools running on this computer, such as Claude
@@ -184,6 +304,10 @@ function Result({ item }: { item: LibraryDetail }) {
           </p>
         )}
       </section>
+
+      {item.brief && <DesignBrief id={item.id} brief={item.brief} />}
+
+      {item.motion && <Motion motion={item.motion} />}
 
       {item.principles && (
         <section className="block" aria-labelledby="philosophy">

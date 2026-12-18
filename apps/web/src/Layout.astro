@@ -1,0 +1,34 @@
+---
+import "@fontsource-variable/geist";
+import "../app/globals.css";
+import "../app/ui/themes/themes.css";
+import { themeScript } from "../app/ui/theme-script";
+import { ContextMenu } from "../app/ui/context-menu";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = "Explore the colors and typography behind a website with Stylenome, an open-source, self-hosted design analysis tool.",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <script is:inline set:html={themeScript}></script>
+  </head>
+  <body>
+    <slot />
+    <ContextMenu client:load />
+    <a href="#" class="to-top" aria-label="Back to top">↑</a>
+  </body>
+</html>

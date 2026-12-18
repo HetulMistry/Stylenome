@@ -1,7 +1,8 @@
-pnpm-lock.yaml
+bun.lock
 LICENSE
 NOTICE
 **/dist
+**/.astro
 **/.next
 **/next-env.d.ts
 data

@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.astro/
 .next/
 .turbo/
 *.tsbuildinfo
@@ -13,3 +14,4 @@ test-results/
 playwright-report/
 packages/database/generated/
 packages/database/.drizzle/
+packages/dna/wasm/median.wasm

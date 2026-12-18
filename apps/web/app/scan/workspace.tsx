@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiRequestError, type ScanStatus } from "@stylenome/api-client";
 import { useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
-import { explain } from "../account";
+import { explain, useSession } from "../account";
 import { Button } from "../ui/button";
 import { ScanReport } from "./report";
 
@@ -22,6 +22,8 @@ function withProtocol(input: string) {
 }
 
 export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
+  const session = useSession();
+  const fixture = session.data?.fixtureOnly;
   const [url, setUrl] = useState("");
   const start = useMutation({
     mutationFn: async (input: string) => {
@@ -66,12 +68,14 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!busy) start.mutate(url);
+    if (!busy) start.mutate(fixture ? "https://stylenome.test/" : url);
   }
 
+  if (fixture && !session.data?.email)
+    return <a href="/login">Log in to scan the fixture</a>;
   return (
     <>
-      <h1>Scan a website</h1>
+      <h1>{fixture ? "Scan the bundled fixture" : "Scan a website"}</h1>
       <form onSubmit={submit} className="scan-form" noValidate>
         <label htmlFor="url">Page address</label>
         <div>
@@ -81,7 +85,8 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
             inputMode="url"
             autoComplete="url"
             placeholder="example.com"
-            value={url}
+            readOnly={fixture}
+            value={fixture ? "https://stylenome.test/" : url}
             onChange={(event) => setUrl(event.target.value)}
             aria-describedby="scan-status"
             aria-invalid={Boolean(failure)}
@@ -94,7 +99,9 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
           {failure ??
             (busy
               ? progress[status && status !== "failed" ? status : "queued"]
-              : "Reads one public page, scrolling through it so animated content appears.")}
+              : fixture
+                ? "This server only scans the offline sample."
+                : "Reads one public page, scrolling through it so animated content appears.")}
         </p>
       </form>
       {id && system.data && !failure && (

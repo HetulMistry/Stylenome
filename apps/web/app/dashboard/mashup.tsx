@@ -2,7 +2,6 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { LibraryItem } from "@stylenome/api-client";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { explain } from "../account";
@@ -22,7 +21,6 @@ const aspects = [
 ] as const;
 
 export function Mashup({ items }: { items: LibraryItem[] }) {
-  const router = useRouter();
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -47,7 +45,7 @@ export function Mashup({ items }: { items: LibraryItem[] }) {
       }),
     onSuccess: async (item) => {
       await client.invalidateQueries({ queryKey: ["library"] });
-      router.push(`/dashboard/${item.id}`);
+      window.location.assign(`/dashboard/${item.id}`);
     },
   });
 

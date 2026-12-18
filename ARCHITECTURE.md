@@ -1,6 +1,6 @@
 # Architecture
 
-Stylenome uses a TypeScript monorepo with a modular application and a separate worker. Node packages compile to explicit ESM exports. Turborepo builds dependency packages first. Next.js consumes the same API client and type boundaries as other TypeScript consumers.
+Stylenome uses a TypeScript monorepo with a modular application and a separate worker. Node packages compile to explicit ESM exports. Turborepo builds dependency packages first. Astro consumes the same API client and type boundaries as other TypeScript consumers.
 
 ```mermaid
 flowchart TD

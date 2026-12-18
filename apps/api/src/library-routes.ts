@@ -5,12 +5,21 @@ import {
   mashupInput,
   siteScanInput,
 } from "@stylenome/contracts";
+import { motionFileNames } from "@stylenome/core";
+import type { MotionFile } from "@stylenome/core";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import { sameOrigin } from "./auth.js";
 import type { LocalAccounts } from "./auth.js";
 import type { Library } from "./library.js";
 
 const params = z.object({ id: z.uuid() });
+const motionTypes: Record<MotionFile, string> = {
+  "replay.html": "text/html",
+  "motion.css": "text/css",
+  "motion.js": "text/javascript",
+  "motion.json": "application/json",
+  "MOTION.md": "text/markdown",
+};
 const fileName = z
   .enum(["DESIGN.md", "CLAUDE.md", "AGENTS.md"])
   .default("DESIGN.md");
@@ -24,21 +33,22 @@ export function libraryRoutes(
   return async (app) => {
     const json = (schema: z.ZodType) =>
       z.toJSONSchema(schema, { io: "input", target: "draft-7" });
-    const user = (request: { headers: { cookie?: string | undefined } }) =>
-      account.require(request.headers.cookie).id;
+    const user = async (request: {
+      headers: { cookie?: string | undefined };
+    }) => (await account.require(request.headers.cookie)).id;
 
     app.addHook("onRequest", sameOrigin(origin));
 
     app.get(
       "/library",
       { schema: { summary: "List your scans and mashups" } },
-      async (request) => library.list(user(request)),
+      async (request) => library.list(await user(request)),
     );
     app.get(
       "/library/:id",
       { schema: { summary: "Get one design", params: json(params) } },
       async (request) =>
-        library.detail(user(request), params.parse(request.params).id),
+        library.detail(await user(request), params.parse(request.params).id),
     );
     app.post(
       "/library/scans",
@@ -47,20 +57,58 @@ export function libraryRoutes(
         schema: { summary: "Scan a website", body: json(siteScanInput) },
       },
       async (request, reply) => {
-        const userId = user(request);
-        const { url, maxPages, fullText } = siteScanInput.parse(request.body);
+        const userId = await user(request);
+        const { url, maxPages, fullText, motion } = siteScanInput.parse(
+          request.body,
+        );
         const { href } = normalizeUrl(url);
         await check(href);
         return reply
           .code(202)
-          .send(await library.createScan(userId, href, maxPages, fullText));
+          .send(
+            await library.createScan(userId, href, maxPages, fullText, motion),
+          );
       },
+    );
+    app.post(
+      "/library/:id/rescan",
+      {
+        config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+        schema: { summary: "Scan a website again", params: json(params) },
+      },
+      async (request, reply) => {
+        const userId = await user(request);
+        const { id } = params.parse(request.params);
+        const { url } = library.detail(userId, id);
+        // The address may point somewhere else since the first scan.
+        if (url) await check(url);
+        return reply.code(202).send(await library.rescan(userId, id));
+      },
+    );
+    app.post(
+      "/library/:id/brief",
+      {
+        config: { rateLimit: { max: 6, timeWindow: "1 minute" } },
+        schema: {
+          summary: "Have the AI write the in-depth design brief",
+          params: json(params),
+        },
+      },
+      async (request, reply) =>
+        reply
+          .code(202)
+          .send(
+            await library.writeBrief(
+              await user(request),
+              params.parse(request.params).id,
+            ),
+          ),
     );
     app.post(
       "/library/mashups",
       { schema: { summary: "Combine designs", body: json(mashupInput) } },
       async (request, reply) => {
-        const userId = user(request);
+        const userId = await user(request);
         return reply
           .code(201)
           .send(
@@ -79,7 +127,7 @@ export function libraryRoutes(
       },
       async (request) =>
         library.update(
-          user(request),
+          await user(request),
           params.parse(request.params).id,
           libraryUpdateInput.parse(request.body),
         ),
@@ -88,7 +136,10 @@ export function libraryRoutes(
       "/library/:id/delete",
       { schema: { summary: "Delete a design", params: json(params) } },
       async (request) => {
-        await library.remove(user(request), params.parse(request.params).id);
+        await library.remove(
+          await user(request),
+          params.parse(request.params).id,
+        );
         return { ok: true };
       },
     );
@@ -109,6 +160,34 @@ export function libraryRoutes(
             `${download ? "attachment" : "inline"}; filename="CONTENT.md"`,
           )
           .send(await library.content(id));
+      },
+    );
+    app.get(
+      "/dna/:id/motion/:file",
+      { schema: { summary: "Read a file of the rebuilt motion" } },
+      async (request, reply) => {
+        const { id, file } = params
+          .extend({ file: z.enum(motionFileNames) })
+          .parse(request.params);
+        const download =
+          (request.query as { download?: string }).download !== undefined;
+        const body = await library.motionFile(id, file);
+        return (
+          reply
+            .type(`${motionTypes[file]}; charset=utf-8`)
+            .header("x-content-type-options", "nosniff")
+            // The page is built from another site's styles, so it gets an
+            // origin of its own and may not load or send anything.
+            .header(
+              "content-security-policy",
+              "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+            )
+            .header(
+              "content-disposition",
+              `${download ? "attachment" : "inline"}; filename="${file}"`,
+            )
+            .send(body)
+        );
       },
     );
     app.get(

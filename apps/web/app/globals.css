@@ -607,50 +607,83 @@ h1 {
   margin-top: 16px;
   max-width: 32ch;
 }
-.info ol {
+.command {
+  position: relative;
+}
+.command pre {
+  padding-top: 60px;
+}
+.command-copy {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.step-accordion {
   min-width: 0;
+  list-style: none;
   border-top: 1px solid var(--color-border);
 }
-.info details {
+.step-accordion li {
   border-bottom: 1px solid var(--color-border);
 }
-.info summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 20px 0;
+.step-accordion h3 {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
 }
-.info summary::-webkit-details-marker {
-  display: none;
-}
-.info summary:is(:hover, :focus-visible) {
-  color: var(--color-accent);
-}
-.info summary:focus-visible {
-  outline-offset: -3px;
-  border-radius: 8px;
-}
-.info summary h3 {
+.step-accordion button {
   display: flex;
   align-items: center;
   gap: 20px;
+  width: 100%;
+  padding: 20px 0;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
 }
-.info summary span {
+.step-accordion button:is(:hover, :focus-visible) {
+  color: var(--color-accent);
+}
+.step-accordion button:focus-visible {
+  outline-offset: -3px;
+}
+.step-number {
   width: 20px;
   font: 14px/32px var(--font-mono);
   color: var(--color-muted);
   letter-spacing: normal;
 }
-.info summary svg {
+.step-chevron {
   margin-left: auto;
+  flex: none;
 }
-.info details[open] svg {
+.step-accordion li[data-open] .step-chevron {
   transform: rotate(180deg);
 }
-.info details > div {
-  padding-left: 40px;
+.step-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
 }
-.info details pre {
-  margin: 16px 0 24px;
+.step-accordion li[data-open] .step-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.step-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.step-body {
+  min-height: var(--step-height, 0);
+  padding: 0 0 24px 40px;
+}
+.step-body pre {
+  margin: 16px 0 0;
 }
 .info pre span {
   display: block;
@@ -929,7 +962,7 @@ footer .wordmark svg {
     grid-template-columns: 1fr;
     gap: 32px;
   }
-  .info details > div {
+  .step-body {
     padding-left: 0;
   }
   .info pre {
@@ -989,11 +1022,13 @@ footer .wordmark svg {
   .intro {
     animation: rise 420ms var(--ease-out);
   }
-  .info summary svg {
-    transition: transform 220ms var(--ease-out);
+  .step-chevron {
+    transition: transform 360ms var(--ease-out);
   }
-  .info details[open] > div {
-    animation: rise 220ms var(--ease-out);
+  .step-panel {
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 320ms ease;
   }
   .swatch {
     animation: unfold 480ms var(--ease-out) backwards;
@@ -1399,7 +1434,8 @@ button.danger {
 }
 .history li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px 180px auto;
+  /* A set width keeps rows aligned, with or without a rescan button. */
+  grid-template-columns: minmax(0, 1fr) 140px 180px 200px;
   align-items: center;
   gap: 8px 24px;
   padding: 16px 0;
@@ -1417,6 +1453,12 @@ button.danger {
   display: block;
   font-size: 14px;
   color: var(--color-muted);
+}
+.design-status {
+  margin-bottom: 24px;
+}
+.history .row {
+  justify-content: end;
 }
 .history small[data-failed="true"] {
   color: var(--color-danger);
@@ -1959,4 +2001,41 @@ input[type="range"] {
   header .masthead:has(.account) .wordmark {
     font-size: 0;
   }
+}
+
+/* Design brief */
+.brief {
+  border-top: 1px solid var(--color-border);
+  padding-block: 16px;
+}
+.brief summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.brief-body {
+  max-width: 72ch;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.brief-body p {
+  margin-block: 0 8px;
+}
+.brief-body .bullet {
+  margin-block: 0 4px;
+  padding-inline-start: 16px;
+  text-indent: -12px;
+}
+.brief-body .bullet::before {
+  content: "– ";
+  color: var(--color-muted);
+}
+.brief-body h4 {
+  margin-block: 20px 8px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.brief-body code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
 }

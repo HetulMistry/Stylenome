@@ -1,6 +1,9 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { LibraryItem } from "@stylenome/api-client";
 import { useState } from "react";
+import { api } from "../../lib/api";
 import { Button } from "../ui/button";
 
 export const date = new Intl.DateTimeFormat("en", {
@@ -11,6 +14,16 @@ export const date = new Intl.DateTimeFormat("en", {
 /** What to paste into a coding tool to build with a design. */
 export const buildPrompt = (link: string) =>
   `Read the design file at ${link} (use curl if your web tool cannot open local addresses), open the screenshots it lists, and build me an app in this design: `;
+
+/** Adds a design's MCP server to Claude Code. */
+export const mcpCommand = (name: string, url: string) =>
+  `claude mcp add --transport http stylenome-${
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40) || "design"
+  } ${url}`;
 
 export function Helix() {
   return (
@@ -33,6 +46,17 @@ export function Palette({ colors }: { colors: string[] }) {
       ))}
     </span>
   );
+}
+
+export const running = ({ status }: LibraryItem) =>
+  status === "queued" || status === "scanning";
+
+export function useRescan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.rescanItem(id),
+    onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
+  });
 }
 
 export function DeleteButton({
