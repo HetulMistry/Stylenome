@@ -216,6 +216,12 @@ The dashboard keeps a scan history and a library of saved designs. A mashup take
 
 Screens behind a login are not read. Only GET requests leave the scanned page, so sites that load content another way may be incomplete. Scan sites you are allowed to analyze, and give your own product its own name, copy, logo and imagery.
 
+## Theme comparison
+
+Run a website scan in the dashboard and open its saved design. In **Themes**, choose a desktop page and a theme to compare with the default. Split swatches show the default on the left. Expand the rows for computed styles, CSS variables, switch transitions, animation frames and changes under reduced motion. The design Markdown includes a summary. Older designs remain readable and need a rescan to collect theme evidence.
+
+Stylenome checks the first four pages at desktop width. It tests system light and dark preferences and up to 12 named CSS switches per page on `html` or `body`, including `.dark`, `.theme-ocean` and `[data-theme="ocean"]`. Only alternatives that change sampled evidence appear. The scanner applies selectors directly without clicking controls. Script-only themes, nested scopes, very short effects and changes outside the sample can be missed. The separate motion scan records interactions.
+
 ## Animations, transitions and interactions
 
 ```sh
