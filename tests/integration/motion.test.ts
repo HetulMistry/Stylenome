@@ -3,7 +3,36 @@ import type { AddressInfo } from "node:net";
 import { chromium } from "@playwright/test";
 import { expect, it } from "vitest";
 import { captureMotion } from "../../packages/core/src/motion.js";
-import { motionFiles } from "../../packages/motion/src/index.js";
+import {
+  installRecorder,
+  motionFiles,
+  type Recorder,
+} from "../../packages/motion/src/index.js";
+
+it("uses one clock reading for simultaneous pending transitions", async () => {
+  const browser = await chromium.launch({ chromiumSandbox: true });
+  try {
+    const fixture = await browser.newPage();
+    await fixture.setContent(
+      '<div style="transition: opacity 400ms, transform 400ms"></div>',
+    );
+    await fixture.evaluate(installRecorder);
+    const records = await fixture.evaluate(() => {
+      // Make the cost of inspecting each property deterministic.
+      let now = 100;
+      performance.now = () => ++now;
+      const box = document.querySelector("div")!;
+      void box.offsetWidth;
+      box.style.opacity = "0";
+      box.style.transform = "translateY(40px)";
+      return (Reflect.get(window, "__snMotion") as Recorder).take().records;
+    });
+    expect(records).toHaveLength(2);
+    expect(records[0]!.start).toBe(records[1]!.start);
+  } finally {
+    await browser.close();
+  }
+});
 
 const page = `<!doctype html>
 <html lang="en"><head><title>Moving fixture</title><style>

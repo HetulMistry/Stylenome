@@ -210,6 +210,9 @@ export function installRecorder() {
     name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
   const readAnimations = () => {
+    // Pending transitions have no startTime yet. Sample the clock once so
+    // inspecting one property can't shift the next into a separate track.
+    const sampledAt = performance.now();
     for (const animation of document.getAnimations()) {
       if (seen.has(animation) || records.length >= 600) continue;
       seen.add(animation);
@@ -224,7 +227,7 @@ export function installRecorder() {
           ? animation.startTime
           : linked
             ? 0
-            : performance.now() - Number(animation.currentTime || 0);
+            : sampledAt - Number(animation.currentTime || 0);
       const rate = Math.abs(animation.playbackRate) || 1;
       const timing = effect.getTiming();
       const sourceFrames = effect.getKeyframes();
