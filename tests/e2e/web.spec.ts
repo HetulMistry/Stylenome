@@ -283,3 +283,62 @@ test("a library card opens actions for its design", async ({ page }) => {
     .poll(() => changes)
     .toContainEqual(["/api/v1/library/one/delete", null]);
 });
+
+for (const width of [375, 1280]) {
+  test("bookmarks a page without scanning at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const saved = {
+      id: "link",
+      url: "https://example.test/pricing#plans",
+      createdAt: "2026-01-01T00:00:00Z",
+    };
+    let entries: (typeof saved)[] = [];
+    const writes: string[] = [];
+    await page.route("http://127.0.0.1:4000/api/v1/**", async (route) => {
+      const req = route.request();
+      const { pathname } = new URL(req.url());
+      const headers = {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+        "access-control-allow-headers": "content-type",
+      };
+      if (req.method() === "POST") {
+        writes.push(pathname);
+        entries = pathname.endsWith("/delete") ? [] : [saved];
+        return route.fulfill({
+          headers,
+          json: entries[0] ?? { deleted: true },
+        });
+      }
+      return route.fulfill({
+        headers,
+        json: pathname.endsWith("/session")
+          ? { email: "a@example.test", name: "A", devLogin: null }
+          : entries,
+      });
+    });
+    await page.goto("/dashboard?tab=bookmarks");
+    await expect(page.getByText("No bookmarks yet")).toBeVisible();
+    const input = page.getByLabel("Page address");
+    await input.fill("javascript:alert(1)");
+    await input.press("Enter");
+    await expect(page.getByText(/without credentials/)).toBeVisible();
+    await input.fill("example.test/pricing#plans");
+    await input.press("Enter");
+    const link = page.getByRole("link", { name: /example.test/ });
+    await expect(link).toHaveAttribute("href", saved.url);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.getByRole("button", { name: /^Delete / }).click();
+    await page.getByRole("button", { name: /Confirm deleting/ }).click();
+    await expect(link).toHaveCount(0);
+    expect(writes).toEqual([
+      "/api/v1/bookmarks",
+      "/api/v1/bookmarks/link/delete",
+    ]);
+  });
+}

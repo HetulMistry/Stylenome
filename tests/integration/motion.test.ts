@@ -14,6 +14,8 @@ h1 { animation: rise 600ms ease-out 100ms both; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .button { background: #294dc4; color: #fff; border: 0; padding: 12px 24px; transition: background-color 150ms ease; }
 .button:hover { background: #1f3a9a; }
+.button span { display:inline-block; transition:transform 160ms ease; }
+.button:hover span { transform:translateX(8px); transition:transform 320ms 75ms ease; }
 .button:focus-visible { outline: 3px solid #ff8800; }
 .spacer { height: 1600px; }
 .reveal { width: 300px; height: 100px; background: #18243a; color: #fff; opacity: 0; transform: translateY(40px); transition: opacity 400ms ease, transform 400ms ease; }
@@ -24,7 +26,7 @@ h1 { animation: rise 600ms ease-out 100ms both; }
 </style></head><body>
 <h1>Moving parts</h1>
 <div class="spin"></div>
-<button class="button" id="more" aria-expanded="false" aria-controls="panel">Show details</button>
+<button class="button" id="more" aria-expanded="false" aria-controls="panel"><span>Show details</span></button>
 <div id="panel">Hidden details</div>
 <div class="spacer"></div>
 <div class="reveal">Appears on scroll</div>
@@ -97,7 +99,7 @@ it("records load, scroll, hover, focus and click motion and replays it", async (
     expect(scripted.source).toBe("script");
     expect(scripted.keyframes.at(-1)!.style.transform).toContain("120");
 
-    expect(of("hover", /#more/)?.keyframes.at(-1)!.style).toMatchObject({
+    expect(of("hover", /^#more$/)?.keyframes.at(-1)!.style).toMatchObject({
       "background-color": "rgb(31, 58, 154)",
     });
     expect(of("focus", /#more/)).toBeDefined();
@@ -118,13 +120,59 @@ it("records load, scroll, hover, focus and click motion and replays it", async (
       await replay.setContent(files["replay.html"]);
       expect(errors).toEqual([]);
 
+      if (report.schemaVersion !== "2") throw Error("missing sequences");
+      const sequenceIndex = report.scenes.findIndex(
+        (scene) =>
+          scene.trigger === "hover" && scene.control === "Show details",
+      );
+      const scene = report.scenes[sequenceIndex]!;
+      expect(scene.targets.some((t) => t.parent !== null)).toBe(true);
+      expect(scene.exit.length).toBeGreaterThan(0);
+      await replay.selectOption("#sequence", String(sequenceIndex));
+      expect(await replay.locator("#board div div").count()).toBeGreaterThan(0);
+      await replay.locator("#trigger").hover();
+      await expect
+        .poll(() => replay.locator("#seek").inputValue())
+        .not.toBe("0");
+      await replay.locator("#restart").hover();
+      await expect
+        .poll(() => replay.locator("#phase").innerText())
+        .toContain("Exit");
+      await replay.locator("#seek").press("Home");
+      expect(await replay.locator("#seek").inputValue()).toBe("0");
+      expect(errors).toEqual([]);
+
+      const card = replay
+        .locator("figure")
+        .filter({ has: replay.locator("#el-" + heading.id) });
+      await card.getByText("View CSS").click();
+      expect(await card.locator("pre").textContent()).toContain(
+        "@keyframes " + heading.id,
+      );
+      await card
+        .getByRole("button", { name: "Replay " + heading.id, exact: true })
+        .click();
+      expect(
+        await card
+          .locator(".preview")
+          .evaluate((el) => getComputedStyle(el).animationName),
+      ).toBe("preview-" + heading.id);
+      await replay.emulateMedia({ reducedMotion: "reduce" });
+      expect(await card.locator("[data-play]").isVisible()).toBe(false);
+      expect(
+        await card
+          .locator(".preview")
+          .evaluate((el) => getComputedStyle(el).animationDuration),
+      ).toBe("0s");
+      await replay.emulateMedia({ reducedMotion: "no-preference" });
+
       const panel = of("click", /#panel/)!;
       const stand = replay.locator(`#el-${panel.id}`);
       await expect.poll(() => stand.isVisible()).toBe(false);
       await replay.locator(`[data-sn-toggle="#el-${panel.id}"]`).click();
       await expect.poll(() => stand.isVisible()).toBe(true);
 
-      const button = of("hover", /#more/)!;
+      const button = of("hover", /^#more$/)!;
       const hovered = replay.locator(`#el-${button.id}`);
       await hovered.hover();
       await expect

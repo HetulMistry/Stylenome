@@ -260,3 +260,38 @@ it("rescans in place and keeps the earlier result if the rescan fails", async ()
   expect(pages).toEqual([6, 6, 6]);
   await expect(library.rescan("someone-else", id)).rejects.toThrow("not found");
 });
+
+it("persists private bookmarks without scheduling a scan", async () => {
+  const owner = await signUp("links@example.test");
+  const other = await signUp("private@example.test");
+  const url = "https://EXAMPLE.test/pricing?q=1#plans";
+  const save = () => call("/bookmarks", owner, { url });
+  expect((await call("/bookmarks")).statusCode).toBe(401);
+  expect(
+    (await call("/bookmarks", owner, { url }, "https://foreign.test"))
+      .statusCode,
+  ).toBe(403);
+  for (const invalid of [
+    "javascript:alert(1)",
+    "file:///tmp/file",
+    "https://user:pass@example.test/",
+  ])
+    expect((await call("/bookmarks", owner, { url: invalid })).statusCode).toBe(
+      400,
+    );
+  const [first, second] = await Promise.all([save(), save()]);
+  expect(first.statusCode).toBe(200);
+  const entry = first.json();
+  expect(second.json()).toEqual(entry);
+  expect(entry.url).toBe("https://example.test/pricing?q=1#plans");
+  expect((await call("/bookmarks", owner)).json()).toEqual([entry]);
+  expect((await call("/library", owner)).json()).toEqual([]);
+  expect((await call("/bookmarks", other)).json()).toEqual([]);
+  const path = "/bookmarks/" + entry.id + "/delete";
+  expect((await call(path, other, {})).statusCode).toBe(404);
+  const accounts = await LocalAccounts.open(root);
+  const user = await accounts.require(owner);
+  expect(await (await openLibrary()).bookmarks(user.id)).toEqual([entry]);
+  expect((await call(path, owner, {})).statusCode).toBe(200);
+  expect((await call("/bookmarks", owner)).json()).toEqual([]);
+});

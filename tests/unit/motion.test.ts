@@ -73,6 +73,11 @@ it("writes nothing from the scanned site that could run or fetch", () => {
     phases: [{ page: "/", trigger: "click", control: hostile, capture }],
   });
   const html = renderReplay(report);
+  expect(html).toContain("View CSS");
+  expect(html).toContain("data-play");
+  expect(html).toContain("preview-sn-1");
+  expect(html).toContain("data-sn-toggle");
+  expect(html).toContain("transition-delay: 0s !important");
   // Exactly the one script that Stylenome writes itself.
   expect(html.match(/<script/g)).toHaveLength(1);
   expect(html.match(/<\/style>/g)).toHaveLength(1);
