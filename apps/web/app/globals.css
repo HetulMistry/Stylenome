@@ -1396,10 +1396,11 @@ footer .wordmark svg {
 
 /* The centered rule for the landing navigation must not apply here. */
 nav.tabs {
+  flex-wrap: wrap;
   position: static;
   transform: none;
   display: flex;
-  gap: 24px;
+  gap: 0 24px;
   margin-bottom: 24px;
   border-bottom: 1px solid var(--color-border);
 }
@@ -1431,6 +1432,39 @@ button.danger {
 .strip span {
   flex: 1;
   box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+.motion-preview {
+  width: 100%;
+  height: min(70vh, 720px);
+  margin-top: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.bookmark-list li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.bookmark-list a {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+.bookmark-list small {
+  display: block;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+.bookmark-list a:hover {
+  color: var(--color-accent);
+}
+@media (max-width: 480px) {
+  nav.tabs {
+    column-gap: 12px;
+  }
 }
 .history li {
   display: grid;

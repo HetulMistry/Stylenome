@@ -9,6 +9,7 @@ import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
 import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
+import { Bookmarks } from "./bookmarks";
 import { Mashup } from "./mashup";
 import { useRequiredSession } from "./session";
 import {
@@ -20,10 +21,11 @@ import {
   useRescan,
 } from "./shared";
 
-type Tab = "history" | "library" | "mashup";
+type Tab = "bookmarks" | "history" | "library" | "mashup";
 const tabs: [Tab, string][] = [
   ["history", "Scan history"],
   ["library", "Library"],
+  ["bookmarks", "Bookmarks"],
   ["mashup", "Mashup"],
 ];
 
@@ -33,14 +35,15 @@ export function Dashboard({ tab }: { tab: Tab }) {
   const library = useQuery({
     queryKey: ["library"],
     queryFn: () => api.library(),
-    enabled: Boolean(email) && !session.data?.fixtureOnly,
+    enabled:
+      tab !== "bookmarks" && Boolean(email) && !session.data?.fixtureOnly,
     refetchInterval: ({ state }) => (state.data?.some(running) ? 1500 : false),
   });
 
   if (email && session.data?.fixtureOnly) return <ScanWorkspace />;
   const error = session.error ?? library.error;
   if (error && !library.data) return <p role="alert">{explain(error)}</p>;
-  if (!email || !library.data)
+  if (!email || (tab !== "bookmarks" && !library.data))
     return (
       <p role="status">
         <Helix />
@@ -51,7 +54,7 @@ export function Dashboard({ tab }: { tab: Tab }) {
   return (
     <>
       <h1>Your designs</h1>
-      <NewScan />
+      {tab !== "bookmarks" && <NewScan />}
       <nav className="tabs" aria-label="Dashboard">
         {tabs.map(([key, label]) => (
           <a
@@ -63,11 +66,12 @@ export function Dashboard({ tab }: { tab: Tab }) {
           </a>
         ))}
       </nav>
-      {tab === "history" && <History items={library.data} />}
-      {tab === "library" && (
+      {tab === "bookmarks" && <Bookmarks email={email} />}
+      {tab === "history" && library.data && <History items={library.data} />}
+      {tab === "library" && library.data && (
         <Saved items={library.data.filter((item) => item.saved)} />
       )}
-      {tab === "mashup" && (
+      {tab === "mashup" && library.data && (
         // A design being rescanned still has its earlier result to combine.
         <Mashup items={library.data.filter((item) => item.link)} />
       )}

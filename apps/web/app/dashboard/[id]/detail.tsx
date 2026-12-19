@@ -182,6 +182,7 @@ function Motion({
 }: {
   motion: NonNullable<LibraryDetail["motion"]>;
 }) {
+  const [preview, setPreview] = useState(false);
   const replay = files.find(({ name }) => name === "replay.html");
   return (
     <section className="block" aria-labelledby="motion">
@@ -206,14 +207,24 @@ function Motion({
           </dl>
           <div className="row">
             {replay && (
-              <a
-                href={replay.url}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ size: "sm" })}
-              >
-                <Play /> Play the rebuilt motion
-              </a>
+              <>
+                <Button
+                  size="sm"
+                  aria-expanded={preview}
+                  onClick={() => setPreview(!preview)}
+                >
+                  <Play />
+                  {preview ? "Hide replay" : "Preview animations"}
+                </Button>
+                <a
+                  href={replay.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Open replay in new tab
+                </a>
+              </>
             )}
             {files.map(({ name, url }) => (
               <a
@@ -225,6 +236,15 @@ function Motion({
               </a>
             ))}
           </div>
+          {preview && replay && (
+            <iframe
+              className="motion-preview"
+              title="Reconstructed animations"
+              src={replay.url}
+              sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
+            />
+          )}
           <ul>
             {summary.notes.map((note) => (
               <li key={note}>

@@ -16,7 +16,11 @@ export default function DashboardPage({ tab }: { tab: string | undefined }) {
       </header>
       <main className="wrap scan">
         <Dashboard
-          tab={tab === "library" || tab === "mashup" ? tab : "history"}
+          tab={
+            tab === "bookmarks" || tab === "library" || tab === "mashup"
+              ? tab
+              : "history"
+          }
         />
       </main>
     </Providers>
