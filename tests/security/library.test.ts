@@ -216,6 +216,50 @@ it("saves the website text when asked and keeps it if the crawl stops", async ()
   expect(text).toContain("stopped early");
 });
 
+it("returns a job immediately and exposes indexing progress until the design is ready", async () => {
+  const started = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const owner = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
+  const jobs = await Library.open({
+    root: join(root, "indexing"),
+    publicUrl: origin,
+    scan: async ({ progress }) => {
+      progress({
+        step: "Reading /two",
+        scanned: 1,
+        total: 5000,
+        discovered: 2,
+        recent: ["/"],
+      });
+      started.resolve();
+      await finish.promise;
+      return { dna, shots: [] };
+    },
+    onError: () => undefined,
+  });
+  const job = await jobs.createScan(owner, "https://example.com/", 5000);
+  expect(job.status).toBe("queued");
+  await started.promise;
+  try {
+    const detail = jobs.detail(owner, job.id);
+    expect(detail).toMatchObject({
+      status: "scanning",
+      markdown: null,
+      progress: { scanned: 1, discovered: 2, recent: ["/"] },
+    });
+    expect(jobs.list(owner)[0]?.progress).toEqual(detail.progress);
+    expect(() => jobs.detail("another user", job.id)).toThrow("not found");
+  } finally {
+    finish.resolve();
+    await jobs.idle();
+  }
+  expect(jobs.detail(owner, job.id)).toMatchObject({
+    status: "completed",
+    progress: null,
+  });
+  expect(jobs.detail(owner, job.id).markdown).toContain("Design DNA");
+});
+
 it("rescans in place and keeps the earlier result if the rescan fails", async () => {
   let attempt = 0;
   const pages: number[] = [];

@@ -37,7 +37,9 @@ it("stops opening connections once the budget is spent", async () => {
     maxConnections: 1,
   });
   try {
+    expect(proxy.budgetSpent()).toBe(false);
     expect(await connectStatus(proxy.url, "site.test:443")).toBe(200);
+    expect(proxy.budgetSpent()).toBe(true);
     expect(await connectStatus(proxy.url, "site.test:443")).toBe(403);
   } finally {
     await proxy.close();

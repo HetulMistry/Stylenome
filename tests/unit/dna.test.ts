@@ -1,7 +1,12 @@
+import {
+  siteScanInput,
+  maxSitePages,
+} from "../../packages/contracts/src/index.js";
 import { expect, it } from "vitest";
 import {
   allowedByRobots,
   choosePages,
+  contentPage,
   parseRobots,
   parseSitemap,
   rotateHue,
@@ -11,6 +16,23 @@ import {
 } from "../../packages/dna/src/index.js";
 
 const origin = new URL("https://example.com/");
+
+it("defaults to site-wide discovery and retains distinct routes beyond 30 pages", () => {
+  const url = origin.href;
+  expect(siteScanInput.parse({ url }).maxPages).toBe(maxSitePages);
+  expect(siteScanInput.parse({ url, maxPages: 6 }).maxPages).toBe(6);
+  expect(
+    siteScanInput.safeParse({ url, maxPages: maxSitePages + 1 }).success,
+  ).toBe(false);
+  const pages = Array.from({ length: 40 }, (_, i) =>
+    contentPage("/?page=" + i, origin)!,
+  );
+  pages.push(
+    contentPage("/?page=1&utm_source=test", origin)!,
+    contentPage("/#/docs", origin)!,
+  );
+  expect(choosePages(origin, pages, maxSitePages)).toHaveLength(42);
+});
 
 it("follows robots.txt and reads sitemaps", () => {
   const rules = parseRobots(

@@ -50,8 +50,12 @@ const files: Record<string, [type: string, body: string]> = {
   ],
   "/about": [
     "text/html",
-    page("About", "<section><h1>About us</h1></section>"),
+    page(
+      "About",
+      `<section><h1>About us</h1><a href="/about?page=2&utm_source=test">Next</a></section>`,
+    ),
   ],
+  "/about?page=2": ["text/html", page("Next", "<h1>More</h1>")],
   "/scripted-only": [
     "text/html",
     page("Scripted", "<section><h1>Scripted page</h1></section>"),
@@ -74,7 +78,6 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
   try {
     const { dna, shots } = await scanSite({
       url: "http://site.example/",
-      maxPages: 10,
       resolve: async (url) => {
         if (new URL(url).hostname !== "site.example")
           throw new Error("Blocked.");
@@ -86,6 +89,7 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
     expect(dna.pages.map(({ path }) => path).sort()).toEqual([
       "/",
       "/about",
+      "/about?page=2",
       "/hidden",
       "/scripted-only",
     ]);
