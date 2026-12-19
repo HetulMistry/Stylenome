@@ -258,6 +258,7 @@ export class Library {
       ...this.summary(entry),
       content: entry.item.content && dna ? `${this.base(id)}/CONTENT.md` : null,
       markdown: dna && this.markdown(id),
+      themes: dna?.themes,
       principles: dna && principles(dna),
       colors: dna?.color.colors.map(({ hex, role }) => ({ hex, role })) ?? [],
       type:

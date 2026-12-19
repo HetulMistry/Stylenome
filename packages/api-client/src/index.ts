@@ -18,6 +18,23 @@ export type { DesignSystem, Observation } from "@stylenome/design-schema";
 export interface LibraryDetail extends LibraryItem {
   /** The design file as Markdown. */
   markdown: string | null;
+  themes?: {
+    version: 1;
+    pages: {
+      path: string;
+      notes: string[];
+      variants: {
+        name: string;
+        trigger: string;
+        colors: { hex: string; role: string; uses: number }[];
+        styles: Record<string, string>;
+        motion: Record<string, string>;
+        reduced: Record<string, string>;
+        transitions: Record<string, string>;
+        truncated: boolean;
+      }[];
+    }[];
+  };
   /** Link to the text of every page, when it was saved. */
   content: string | null;
   principles: {
