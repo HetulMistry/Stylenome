@@ -12,6 +12,7 @@ import type { PageCapture, PageSample, SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
+import { readThemes } from "./themes.js";
 import { discover, visit } from "./visit.js";
 import type { Page } from "./visit.js";
 
@@ -145,6 +146,7 @@ export async function scanSite({
       const screenshots: SiteDna["screenshots"] = [];
       const visited = new Set<string>();
       let dark: PageCapture | null = null;
+      const themes: NonNullable<SiteDna["themes"]> = { version: 1, pages: [] };
       let failed = 0;
       const extra: URL[] = [];
 
@@ -171,17 +173,30 @@ export async function scanSite({
         }
         await page.setViewportSize(desktop);
         samples.push({ path, captures });
+        if (detailed) {
+          progress({
+            step: "Comparing themes on " + path,
+            scanned: samples.length,
+            total: limit,
+          });
+          try {
+            const probe = await readThemes(
+              page,
+              path,
+              [captures[0]!.css, ...sheets.values()].join("\n"),
+              elementLimit,
+              cancellation,
+            );
+            themes.pages.push(probe.result);
+            if (samples.length === 1) dark = probe.dark;
+          } catch {
+            cancellation.throwIfAborted();
+          }
+        }
       };
 
       await read(start.pathname);
       const home = samples[0]!.captures[0]!;
-      const homeCss = readCss([...sheets.values(), home.css].join("\n"));
-      if (homeCss.darkScheme) {
-        await page.emulateMedia({ colorScheme: "dark" });
-        await page.waitForTimeout(400);
-        dark = await capture();
-        await page.emulateMedia({ colorScheme: "light" });
-      }
       extra.push(...accept(home.links));
 
       // Real pages first, then links found on the way, then conventional paths.
@@ -233,6 +248,9 @@ export async function scanSite({
       const notes = [
         "Only public pages were read. Screens behind a login are not included.",
         "Requests other than GET were blocked, so content loaded by form-style requests may be missing.",
+        themes.pages.length < Math.min(samples.length, responsivePages)
+          ? "Theme comparison was unavailable on some pages."
+          : "",
         blocked
           ? `${blocked} addresses were skipped because of robots.txt.`
           : "",
@@ -243,6 +261,7 @@ export async function scanSite({
         pages: samples,
         css,
         dark,
+        themes,
         screenshots,
         coverage: {
           // Every real address seen. Unconfirmed guesses do not count.
