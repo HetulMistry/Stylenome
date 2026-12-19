@@ -1,7 +1,14 @@
 /** Turns raw page records into a clean, bounded and safe report. */
 import type { RawCapture, RawElement, RawRecord } from "./collect.js";
 import { motionReportSchema } from "./model.js";
-import type { Keyframe, MotionReport, Style, Track, Trigger } from "./model.js";
+import type {
+  Keyframe,
+  MotionReport,
+  Scene,
+  Style,
+  Track,
+  Trigger,
+} from "./model.js";
 import { simplify } from "./timeline.js";
 
 export interface Phase {
@@ -9,6 +16,7 @@ export interface Phase {
   trigger: Trigger;
   control: string | null;
   capture: RawCapture;
+  release?: RawCapture;
 }
 
 const maxTracks = 120;
@@ -80,7 +88,14 @@ function merge(records: RawRecord[]): RawRecord[] {
   const merged = new Map<string, RawRecord>();
   return records.flatMap((record) => {
     if (record.source !== "css-transition") return [record];
-    const key = `${record.element}|${record.duration}|${record.delay}|${record.keyframes[0]?.easing}`;
+    const key = JSON.stringify([
+      record.element,
+      record.start,
+      record.duration,
+      record.delay,
+      record.easing,
+      record.keyframes.map((frame) => [frame.offset, frame.easing]),
+    ]);
     const first = merged.get(key);
     if (!first) {
       const copy = structuredClone(record);
@@ -113,52 +128,114 @@ export function buildMotion(input: {
   const counts = new Map<Trigger, number>();
   let scrollLinked = 0;
   let dropped = 0;
-  for (const { page, trigger, control, capture } of input.phases) {
+  const scenes: Scene[] = [];
+  let remaining = 480;
+  for (const { page, trigger, control, capture, release } of input.phases) {
     scrollLinked += capture.scrollLinked;
-    for (const record of merge(capture.records)) {
-      const element = capture.elements[record.element];
-      if (!element) continue;
-      const keyframes = frames(record).filter(
-        (frame) => Object.keys(frame.style).length,
-      );
-      if (!keyframes.length) continue;
-      const timing = {
-        duration: Math.round(Math.min(record.duration, 600_000)),
-        delay: Math.round(record.delay),
-        iterations: record.iterations,
-        direction:
-          directions.find((value) => value === record.direction) ?? "normal",
-        easing: cleanCss(record.easing) || "linear",
-      };
-      const key = JSON.stringify([trigger, timing, keyframes]);
-      const same = tracks.get(key);
-      if (same) {
-        same.uses++;
-        continue;
-      }
-      const count = counts.get(trigger) ?? 0;
-      if (count >= perTrigger || tracks.size >= maxTracks) {
-        dropped++;
-        continue;
-      }
-      counts.set(trigger, count + 1);
-      tracks.set(key, {
-        id: `sn-${tracks.size + 1}`,
+    const linkedRecords = capture.records.filter((record) => record.linked);
+    for (const linked of linkedRecords.length ? [false, true] : [false]) {
+      const action = linked ? "scroll" : trigger;
+      const scene: Scene = {
         page: cleanText(page, 200),
-        trigger,
-        source: record.source,
-        name: record.name ? cleanText(record.name, 60) || null : null,
+        trigger: action,
         control: control === null ? null : cleanText(control, 40),
-        selector: cleanText(element.selector, 200),
-        ...timing,
-        keyframes,
-        element: appearance(element),
-        uses: 1,
-      });
+        linked,
+        enter: [],
+        exit: [],
+        targets: [],
+      };
+      const ids = new Map<number, number>();
+      function collect(batch: RawCapture, side: "enter" | "exit") {
+        const records = merge(
+          batch.records.filter((record) => Boolean(record.linked) === linked),
+        );
+        const origin =
+          trigger === "load" && records.length
+            ? Math.min(...records.map((r) => r.start ?? 0))
+            : 0;
+        for (const record of records) {
+          if (!remaining || scene[side].length >= 80) {
+            dropped++;
+            continue;
+          }
+          const element = batch.elements[record.element];
+          if (!element) continue;
+          const keyframes = frames(record).filter(
+            (frame) => Object.keys(frame.style).length,
+          );
+          if (!keyframes.length) continue;
+          const timing = {
+            duration: Math.round(Math.min(record.duration, 600_000)),
+            delay: Math.round(record.delay),
+            iterations: record.iterations,
+            direction:
+              directions.find((value) => value === record.direction) ??
+              "normal",
+            easing: cleanCss(record.easing) || "linear",
+          };
+          const key = JSON.stringify([action, timing, keyframes]);
+          const same = tracks.get(key);
+          if (same) {
+            same.uses++;
+          } else {
+            const count = counts.get(action) ?? 0;
+            if (count >= perTrigger || tracks.size >= maxTracks) {
+              dropped++;
+              continue;
+            }
+            counts.set(action, count + 1);
+            tracks.set(key, {
+              id: `sn-${tracks.size + 1}`,
+              page: cleanText(page, 200),
+              trigger: action,
+              source: record.source,
+              name: record.name ? cleanText(record.name, 60) || null : null,
+              control: control === null ? null : cleanText(control, 40),
+              selector: cleanText(element.selector, 200),
+              ...timing,
+              keyframes,
+              element: appearance(element),
+              uses: 1,
+            });
+          }
+          let target = ids.get(record.element);
+          if (target === undefined) {
+            target = scene.targets.length;
+            ids.set(record.element, target);
+            scene.targets.push({
+              ...appearance(element),
+              parent: null,
+              selector: cleanText(element.selector, 200),
+              x: element.x ?? 0,
+              y: element.y ?? target * 80,
+            });
+          }
+          scene[side].push({
+            track: tracks.get(key)!.id,
+            target,
+            start: Math.max(0, Math.round((record.start ?? 0) - origin)),
+            composite: record.composite ?? "replace",
+            fill: record.fill ?? "both",
+          });
+          remaining--;
+        }
+      }
+      collect(capture, "enter");
+      if (release && !linked && scene.enter.length) collect(release, "exit");
+      for (const [id, index] of ids) {
+        const source = capture.elements[id] ?? release?.elements[id];
+        const parent = source?.ancestors?.find(
+          (ancestor) => ancestor !== id && ids.has(ancestor),
+        );
+        if (parent !== undefined)
+          scene.targets[index]!.parent = ids.get(parent)!;
+      }
+      if (scene.enter.length) scenes.push(scene);
     }
   }
   return motionReportSchema.parse({
-    schemaVersion: "1",
+    schemaVersion: "2",
+    scenes,
     sourceUrl: input.sourceUrl,
     title: cleanText(input.title, 150),
     capturedAt: new Date().toISOString(),
@@ -167,7 +244,7 @@ export function buildMotion(input: {
     notes: [
       ...input.notes,
       scrollLinked
-        ? `${scrollLinked} scroll-linked animations follow the scroll position and were not rebuilt.`
+        ? `${scrollLinked} scroll-linked effects detected. Their progress is normalized to one second for scrubbing. Original scroll ranges are not preserved.`
         : "",
       input.libraries.includes("canvas or WebGL drawing")
         ? "Motion drawn inside canvas or WebGL cannot be read."

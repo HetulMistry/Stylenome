@@ -4,6 +4,9 @@
  */
 
 export interface RawElement {
+  ancestors?: number[];
+  x?: number;
+  y?: number;
   selector: string;
   tag: string;
   text: string;
@@ -12,6 +15,10 @@ export interface RawElement {
   style: Record<string, string>;
 }
 export interface RawRecord {
+  start?: number;
+  linked?: boolean;
+  composite?: CompositeOperation;
+  fill?: FillMode;
   source:
     | "css-animation"
     | "css-transition"
@@ -56,13 +63,20 @@ export function installRecorder() {
     "rotate",
     "filter",
     "clip-path",
+    "transform-origin",
+    "border-radius",
+    "background-color",
+    "color",
+    "box-shadow",
+    "background-position",
+    "width",
+    "height",
+    "offset-distance",
+    "backdrop-filter",
   ];
   const paint = [
     ...motion,
-    "color",
-    "background-color",
     "border-color",
-    "box-shadow",
     "outline-color",
     "outline-style",
     "outline-width",
@@ -84,6 +98,9 @@ export function installRecorder() {
     "font-size",
     "font-weight",
     "padding",
+    "transform-origin",
+    "perspective",
+    "transform-style",
   ];
 
   const ids = new WeakMap<Element, number>();
@@ -91,6 +108,7 @@ export function installRecorder() {
   let records: RawRecord[] = [];
   let scrollLinked = 0;
   let count = 0;
+  let phaseStart = 0;
   const seen = new WeakSet<Animation>();
   const sampled = new Map<
     Element,
@@ -133,20 +151,56 @@ export function installRecorder() {
     }
     return parts.join(" > ") || element.localName;
   };
-  const register = (element: Element) => {
+  const idOf = (element: Element) => {
     let id = ids.get(element);
     if (id === undefined) ids.set(element, (id = count++));
+    return id;
+  };
+  const register = (element: Element) => {
+    const id = idOf(element);
     if (!elements[id]) {
       const box = element.getBoundingClientRect();
+      const ancestors: number[] = [];
+      for (
+        let at = element.parentElement;
+        at && ancestors.length < 24;
+        at = at.parentElement
+      )
+        ancestors.push(idOf(at));
+      // Layout offsets exclude the currently animated transform, avoiding a second translation.
+      let x = 0,
+        y = 0;
+      if (element instanceof HTMLElement && element.offsetParent) {
+        for (
+          let at: Element | null = element;
+          at instanceof HTMLElement;
+          at = at.offsetParent
+        ) {
+          x += at.offsetLeft;
+          y += at.offsetTop;
+        }
+      } else {
+        x = box.left + window.scrollX;
+        y = box.top + window.scrollY;
+      }
       elements[id] = {
         selector: selectorOf(element),
+        ancestors,
+        x: Math.round(x),
+        y: Math.round(y),
         tag: element.localName,
         text: ((element as HTMLElement).innerText ?? "")
           .replace(/\s+/g, " ")
           .trim()
           .slice(0, 40),
-        width: Math.round(box.width),
-        height: Math.round(box.height),
+        width:
+          element instanceof HTMLElement
+            ? element.offsetWidth
+            : Math.round(box.width),
+        height:
+          element instanceof HTMLElement
+            ? element.offsetHeight
+            : Math.round(box.height),
         style: read(element, appearance),
       };
     }
@@ -162,12 +216,30 @@ export function installRecorder() {
       const effect = animation.effect;
       if (!(effect instanceof KeyframeEffect) || !effect.target) continue;
       if (effect.pseudoElement) continue;
-      if (animation.timeline !== document.timeline) {
-        scrollLinked++;
-        continue;
-      }
+      if (!animation.timeline) continue;
+      const linked = animation.timeline !== document.timeline;
+      if (linked) scrollLinked++;
+      const start =
+        typeof animation.startTime === "number"
+          ? animation.startTime
+          : linked
+            ? 0
+            : performance.now() - Number(animation.currentTime || 0);
+      const rate = Math.abs(animation.playbackRate) || 1;
       const timing = effect.getTiming();
-      const keyframes = effect.getKeyframes().map((frame) => {
+      const sourceFrames = effect.getKeyframes();
+      // Downsample long generated paths evenly, retaining both endpoints.
+      const keyframes = (
+        sourceFrames.length <= 240
+          ? sourceFrames
+          : Array.from(
+              { length: 240 },
+              (_, i) =>
+                sourceFrames[
+                  Math.round((i * (sourceFrames.length - 1)) / 239)
+                ]!,
+            )
+      ).map((frame) => {
         const style: Record<string, string> = {};
         for (const [name, value] of Object.entries(frame))
           if (
@@ -188,11 +260,27 @@ export function installRecorder() {
           ? String((animation as CSSAnimation).animationName)
           : animation.id || null,
         element: register(effect.target),
-        duration: typeof timing.duration === "number" ? timing.duration : 0,
-        delay: timing.delay ?? 0,
+        start: linked ? 0 : Math.max(0, Math.round(start - phaseStart)),
+        linked,
+        composite: effect.composite,
+        fill: timing.fill ?? "auto",
+        duration: linked
+          ? 1000
+          : typeof timing.duration === "number"
+            ? timing.duration / rate
+            : 0,
+        delay: linked ? 0 : (timing.delay ?? 0) / rate,
         iterations:
           timing.iterations === Infinity ? null : (timing.iterations ?? 1),
-        direction: timing.direction ?? "normal",
+        direction:
+          animation.playbackRate < 0
+            ? {
+                normal: "reverse",
+                reverse: "normal",
+                alternate: "alternate-reverse",
+                "alternate-reverse": "alternate",
+              }[timing.direction ?? "normal"]
+            : (timing.direction ?? "normal"),
         easing: timing.easing ?? "linear",
         keyframes,
       });
@@ -208,6 +296,7 @@ export function installRecorder() {
       source: "script",
       name: null,
       element: register(element),
+      start: Math.max(0, Math.round(entry.start - phaseStart)),
       duration: Math.round(duration),
       delay: 0,
       iterations: 1,
@@ -260,6 +349,12 @@ export function installRecorder() {
       const style = read(element, motion);
       const key = JSON.stringify(style);
       if (key !== entry.last) {
+        // Hold the previous pose across pauses instead of interpolating through them.
+        if (now - entry.changed > 50)
+          entry.frames.push({
+            time: now - 16,
+            style: entry.frames.at(-1)!.style,
+          });
         entry.last = key;
         entry.changed = now;
         entry.frames.push({ time: now, style });
@@ -275,6 +370,7 @@ export function installRecorder() {
   const take = (): RawCapture => {
     readAnimations();
     for (const element of Array.from(sampled.keys())) finish(element);
+    phaseStart = performance.now();
     const captured = { records, elements, scrollLinked };
     records = [];
     elements = {};
@@ -302,6 +398,7 @@ export function installRecorder() {
       before = new Map(
         watched(target).map((element) => [element, read(element, paint)]),
       );
+      phaseStart = performance.now();
     },
     changes(target) {
       const captured = take();
@@ -329,6 +426,7 @@ export function installRecorder() {
           if (wide && !shown(from) && shown(to))
             for (const record of captured.records) {
               if (record.element !== known) continue;
+              if (!record.keyframes.length) continue;
               record.keyframes[0]!.style.visibility = "hidden";
               record.keyframes.at(-1)!.style.visibility = "visible";
             }
