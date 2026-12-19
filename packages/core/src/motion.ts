@@ -86,7 +86,15 @@ async function recordPage(
     trigger: Trigger,
     capture: RawCapture,
     control: string | null = null,
-  ) => phases.push({ page: path, trigger, control, capture });
+    release?: RawCapture,
+  ) =>
+    phases.push({
+      page: path,
+      trigger,
+      control,
+      capture,
+      ...(release ? { release } : {}),
+    });
 
   progress(`Watching ${path} load`);
   await page.waitForTimeout(2_500);
@@ -115,20 +123,24 @@ async function recordPage(
         await recorder(page, "take");
         await recorder(page, "snapshot", index);
         await element.hover({ timeout: 1_000 });
-        await page.waitForTimeout(350);
-        add("hover", await recorder(page, "changes", index));
+        await page.waitForTimeout(700);
+        const hoverIn = await recorder(page, "changes", index);
+        await recorder(page, "snapshot", index);
         await page.mouse.move(0, 0);
-        await page.waitForTimeout(350);
+        await page.waitForTimeout(500);
+        add("hover", hoverIn, label, await recorder(page, "changes", index));
 
         await recorder(page, "take");
         await recorder(page, "snapshot", index);
         // A key press first, so that focus() counts as keyboard focus.
         await page.keyboard.press("Shift");
         await element.focus({ timeout: 1_000 });
-        await page.waitForTimeout(300);
-        add("focus", await recorder(page, "changes", index));
+        await page.waitForTimeout(500);
+        const focusIn = await recorder(page, "changes", index);
+        await recorder(page, "snapshot", index);
         await element.blur({ timeout: 1_000 });
-        await page.waitForTimeout(250);
+        await page.waitForTimeout(400);
+        add("focus", focusIn, label, await recorder(page, "changes", index));
       }
       if (click) {
         await recorder(page, "take");
@@ -136,17 +148,19 @@ async function recordPage(
         await element.click({ timeout: 1_000 });
         // Still hovered, so look only after the pointer has left.
         await page.mouse.move(0, 0);
-        await page.waitForTimeout(600);
+        await page.waitForTimeout(1000);
         if (page.url().split("#")[0] !== home.split("#")[0]) {
           await open(page, home);
           break;
         }
-        add("click", await recorder(page, "changes"), label);
+        const opened = await recorder(page, "changes");
+        await recorder(page, "snapshot");
         // Close it again, so the next control starts from the same page.
         await element.click({ timeout: 1_000 }).catch(() => {});
         await page.keyboard.press("Escape");
         await page.mouse.move(0, 0);
-        await page.waitForTimeout(400);
+        await page.waitForTimeout(600);
+        add("click", opened, label, await recorder(page, "changes"));
       }
     } catch {
       signal.throwIfAborted();
