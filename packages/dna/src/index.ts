@@ -1,4 +1,5 @@
 export * from "./model.js";
+export * from "./themes.js";
 export * from "./collect.js";
 export * from "./css.js";
 export * from "./analyze.js";

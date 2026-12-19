@@ -121,12 +121,33 @@ const accessibilitySchema = z.object({
   landmarks: z.array(z.string()),
 });
 
+const themeSchema = z.object({
+  name: z.string().max(80),
+  trigger: z.string().max(120),
+  colors: z.array(colorSchema),
+  styles: record,
+  motion: record,
+  reduced: record,
+  transitions: record,
+  truncated: z.boolean(),
+});
+export type Theme = z.infer<typeof themeSchema>;
+const themePageSchema = z.object({
+  path: z.string(),
+  variants: z.array(themeSchema).min(1).max(14),
+  notes: z.array(z.string()),
+});
+export type ThemePage = z.infer<typeof themePageSchema>;
+
 export const siteDnaSchema = z.object({
   schemaVersion: z.literal("1"),
   sourceUrl: z.string(),
   title: z.string(),
   description: z.string(),
   capturedAt: z.string(),
+  themes: z
+    .object({ version: z.literal(1), pages: z.array(themePageSchema).max(4) })
+    .optional(),
   color: colorSectionSchema,
   typography: typographySchema,
   spacing: spacingSchema,

@@ -15,6 +15,7 @@ export interface AnalyzeInput {
   pages: PageSample[];
   css: CssFacts;
   dark: PageCapture | null;
+  themes?: SiteDna["themes"];
   coverage: SiteDna["coverage"];
   screenshots: SiteDna["screenshots"];
 }
@@ -553,6 +554,7 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
     title: sanitize(first.title, 120) || new URL(input.sourceUrl).hostname,
     description: sanitize(first.description, 240),
     capturedAt: new Date().toISOString(),
+    themes: input.themes,
     color: {
       colors,
       gradients: top(elements.map((e) => e.gradient).filter(Boolean), 4).map(

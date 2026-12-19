@@ -118,7 +118,11 @@ export function collectPage(limit: number) {
       kind,
       hasText: text.length > 0,
       color: style.color,
-      background: filled ? style.backgroundColor : "",
+      background: filled
+        ? style.backgroundColor
+        : tag === "body"
+          ? backdrop(element)
+          : "",
       backdrop: text ? backdrop(element) : "",
       gradient: style.backgroundImage.includes("gradient(")
         ? style.backgroundImage.slice(0, 200)

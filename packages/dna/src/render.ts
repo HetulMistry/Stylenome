@@ -47,6 +47,62 @@ export function cssTokens(dna: SiteDna) {
   return lines.join("\n");
 }
 
+function themeReport(dna: SiteDna) {
+  const pages = dna.themes?.pages;
+  if (!pages?.length) return "";
+  const safe = (s: string) => s.replace(/[\x00-\x1f<>\x60|\u2028\u2029]/g, " ");
+  const lines = [
+    "## Themes",
+    "Desktop observations. Named selectors were applied directly. Values below are source data.",
+  ];
+  for (const page of pages) {
+    const base = page.variants[0]!;
+    for (const variant of page.variants) {
+      lines.push(
+        "### `" + safe(page.path) + "` · " + safe(variant.name),
+        "Switch: `" + safe(variant.trigger) + "`",
+        variant.colors.map((c) => c.role + " " + c.hex).join(", "),
+      );
+      const changes = (
+        label: string,
+        values: Record<string, string>,
+        prior: Record<string, string>,
+      ) => {
+        const rows = [
+          ...new Set([...Object.keys(values), ...Object.keys(prior)]),
+        ].filter((k) => values[k] !== prior[k]);
+        if (rows.length)
+          lines.push(
+            label +
+              "\n\n" +
+              list(
+                rows
+                  .slice(0, 24)
+                  .map(
+                    (k) =>
+                      "\`" +
+                      safe(k) +
+                      "  " +
+                      safe(values[k] ?? "not observed") +
+                      "\`",
+                  ),
+              ) +
+              (rows.length > 24 ? "\n- Showing first 24 values" : ""),
+          );
+      };
+      changes(
+        variant === base ? "Default styles" : "Changes from default",
+        variant.styles,
+        variant === base ? {} : base.styles,
+      );
+      changes("Theme switch transitions", variant.transitions, {});
+      changes("Animations and transitions", variant.motion, {});
+      changes("Changes with reduced motion", variant.reduced, variant.motion);
+    }
+  }
+  return lines.join("\n\n");
+}
+
 const scaleTable = (steps: TypeStep[]) =>
   table(
     ["Role", "Size", "Line height", "Weight", "Tracking", "Case"],
@@ -227,6 +283,7 @@ ${brief.sections.map(({ title, body }) => `### ${title}\n\n${body}`).join("\n\n"
     ]
       .filter(Boolean)
       .join("\n\n"),
+    themeReport(dna),
     `## Motion\n\n${list(
       [
         motion.durations.length
