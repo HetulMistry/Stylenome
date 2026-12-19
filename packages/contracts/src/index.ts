@@ -69,6 +69,29 @@ export interface SessionState {
   devLogin: { email: string; password: string } | null;
 }
 
+export const bookmarkInput = z.strictObject({
+  url: z
+    .string()
+    .trim()
+    .max(2048)
+    .url()
+    .refine((value) => {
+      if (!URL.canParse(value)) return false;
+      const url = new URL(value);
+      return (
+        /^https?:\/\//i.test(value) &&
+        !url.username &&
+        !url.password &&
+        url.href.length <= 2048
+      );
+    }, "Use an HTTP or HTTPS address without credentials"),
+});
+export const bookmarkSchema = bookmarkInput.extend({
+  id: z.uuid(),
+  createdAt: z.iso.datetime(),
+});
+export type Bookmark = z.infer<typeof bookmarkSchema>;
+
 export const siteScanInput = z.strictObject({
   url: z.string().trim().min(1).max(2048),
   maxPages: z.number().int().min(1).max(30).default(12),
