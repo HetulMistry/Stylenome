@@ -1,5 +1,6 @@
 import type {
   ApiError,
+  Bookmark,
   LibraryItem,
   ScanSummary,
   SessionState,
@@ -111,6 +112,10 @@ export function createApiClient(origin: string) {
     login: (email: string, password: string) =>
       post("/auth/login", { email, password }),
     logout: () => call("/auth/logout", { method: "POST" }),
+    bookmarks: () => call<Bookmark[]>("/bookmarks"),
+    bookmark: (url: string) => post<Bookmark>("/bookmarks", { url }),
+    deleteBookmark: (id: string) =>
+      call<{ deleted: boolean }>(`/bookmarks/${id}/delete`, { method: "POST" }),
     library: () => call<LibraryItem[]>("/library"),
     libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
     scanSite: (
