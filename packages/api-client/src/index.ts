@@ -7,6 +7,7 @@ import type {
 } from "@stylenome/contracts";
 import type { DesignSystem } from "@stylenome/design-schema";
 
+export { maxSitePages } from "@stylenome/contracts";
 export type {
   LibraryItem,
   ScanStatus,

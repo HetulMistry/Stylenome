@@ -10,7 +10,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { bookmarkSchema } from "@stylenome/contracts";
+import { bookmarkSchema, maxSitePages } from "@stylenome/contracts";
 import type { LibraryItem, mashupInput } from "@stylenome/contracts";
 import {
   contentNotice,
@@ -86,7 +86,7 @@ type Scan = (options: {
 type Scrape = (
   options: Pick<
     Parameters<typeof scrapeSite>[0],
-    "url" | "signal" | "onPage" | "progress"
+    "url" | "signal" | "onPage" | "progress" | "maxPages" | "timeoutMs"
   >,
 ) => ReturnType<typeof scrapeSite>;
 
@@ -620,6 +620,13 @@ export class Library {
       for (const { file, bytes } of shots)
         if (shotPattern.test(file)) await this.write(item.id, file, bytes);
       await this.write(item.id, "dna.json", JSON.stringify(dna));
+      entry.progress = {
+        ...entry.progress,
+        scanned: dna.coverage.scanned,
+        discovered: dna.coverage.discovered,
+        total: item.maxPages,
+        step: "Saving the design",
+      };
       if (item.content) await this.saveContent(entry, signal);
       if (item.motion) await this.saveMotion(entry, signal);
       if (!live()) return await this.discard(item.id);
@@ -742,12 +749,15 @@ export class Library {
       const report = await this.options.scrape!({
         url: item.url!,
         signal,
+        ...(item.maxPages === maxSitePages
+          ? { maxPages: maxSitePages, timeoutMs: 4 * 60 * 60_000 }
+          : {}),
         onPage: (page) => appendFile(file, `${renderPage(page)}\n`),
         progress: ({ url, read }) => {
           entry.progress = {
-            step: `Saving text from ${new URL(url).pathname}`,
-            scanned: read,
-            total: 500,
+            ...entry.progress!,
+            phase: "text",
+            step: `Saving text from ${new URL(url).pathname} (${read} saved)`,
           };
         },
       });
@@ -778,7 +788,7 @@ export class Library {
         url: item.url!,
         signal,
         progress: (step) => {
-          entry.progress = { step, scanned: 0, total: 1 };
+          entry.progress = { ...entry.progress!, phase: "motion", step };
         },
       });
       if (!this.entries.has(item.id)) return;
