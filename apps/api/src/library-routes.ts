@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
+  bookmarkInput,
   libraryUpdateInput,
   mashupInput,
   siteScanInput,
@@ -39,6 +40,36 @@ export function libraryRoutes(
 
     app.addHook("onRequest", sameOrigin(origin));
 
+    app.get(
+      "/bookmarks",
+      { schema: { summary: "List your bookmarked pages" } },
+      async (request) => library.bookmarks(await user(request)),
+    );
+    app.post(
+      "/bookmarks",
+      {
+        schema: {
+          summary: "Bookmark a page without scanning",
+          body: json(bookmarkInput),
+        },
+      },
+      async (request) =>
+        library.changeBookmark(
+          await user(request),
+          bookmarkInput.parse(request.body),
+        ),
+    );
+    app.post(
+      "/bookmarks/:id/delete",
+      { schema: { summary: "Remove a bookmark", params: json(params) } },
+      async (request) => {
+        await library.changeBookmark(
+          await user(request),
+          params.parse(request.params),
+        );
+        return { deleted: true };
+      },
+    );
     app.get(
       "/library",
       { schema: { summary: "List your scans and mashups" } },

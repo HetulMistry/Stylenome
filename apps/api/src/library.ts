@@ -10,6 +10,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { bookmarkSchema } from "@stylenome/contracts";
 import type { LibraryItem, mashupInput } from "@stylenome/contracts";
 import {
   contentNotice,
@@ -176,6 +177,71 @@ export class Library {
       }
     }
     return library;
+  }
+
+  // Separate from the scan queue and shared artifacts. Serialize read-modify-write
+  // operations in this local API process so concurrent saves cannot lose a URL.
+  private bookmarkWrites: Promise<void> = Promise.resolve();
+  private bookmarkPath(userId: string) {
+    return join(
+      this.options.root,
+      "bookmarks-" + z.uuid().parse(userId) + ".json",
+    );
+  }
+
+  async bookmarks(userId: string) {
+    const file = this.bookmarkPath(userId);
+    try {
+      return bookmarkSchema
+        .array()
+        .parse(JSON.parse(await readFile(file, "utf8")));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+  }
+
+  changeBookmark(userId: string, change: { url: string } | { id: string }) {
+    const operation = this.bookmarkWrites.then(async () => {
+      const entries = await this.bookmarks(userId);
+      let entry;
+      if ("url" in change) {
+        const url = new URL(change.url).href;
+        const existing = entries.find((item) => item.url === url);
+        if (existing) return existing;
+        if (entries.length >= 1000)
+          throw new DomainError(
+            "BOOKMARK_LIMIT",
+            "Remove a bookmark before saving another.",
+            409,
+          );
+        entry = bookmarkSchema.parse({
+          id: randomUUID(),
+          url,
+          createdAt: new Date().toISOString(),
+        });
+        entries.unshift(entry);
+      } else {
+        const index = entries.findIndex((item) => item.id === change.id);
+        if (index < 0)
+          throw new DomainError("NOT_FOUND", "Bookmark not found.", 404);
+        entry = entries.splice(index, 1)[0]!;
+      }
+      const file = this.bookmarkPath(userId);
+      const temp = file + "." + randomUUID() + ".tmp";
+      try {
+        await writeFile(temp, JSON.stringify(entries), { mode: 0o600 });
+        await rename(temp, file);
+      } finally {
+        await rm(temp, { force: true });
+      }
+      return entry;
+    });
+    this.bookmarkWrites = operation.then(
+      () => undefined,
+      () => undefined,
+    );
+    return operation;
   }
 
   list(userId: string): LibraryItem[] {
