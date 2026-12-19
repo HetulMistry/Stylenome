@@ -16,6 +16,12 @@ h1 { font-size: 56px; }
 .button { display: inline-block; padding: 12px 24px; border-radius: 8px; background: var(--brand); color: #fff; transition: background-color 150ms ease; }
 .button:hover { background: #1f3a9a; }
 .button:focus-visible { outline: 3px solid #294dc4; }
+[data-theme="ocean"] { --brand: #006688; }
+[data-theme="ocean"] .button { animation: rise 2s ease-in-out infinite; border-radius: 18px; }
+@keyframes rise { from { transform: translateY(8px) } to { transform: translateY(0) } }
+@media (prefers-reduced-motion: reduce) { .button { animation: none !important; transition: none; } }
+body.theme-sand { background: #ffddaa; }
+.dark .missing { color: white; }
 @media (max-width: 600px) { h1 { font-size: 32px; } nav a { display: none; } }
 @media (prefers-color-scheme: dark) { body { background: #101624; color: #eef1fa; } }`;
 
@@ -95,6 +101,20 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
     expect(dna.color.dark?.find((c) => c.role === "background")?.hex).toBe(
       "#101624",
     );
+    const themes = dna.themes!.pages[0]!;
+    expect(themes.variants.map((t) => t.name)).toEqual([
+      "Default",
+      "System dark",
+      "ocean",
+      "theme-sand",
+    ]);
+    const ocean = themes.variants[2]!;
+    expect(ocean.styles["html · --brand"]).toBe("#006688");
+    expect(ocean.styles["a.button · border-radius"]).toBe("18px");
+    expect(ocean.motion["a.button · animation"]).toContain("rise");
+    expect(ocean.motion["a.button · rise frames"]).toContain("translateY");
+    expect(ocean.reduced).toEqual({});
+    expect(themes.variants[3]!.styles["html · --brand"]).toBe("#294dc4");
     expect(dna.responsive.breakpoints).toEqual([600]);
     expect(
       dna.responsive.viewports.map((v) => [v.width, v.headingSize, v.navLinks]),
@@ -113,6 +133,7 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
     const markdown = renderDna(dna);
     for (const heading of [
       "## Design philosophy",
+      "## Themes",
       "## UX principles",
       "## Components",
       "## Responsive behavior",
