@@ -126,6 +126,8 @@ bun run playwright install chromium
 bun run dev:local
 ```
 
+To save a page for later, open [Bookmarks](http://127.0.0.1:3000/dashboard?tab=bookmarks) in the local dashboard. Paste a URL and choose **Bookmark page**. Only the address and save metadata are stored. Stylenome never visits the page during bookmarking. Each account can keep up to 1,000 distinct links, including query strings and fragments. Select **Delete** twice to remove one.
+
 Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read its colors, typography, and screenshot. JSON and CSS exports are in the report. Local mode keeps transient projects and scan jobs in memory. Accounts, saved dashboard entries and artifacts persist under `STORAGE_ROOT` (default `./data`). Back up this directory before changing storage settings.
 
 For existing local accounts, run only `bun run dev:local` and open [Log in](http://127.0.0.1:3000/login). The default development server redirects `localhost:3000` to this origin for cookie and origin checks. Stop `bun run dev` first because it uses the same ports and a separate operator account directory.
@@ -233,9 +235,22 @@ Chromium loads the page, scrolls it, hovers and tabs through its controls and pr
   </tr>
 </table>
 
-In the dashboard, keep "Also rebuild animations and interactions" checked. The design page then links to the replay and the files. This reads the first page only.
+In the dashboard, keep "Also rebuild animations and interactions" checked. Choose **Preview animations** on the design page to open the isolated replay, or download `replay.html` to use offline. New replays include **Replay** and **View CSS** for each captured effect. Select the code to copy the rule and follow the class instructions. Scroll and click triggers use the downloadable `motion.js`. The replay uses sample elements and first-page measurements. Older exports keep their original controls.
 
-The result is a reconstruction, not the site's source code. Not included: drawing inside canvas or WebGL, Lottie artwork, scroll-linked animations, mobile-only menus, gestures, and anything behind a link or form. A large page is cut off at 40 animations per action and 120 in total, and the notes say how many were left out.
+In **Sequences**, choose a captured action. Use the trigger to hover, focus, or toggle a state. **From start** plays the entry, **Exit** plays a recorded return, and the timeline lets you pause and inspect overlapping keyframes. Scroll over a scroll-linked preview to scrub its normalized range. The timing rows show effects on the same clock. Sample elements approximate the layout. A loop contributes one cycle to the timeline length.
+
+To reuse a sequence, load `motion.js` and supply the parsed version 2 `motion.json` report and your own elements in the order listed in `MOTION.md`. The player uses the browser's Web Animations API.
+
+```js
+const entry = window.StylenomeSequence(report, 0, [panel, title, icon]);
+entry.play();
+// Pause and inspect a point in milliseconds.
+entry.pause();
+entry.seek(250);
+// Call entry.dispose() when the component unmounts.
+```
+
+Capture is bounded to 40 distinct effects per trigger, 120 total, 80 occurrences per phase and 480 overall. The recorder samples inline style changes and reads CSS and Web Animations keyframes. Late script updates can fall outside the observation window. Scroll-linked timing is normalized to one second. Source scroll ranges, canvas and WebGL drawings, Lottie artwork, mobile gestures and content behind links or forms are outside capture. Existing saved replays keep their original format.
 
 The animation model follows [Reanimate](https://github.com/reanimate/reanimate): an animation is a duration and a function of time, combined in sequence or in parallel. It is rewritten in TypeScript in `packages/motion`.
 
