@@ -46,17 +46,25 @@ export async function discover(
   const robots = parseRobots(
     (await readText(probe, new URL("/robots.txt", origin).href)) ?? "",
   );
-  const queue = robots.sitemaps.length
-    ? robots.sitemaps
-    : ["/sitemap.xml", "/sitemap_index.xml"];
+  const queue = new Set<string>();
+  const add = (href: string, base: URL) => {
+    if (queue.size >= maxSitemaps || !URL.canParse(href, base)) return;
+    const url = new URL(href, base);
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password) return;
+    url.hash = "";
+    queue.add(url.href);
+  };
+  for (const url of [...robots.sitemaps, "/sitemap.xml", "/sitemap_index.xml"])
+    add(url, origin);
   const listed: string[] = [];
-  for (let index = 0; index < queue.length && index < maxSitemaps; index++) {
+  for (const href of queue) {
     signal.throwIfAborted();
-    const xml = await readText(probe, new URL(queue[index]!, origin).href);
+    const xml = await readText(probe, href);
     if (!xml) continue;
     const { pages, sitemaps } = parseSitemap(xml);
     for (const found of pages) listed.push(found);
-    queue.push(...sitemaps);
+    const base = new URL(href);
+    for (const child of sitemaps) add(child, base);
   }
   await probe.close();
   return { robots, listed };

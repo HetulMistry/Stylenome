@@ -76,7 +76,7 @@ export async function scrapeSite({
   const cancellation = signal ? AbortSignal.any([deadline, signal]) : deadline;
 
   return withPublicSite(
-    async (context) => {
+    async (context, budgetSpent) => {
       await watchContent(context);
       const report: ScrapeReport = {
         sourceUrl: requested.href,
@@ -195,7 +195,7 @@ export async function scrapeSite({
       const work = async (page: Page) => {
         for (;;) {
           cancellation.throwIfAborted();
-          if (claimed >= limit) return;
+          if (claimed >= limit || budgetSpent()) return;
           let next = queue.shift();
           // Conventional paths are tried once the real links run out.
           while (!next && !busy && guesses.length) {
