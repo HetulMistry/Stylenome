@@ -268,10 +268,15 @@ export function collectPage(limit: number) {
     landmarks: ["header", "nav", "main", "aside", "footer"].filter((name) =>
       document.querySelector(name),
     ),
-    links: Array.from(document.querySelectorAll("a[href]"))
-      .map((link) => (link as HTMLAnchorElement).href)
-      .filter((href) => typeof href === "string" && href.startsWith("http"))
-      .slice(0, 600),
+    links: [
+      ...new Set(
+        Array.from(document.querySelectorAll("a[href]"))
+          .map((link) => (link as HTMLAnchorElement).href)
+          .filter(
+            (href) => typeof href === "string" && href.startsWith("http"),
+          ),
+      ),
+    ].slice(0, 5_000),
     css: rules.join("\n"),
   };
 }

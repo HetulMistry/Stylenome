@@ -124,16 +124,20 @@ export const commonPaths = [
 const priority =
   /^\/(pricing|features?|product|about|docs|login|signin|signup|register|blog|contact|dashboard|app|help|support|changelog)(\/|$)/i;
 
+export const pagePath = (url: URL) => url.pathname + url.search + url.hash;
+
 /** Orders pages so that each kind of template is read before repeats. */
 export function choosePages(start: URL, candidates: URL[], limit: number) {
   const groups = new Map<string, URL[]>();
-  const seen = new Set([start.pathname]);
+  const seen = new Set([pagePath(start)]);
   for (const url of candidates) {
-    if (seen.has(url.pathname)) continue;
-    seen.add(url.pathname);
+    if (seen.has(pagePath(url))) continue;
+    seen.add(pagePath(url));
     const segments = url.pathname.split("/").filter(Boolean);
     const section = `${segments[0] ?? ""}${segments.length > 1 ? "/*" : ""}`;
-    groups.set(section, [...(groups.get(section) ?? []), url]);
+    const group = groups.get(section);
+    if (group) group.push(url);
+    else groups.set(section, [url]);
   }
   const rank = ([first]: URL[]) =>
     (priority.test(first!.pathname) ? 0 : 10) +
