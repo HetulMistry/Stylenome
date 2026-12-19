@@ -29,6 +29,76 @@ import {
 
 const files = ["DESIGN.md", "CLAUDE.md", "AGENTS.md"];
 
+function Indexing({
+  item,
+  offline,
+}: {
+  item: LibraryDetail;
+  offline: boolean;
+}) {
+  const progress = item.progress;
+  const heading =
+    item.status === "queued"
+      ? "Waiting to index"
+      : progress?.phase === "text"
+        ? "Saving page text"
+        : progress?.phase === "motion"
+          ? "Recording interactions"
+          : progress?.phase === "analysis"
+            ? "Building the design system"
+            : "Indexing website";
+  return (
+    <section className="indexing" aria-labelledby="indexing-title">
+      <h2 id="indexing-title">
+        <Helix />
+        {heading}
+      </h2>
+      <p>
+        You can close this tab. Keep Stylenome running and return through{" "}
+        <a className="text-link" href="/dashboard?tab=history">
+          Scan history
+        </a>
+        .
+      </p>
+      <dl>
+        <div>
+          <dt>Pages indexed</dt>
+          <dd>{progress?.scanned ?? 0}</dd>
+        </div>
+        <div>
+          <dt>Discovered</dt>
+          <dd>{progress?.discovered ?? "—"}</dd>
+        </div>
+        <div>
+          <dt>Failed</dt>
+          <dd>{progress?.failed ?? 0}</dd>
+        </div>
+      </dl>
+      <p role="status">
+        {offline
+          ? "Connection interrupted. Retrying for updates…"
+          : (progress?.step ??
+            (item.status === "queued"
+              ? "Your scan will start when the current job finishes."
+              : "Opening the website…"))}
+      </p>
+      {Boolean(progress?.recent?.length) && (
+        <div className="indexed-paths">
+          <h3>Recently indexed</h3>
+          <ul>
+            {progress?.recent?.map((path, i) => (
+              <li key={i}>
+                <Check aria-hidden="true" />
+                <code>{path}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function DesignDetail({ id }: { id: string }) {
   const client = useQueryClient();
   const email = useRequiredSession().data?.email;
@@ -64,6 +134,28 @@ export function DesignDetail({ id }: { id: string }) {
   if (!design.data) return <p role="status">Loading the design</p>;
   const item = design.data;
   const error = save.error ?? remove.error ?? rescan.error;
+
+  if (running(item) && !item.markdown)
+    return (
+      <>
+        <a href="/dashboard" className="text-link">
+          <ArrowLeft /> All designs
+        </a>
+        <div className="dashboard-title">
+          <div>
+            <h1>{item.name}</h1>
+            <p>{item.url}</p>
+          </div>
+          <DeleteButton
+            name={item.name}
+            pending={remove.isPending}
+            onDelete={() => remove.mutate()}
+          />
+        </div>
+        {remove.error && <p role="alert">{explain(remove.error)}</p>}
+        <Indexing item={item} offline={Boolean(design.error)} />
+      </>
+    );
 
   return (
     <>
@@ -131,11 +223,14 @@ export function DesignDetail({ id }: { id: string }) {
           Rename
         </Button>
       </form>
-      {(item.status !== "completed" || item.failure) && (
-        <p role="status" className="design-status">
-          {running(item) && <Helix />}
-          {item.failure ?? item.progress?.step ?? "Waiting to start"}
-        </p>
+      {running(item) ? (
+        <Indexing item={item} offline={Boolean(design.error)} />
+      ) : (
+        (item.status !== "completed" || item.failure) && (
+          <p role="status" className="design-status">
+            {item.failure ?? "The scan failed. Try scanning again."}
+          </p>
+        )
       )}
       {item.markdown && <Result item={item} />}
     </>

@@ -1,7 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiRequestError, type LibraryItem } from "@stylenome/api-client";
+import {
+  ApiRequestError,
+  maxSitePages,
+  type LibraryItem,
+} from "@stylenome/api-client";
 import { useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { ScanWorkspace } from "../scan/workspace";
@@ -80,9 +84,8 @@ export function Dashboard({ tab }: { tab: Tab }) {
 }
 
 function NewScan() {
-  const client = useQueryClient();
   const [url, setUrl] = useState("");
-  const [pages, setPages] = useState(12);
+  const [pages, setPages] = useState(maxSitePages);
   const [fullText, setFullText] = useState(true);
   const [motion, setMotion] = useState(true);
   const scan = useMutation({
@@ -100,9 +103,8 @@ function NewScan() {
         );
       return api.scanSite(target, pages, fullText, motion);
     },
-    onSuccess: () => {
-      setUrl("");
-      return client.invalidateQueries({ queryKey: ["library"] });
+    onSuccess: (item) => {
+      window.location.assign(`/dashboard/${item.id}`);
     },
   });
 
@@ -130,9 +132,14 @@ function NewScan() {
           label="Pages to read"
           value={pages}
           onChange={setPages}
-          options={[1, 6, 12, 20, 30].map((count) => ({
+          options={[maxSitePages, 1, 6, 12, 20, 30].map((count) => ({
             value: count,
-            label: count === 1 ? "1 page" : `Up to ${count} pages`,
+            label:
+              count === maxSitePages
+                ? "All pages"
+                : count === 1
+                  ? "1 page"
+                  : `Up to ${count} pages`,
           }))}
         />
         <Button type="submit" aria-disabled={scan.isPending}>
@@ -158,7 +165,9 @@ function NewScan() {
       <p id="site-status" role="status" data-failed={scan.isError}>
         {scan.error
           ? explain(scan.error)
-          : "Reads public pages from the sitemap and links, then writes the design file"}
+          : pages === maxSitePages
+            ? "Indexes up to 5,000 public pages in the background. You can leave after starting."
+            : "Reads public pages from the sitemap and links, then writes the design file"}
       </p>
     </form>
   );
@@ -178,7 +187,7 @@ function statusText({ status, progress, failure }: LibraryItem) {
   if (status === "completed") return failure ?? "Ready";
   if (!progress) return "Starting";
   return progress.scanned
-    ? `${progress.step} (${progress.scanned} of up to ${progress.total} pages)`
+    ? `${progress.step} (${progress.scanned} indexed)`
     : progress.step;
 }
 
@@ -196,11 +205,7 @@ function History({ items }: { items: LibraryItem[] }) {
         {items.map((item) => (
           <li key={item.id} onContextMenu={(event) => openMenu(event, item)}>
             <div>
-              {item.link ? (
-                <a href={`/dashboard/${item.id}`}>{item.name}</a>
-              ) : (
-                <span>{item.name}</span>
-              )}
+              <a href={`/dashboard/${item.id}`}>{item.name}</a>
               <small data-failed={Boolean(item.failure)} role="status">
                 {running(item) && <Helix />}
                 {statusText(item)}
