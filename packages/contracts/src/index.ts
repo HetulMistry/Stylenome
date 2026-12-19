@@ -92,9 +92,10 @@ export const bookmarkSchema = bookmarkInput.extend({
 });
 export type Bookmark = z.infer<typeof bookmarkSchema>;
 
+export const maxSitePages = 5_000;
 export const siteScanInput = z.strictObject({
   url: z.string().trim().min(1).max(2048),
-  maxPages: z.number().int().min(1).max(30).default(12),
+  maxPages: z.number().int().min(1).max(maxSitePages).default(maxSitePages),
   /** Also crawl every page and save all of its text. */
   fullText: z.boolean().default(false),
   /** Also record animations and interactions, and rebuild them. */
@@ -124,13 +125,23 @@ export const mashupInput = z.strictObject({
   hueShift: z.number().int().min(-180).max(180).default(0),
 });
 
+export interface SiteProgress {
+  step: string;
+  scanned: number;
+  total: number;
+  discovered?: number;
+  failed?: number;
+  recent?: string[];
+  phase?: "text" | "motion" | "analysis";
+}
+
 export interface LibraryItem {
   id: string;
   kind: "scan" | "mashup";
   name: string;
   url: string | null;
   status: "queued" | "scanning" | "completed" | "failed";
-  progress: { step: string; scanned: number; total: number } | null;
+  progress: SiteProgress | null;
   /** Why a scan failed, or why a finished design kept an earlier result. */
   failure: string | null;
   saved: boolean;
