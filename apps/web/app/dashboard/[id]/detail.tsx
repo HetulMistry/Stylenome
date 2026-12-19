@@ -15,6 +15,7 @@ import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
+import { Themes } from "./themes";
 import { DesignBrief } from "./brief";
 import {
   buildPrompt,
@@ -327,6 +328,7 @@ function Result({ item }: { item: LibraryDetail }) {
 
       {item.brief && <DesignBrief id={item.id} brief={item.brief} />}
 
+      {item.themes && <Themes pages={item.themes.pages} />}
       {item.motion && <Motion motion={item.motion} />}
 
       {item.principles && (

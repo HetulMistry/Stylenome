@@ -1645,6 +1645,56 @@ button.danger {
   color: var(--color-muted);
   font-size: 13px;
 }
+.theme-report {
+  overflow-wrap: anywhere;
+}
+.theme-report .row {
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.theme-report button {
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  max-width: 100%;
+}
+.theme-report .select {
+  max-width: 100%;
+}
+.theme-report .swatches {
+  margin-bottom: 24px;
+}
+.theme-report small,
+.theme-report del {
+  color: var(--color-muted);
+}
+.theme-report details {
+  border-top: 1px solid var(--color-hairline);
+}
+.theme-report summary {
+  cursor: pointer;
+  padding-block: 14px;
+  font-weight: 500;
+}
+.theme-report summary:focus-visible,
+.theme-report button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.theme-report dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--color-hairline);
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .theme-report dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
 .swatches {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
