@@ -105,6 +105,7 @@ export async function openEgressProxy({
     server.listen(0, "127.0.0.1", ready);
   });
   return {
+    budgetSpent: () => connections >= maxConnections || bytes >= maxBytes,
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     close: () =>
       new Promise<void>((done) => {

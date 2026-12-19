@@ -70,7 +70,7 @@ export async function withFixturePage<T>(
  * own, UDP transports are removed, and only GET requests leave the page.
  */
 export async function withPublicSite<T>(
-  use: (context: BrowserContext) => Promise<T>,
+  use: (context: BrowserContext, budgetSpent: () => boolean) => Promise<T>,
   signal: AbortSignal,
   resolve = resolvePublicDestination,
   { maxBytes = 300 * 1024 * 1024, maxConnections = 5_000 } = {},
@@ -121,7 +121,7 @@ export async function withPublicSite<T>(
       context.on("page", (page) => {
         void page.opener().then((opener) => opener && page.close());
       });
-      return await use(context);
+      return await use(context, proxy.budgetSpent);
     } finally {
       signal.removeEventListener("abort", abort);
       await browser.close();
