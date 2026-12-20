@@ -1,3 +1,4 @@
+export * from "./palette.js";
 import { z } from "zod";
 
 export const properties = [
