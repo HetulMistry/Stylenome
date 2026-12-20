@@ -106,12 +106,14 @@ test("reviews a prompt change before applying it and preserves manual edits", as
     const setter = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
       "value",
-    ).set;
+    )?.set;
+    if (!setter) throw new Error("Missing input value setter");
     for (const value of [8, 10, 14, 1]) {
       setter.call(input, String(value));
       input.dispatchEvent(new Event("input", { bubbles: true }));
       if (
-        document.querySelector(".mix-action").style.borderRadius !==
+        document.querySelector<HTMLElement>(".mix-action")?.style
+          .borderRadius !==
         value + "px"
       )
         throw new Error("Frame lag");
@@ -359,19 +361,23 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
     return route.abort();
   });
   await page.goto("/dashboard?tab=history");
+  await expect(
+    page.getByRole("heading", { name: "Scan history" }),
+  ).toBeVisible();
   const toggle = page.locator(".rail-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   const box = (await toggle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  const firstFrame = page.evaluate(
-    () =>
-      new Promise<{
+  // Return the pending promise inside an object so evaluateHandle awaits only listener registration.
+  const capture = await page.evaluateHandle(() => {
+    const button = document.querySelector(".rail-toggle")!;
+    return {
+      frame: new Promise<{
         sidebarWidth: string;
         logoOpacity: string;
         expandOpacity: string;
         running: number;
       }>((resolve) => {
-        const button = document.querySelector(".rail-toggle")!;
         button.addEventListener(
           "click",
           () => {
@@ -392,9 +398,16 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
           { once: true },
         );
       }),
-  );
+    };
+  });
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  expect(await firstFrame).toEqual({
+  let firstFrame;
+  try {
+    firstFrame = await capture.evaluate(({ frame }) => frame);
+  } finally {
+    await capture.dispose();
+  }
+  expect(firstFrame).toEqual({
     sidebarWidth: "72px",
     logoOpacity: "1",
     expandOpacity: "0",
