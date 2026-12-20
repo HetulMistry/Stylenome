@@ -70,12 +70,13 @@ function tokens(dna: SiteDna, format: "css" | "tailwind" | "json") {
       .split("\n@media")[0]!
       .split("\n")
       .slice(1, -1)
-      .map((line) => line.replace("--space-", "--spacing-"));
+      .map((line) => line.replaceAll("--space-", "--spacing-"));
     return ["@theme {", ...lines, "}"].join("\n");
   }
   const { color, typography, spacing, shape, motion, responsive } = dna;
   return JSON.stringify(
     {
+      construction: dna.construction,
       color: { light: color.colors, dark: color.dark },
       typography,
       spacing,
@@ -124,7 +125,9 @@ export function createDesignServer(source: DesignSource, ai?: AIProvider) {
             .join("\n"),
           brief
             ? `## Philosophy\n\n${brief.sections[0]?.body ?? ""}\n\nThe in-depth brief has ${brief.sections.length} parts. Read them with get_design_brief: ${brief.sections.map((part) => part.id).join(", ")}.`
-            : "No AI brief was written for this design. The rules above are inferred from measurements only.",
+            : dna.construction
+              ? "DNA constructed by " + dna.construction.model
+              : "No AI brief was written for this design. The rules above are inferred from measurements only.",
           `Sections for get_section: ${[...parts.keys()].join(", ")}`,
           `Components for get_component: ${kinds.join(", ") || "none detected"}`,
           `Screenshots for get_screenshot: ${dna.screenshots.map((s) => `${s.file} (${s.path}, ${s.width}px)`).join(", ") || "none"}`,
