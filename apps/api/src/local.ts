@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { aiFromEnv, writeBrief } from "@stylenome/ai";
+import { aiFromEnv, constructDna, writeBrief } from "@stylenome/ai";
 import { loadConfig } from "@stylenome/config";
 import { fixtureUrl } from "@stylenome/contracts";
 import { captureMotion, scanPage, scanSite, scrapeSite } from "@stylenome/core";
@@ -43,11 +43,20 @@ if (
 const library = await Library.open({
   root: join(config.STORAGE_ROOT, "library"),
   publicUrl,
-  scan: (options) =>
-    scanSite({
-      ...options,
-      signal: AbortSignal.any([options.signal, stopping.signal]),
-    }),
+  scan: async (options) => {
+    const signal = AbortSignal.any([options.signal, stopping.signal]);
+    const result = await scanSite({ ...options, signal });
+    if (!ai.capabilities.text) return result;
+    const { coverage } = result.dna;
+    options.progress({
+      step: "Constructing design DNA with AI",
+      phase: "analysis",
+      scanned: coverage.scanned,
+      discovered: coverage.discovered,
+      total: options.maxPages,
+    });
+    return { shots: result.shots, dna: await constructDna(ai, result, signal) };
+  },
   scrape: (options) =>
     scrapeSite({
       ...options,

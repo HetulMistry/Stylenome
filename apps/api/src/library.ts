@@ -374,26 +374,33 @@ export class Library {
     return this.summary(entry);
   }
 
-  async createMashup(userId: string, input: z.infer<typeof mashupInput>) {
+  mashupSource(userId: string, id: string) {
+    const { item, dna } = this.owned(userId, id);
+    if (!dna)
+      throw new DomainError(
+        "NOT_READY",
+        "A chosen source has no finished design yet.",
+        409,
+      );
+    return { name: item.name, dna };
+  }
+
+  composeMashup(userId: string, input: z.infer<typeof mashupInput>) {
     const sources = Object.fromEntries(
       aspects.map((aspect) => {
-        const { item, dna } = this.owned(userId, input.sources[aspect]);
-        if (!dna)
-          throw new DomainError(
-            "NOT_READY",
-            "A chosen source has no finished design yet.",
-            409,
-          );
-        return [aspect, { name: item.name, dna }];
+        return [aspect, this.mashupSource(userId, input.sources[aspect])];
       }),
     ) as Parameters<typeof mashup>[0]["sources"];
-    const dna = mashup({
+    return mashup({
+      ...input,
       name:
         input.name.replace(/[^\p{L}\p{N} .,'&()-]/gu, "").trim() || "Mashup",
       sources,
-      accent: input.accent,
-      hueShift: input.hueShift,
     });
+  }
+
+  async createMashup(userId: string, input: z.infer<typeof mashupInput>) {
+    const dna = this.composeMashup(userId, input);
     const entry = await this.create(userId, {
       kind: "mashup",
       name: input.name,

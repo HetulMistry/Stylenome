@@ -4,11 +4,15 @@ import {
   bookmarkInput,
   libraryUpdateInput,
   mashupInput,
+  mashupSuggestionInput,
+  mashupSourcesInput,
   siteScanInput,
 } from "@stylenome/contracts";
 import { motionFileNames } from "@stylenome/core";
 import type { MotionFile } from "@stylenome/core";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
+import type { AIProvider } from "@stylenome/ai";
+import { previewMashup, suggestMashup } from "./mashup.js";
 import { sameOrigin } from "./auth.js";
 import type { LocalAccounts } from "./auth.js";
 import type { Library } from "./library.js";
@@ -30,6 +34,7 @@ export function libraryRoutes(
   account: LocalAccounts,
   origin: string,
   check: (url: string) => Promise<void> = assertPublicDestination,
+  ai?: AIProvider,
 ): FastifyPluginAsync {
   return async (app) => {
     const json = (schema: z.ZodType) =>
@@ -134,6 +139,58 @@ export function libraryRoutes(
               params.parse(request.params).id,
             ),
           ),
+    );
+    app.post(
+      "/library/mashups/sources",
+      {
+        schema: {
+          summary: "Get compact design tokens for local previews",
+          body: json(mashupSourcesInput),
+        },
+      },
+      async (request) => {
+        const owner = await user(request);
+        const { ids } = mashupSourcesInput.parse(request.body);
+        return Object.fromEntries(
+          [...new Set(ids)].map((id) => [
+            id,
+            previewMashup(library.mashupSource(owner, id).dna),
+          ]),
+        );
+      },
+    );
+    app.post(
+      "/library/mashups/preview",
+      {
+        schema: {
+          summary: "Preview a mix without saving",
+          body: json(mashupInput),
+        },
+      },
+      async (request) =>
+        previewMashup(
+          library.composeMashup(
+            await user(request),
+            mashupInput.parse(request.body),
+          ),
+        ),
+    );
+    app.post(
+      "/library/mashups/suggest",
+      {
+        config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+        schema: {
+          summary: "Suggest a mashup",
+          body: json(mashupSuggestionInput),
+        },
+      },
+      async (request) =>
+        suggestMashup(
+          library,
+          await user(request),
+          mashupSuggestionInput.parse(request.body),
+          ai,
+        ),
     );
     app.post(
       "/library/mashups",

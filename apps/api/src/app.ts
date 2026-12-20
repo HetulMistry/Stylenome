@@ -270,9 +270,12 @@ export async function createApp({
 
   if (auth) await app.register(authRoutes(auth, origin), { prefix });
   if (auth && library)
-    await app.register(libraryRoutes(library, auth.account, origin), {
-      prefix,
-    });
+    await app.register(
+      libraryRoutes(library, auth.account, origin, undefined, ai),
+      {
+        prefix,
+      },
+    );
   // Registered apart from the library: agents send no web Origin.
   if (auth && library)
     await app.register(mcpRoutes(library, origin, ai, allowedHosts), {
