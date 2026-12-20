@@ -7,6 +7,11 @@ import type {
 } from "@stylenome/contracts";
 import type { DesignSystem } from "@stylenome/design-schema";
 
+export {
+  accentText,
+  contrastWarnings,
+  shiftedColor,
+} from "@stylenome/design-schema";
 export { maxSitePages } from "@stylenome/contracts";
 export type {
   LibraryItem,
@@ -71,12 +76,18 @@ export interface LibraryDetail extends LibraryItem {
     sections: { id: string; title: string; body: string }[];
   } | null;
 }
-export interface MashupRequest {
-  name: string;
-  sources: Record<string, string>;
-  accent?: string;
-  hueShift?: number;
-}
+import type {
+  MashupRequest,
+  MashupPreview,
+  MashupSuggestion,
+  MashupSuggestionInput,
+} from "@stylenome/contracts";
+export type {
+  MashupRequest,
+  MashupPreview,
+  MashupSuggestion,
+  MashupDirection,
+} from "@stylenome/contracts";
 
 export class ApiRequestError extends Error {
   constructor(
@@ -151,6 +162,12 @@ export function createApiClient(origin: string) {
       post<LibraryItem>(`/library/${id}`, change),
     deleteItem: (id: string) =>
       call(`/library/${id}/delete`, { method: "POST" }),
+    mashupSources: (ids: string[]) =>
+      post<Record<string, MashupPreview>>("/library/mashups/sources", { ids }),
+    previewMashup: (request: MashupRequest) =>
+      post<MashupPreview>("/library/mashups/preview", request),
+    suggestMashup: (request: MashupSuggestionInput) =>
+      post<MashupSuggestion>("/library/mashups/suggest", request),
     createMashup: (request: MashupRequest) =>
       post<LibraryItem>("/library/mashups", request),
   };
