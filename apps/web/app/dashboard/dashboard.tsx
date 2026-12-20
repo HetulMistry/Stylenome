@@ -6,7 +6,8 @@ import {
   maxSitePages,
   type LibraryItem,
 } from "@stylenome/api-client";
-import { useState, type FormEvent } from "react";
+import { Plus, RefreshCw, Search, X } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { ScanWorkspace } from "../scan/workspace";
 import { explain } from "../account";
@@ -14,6 +15,7 @@ import { Button, buttonVariants } from "../ui/button";
 import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
 import { Bookmarks } from "./bookmarks";
+import { useWebsiteSelection } from "./mashup-selection";
 import { Mashup } from "./mashup";
 import { useRequiredSession } from "./session";
 import {
@@ -25,15 +27,8 @@ import {
   useRescan,
 } from "./shared";
 
-type Tab = "bookmarks" | "history" | "library" | "mashup";
-const tabs: [Tab, string][] = [
-  ["history", "Scan history"],
-  ["library", "Library"],
-  ["bookmarks", "Bookmarks"],
-  ["mashup", "Mashup"],
-];
-
-export function Dashboard({ tab }: { tab: Tab }) {
+export type Tab = "bookmarks" | "history" | "library" | "mashup";
+export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   const session = useRequiredSession();
   const email = session.data?.email;
   const library = useQuery({
@@ -57,19 +52,10 @@ export function Dashboard({ tab }: { tab: Tab }) {
 
   return (
     <>
-      <h1>Your designs</h1>
-      {tab !== "bookmarks" && <NewScan />}
-      <nav className="tabs" aria-label="Dashboard">
-        {tabs.map(([key, label]) => (
-          <a
-            key={key}
-            href={`/dashboard?tab=${key}`}
-            aria-current={tab === key ? "page" : undefined}
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
+      <div className="dashboard-heading">
+        <h1>{title}</h1>
+        <NewScan />
+      </div>
       {tab === "bookmarks" && <Bookmarks email={email} />}
       {tab === "history" && library.data && <History items={library.data} />}
       {tab === "library" && library.data && (
@@ -84,6 +70,8 @@ export function Dashboard({ tab }: { tab: Tab }) {
 }
 
 function NewScan() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const address = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState("");
   const [pages, setPages] = useState(maxSitePages);
   const [fullText, setFullText] = useState(true);
@@ -114,62 +102,93 @@ function NewScan() {
   }
 
   return (
-    <form onSubmit={submit} className="scan-form site-form" noValidate>
-      <label htmlFor="site">Website address</label>
-      <div>
-        <input
-          id="site"
-          type="url"
-          inputMode="url"
-          placeholder="example.com"
-          value={url}
-          onChange={(event) => setUrl(event.target.value)}
-          aria-describedby="site-status"
-          aria-invalid={scan.isError}
-        />
-        <Select
-          id="pages"
-          label="Pages to read"
-          value={pages}
-          onChange={setPages}
-          options={[maxSitePages, 1, 6, 12, 20, 30].map((count) => ({
-            value: count,
-            label:
-              count === maxSitePages
-                ? "All pages"
-                : count === 1
-                  ? "1 page"
-                  : `Up to ${count} pages`,
-          }))}
-        />
-        <Button type="submit" aria-disabled={scan.isPending}>
-          Scan website
-        </Button>
-      </div>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={fullText}
-          onChange={(event) => setFullText(event.target.checked)}
-        />
-        Also save all text from every page (takes longer)
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={motion}
-          onChange={(event) => setMotion(event.target.checked)}
-        />
-        Also rebuild animations and interactions from the first page
-      </label>
-      <p id="site-status" role="status" data-failed={scan.isError}>
-        {scan.error
-          ? explain(scan.error)
-          : pages === maxSitePages
-            ? "Indexes up to 5,000 public pages in the background. You can leave after starting."
-            : "Reads public pages from the sitemap and links, then writes the design file"}
-      </p>
-    </form>
+    <>
+      <Button
+        className="new-scan"
+        aria-haspopup="dialog"
+        onClick={() => {
+          dialog.current?.showModal();
+          address.current?.focus();
+        }}
+      >
+        <Plus aria-hidden />
+        New scan
+      </Button>
+      <dialog
+        ref={dialog}
+        className="scan-dialog"
+        aria-labelledby="scan-heading"
+      >
+        <div className="dashboard-heading">
+          <h2 id="scan-heading">Scan a website</h2>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label="Close scan form"
+            onClick={() => dialog.current?.close()}
+          >
+            <X aria-hidden />
+          </Button>
+        </div>
+        <form onSubmit={submit} className="scan-form site-form" noValidate>
+          <label htmlFor="site">Website address</label>
+          <div>
+            <input
+              id="site"
+              ref={address}
+              type="url"
+              inputMode="url"
+              placeholder="example.com"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              aria-describedby="site-status"
+              aria-invalid={scan.isError}
+            />
+            <Select
+              id="pages"
+              label="Pages to read"
+              value={pages}
+              onChange={setPages}
+              options={[maxSitePages, 1, 6, 12, 20, 30].map((count) => ({
+                value: count,
+                label:
+                  count === maxSitePages
+                    ? "All pages"
+                    : count === 1
+                      ? "1 page"
+                      : `Up to ${count} pages`,
+              }))}
+            />
+          </div>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={fullText}
+              onChange={(event) => setFullText(event.target.checked)}
+            />
+            Save the full text of each page
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={motion}
+              onChange={(event) => setMotion(event.target.checked)}
+            />
+            Rebuild animations and interactions on the first page
+          </label>
+          <p id="site-status" role="status" data-failed={scan.isError}>
+            {scan.error
+              ? explain(scan.error)
+              : pages === maxSitePages
+                ? "Indexes up to 5,000 public pages in the background."
+                : "Reads public pages from the sitemap and links, then writes the design file."}
+          </p>
+          <Button type="submit" aria-disabled={scan.isPending}>
+            {scan.isPending ? "Starting scan…" : "Scan website"}
+          </Button>
+        </form>
+      </dialog>
+    </>
   );
 }
 
@@ -191,25 +210,69 @@ function statusText({ status, progress, failure }: LibraryItem) {
     : progress.step;
 }
 
+function useDesignList(items: LibraryItem[], history: boolean) {
+  const [filter, setFilter] = useState("");
+  const shown = items.filter((item) =>
+    `${item.name} ${item.url ?? ""} ${item.font ?? ""}`
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
+  const selection = useWebsiteSelection(items, shown);
+
+  const tools = (
+    <div className="design-tools">
+      <label className="design-filter">
+        <Search aria-hidden />
+        <input
+          type="search"
+          className="filter"
+          aria-label={history ? "Filter scan history" : "Filter the library"}
+          placeholder={
+            history ? "Search scans and mashups" : "Search by name or font"
+          }
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      </label>
+      {selection.actions}
+    </div>
+  );
+  return { shown, tools, selection };
+}
 function History({ items }: { items: LibraryItem[] }) {
   const remove = useDelete();
   const rescan = useRescan();
   const error = remove.error ?? rescan.error;
+  const { shown, tools, selection } = useDesignList(items, true);
   const { openMenu, cardMenu } = useCardMenu();
   if (!items.length)
     return <p className="empty">Scan a website to start your history</p>;
   return (
     <>
       {error && <p role="alert">{explain(error)}</p>}
+      {tools}
+      {!shown.length ? (
+        <p className="empty">No matching designs</p>
+      ) : (
+        <div className="history-heading" aria-hidden>
+          <span>Design</span>
+          <span>Palette</span>
+          <span>Created</span>
+          <span>Actions</span>
+        </div>
+      )}
       <ul className="history">
-        {items.map((item) => (
+        {shown.map((item) => (
           <li key={item.id} onContextMenu={(event) => openMenu(event, item)}>
-            <div>
-              <a href={`/dashboard/${item.id}`}>{item.name}</a>
-              <small data-failed={Boolean(item.failure)} role="status">
-                {running(item) && <Helix />}
-                {statusText(item)}
-              </small>
+            <div className="history-design">
+              {selection.checkbox(item)}
+              <div>
+                <a href={`/dashboard/${item.id}`}>{item.name}</a>
+                <small data-failed={Boolean(item.failure)} role="status">
+                  {running(item) && <Helix />}
+                  {statusText(item)}
+                </small>
+              </div>
             </div>
             <Palette colors={item.palette} />
             <time dateTime={item.createdAt}>
@@ -221,15 +284,17 @@ function History({ items }: { items: LibraryItem[] }) {
                   variant="outline"
                   size="sm"
                   aria-label={`Rescan ${item.name}`}
+                  title="Rescan website"
                   aria-disabled={rescan.isPending}
                   onClick={() => {
                     if (!rescan.isPending) rescan.mutate(item.id);
                   }}
                 >
-                  Rescan
+                  <RefreshCw aria-hidden />
                 </Button>
               )}
               <DeleteButton
+                compact
                 name={item.name}
                 pending={remove.isPending}
                 onDelete={() => remove.mutate(item.id)}
@@ -244,7 +309,7 @@ function History({ items }: { items: LibraryItem[] }) {
 }
 
 function Saved({ items }: { items: LibraryItem[] }) {
-  const [filter, setFilter] = useState("");
+  const { shown, tools, selection } = useDesignList(items, false);
   const { openMenu, cardMenu } = useCardMenu();
   if (!items.length)
     return (
@@ -252,25 +317,14 @@ function Saved({ items }: { items: LibraryItem[] }) {
         Open a finished scan and choose Save to library to keep it here
       </p>
     );
-  const shown = items.filter((item) =>
-    `${item.name} ${item.url ?? ""} ${item.font ?? ""}`
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase()),
-  );
   return (
     <>
-      <input
-        className="filter"
-        type="search"
-        aria-label="Filter the library"
-        placeholder="Filter by name or font"
-        value={filter}
-        onChange={(event) => setFilter(event.target.value)}
-      />
-      {!shown.length && <p className="empty">Nothing matches</p>}
+      {tools}
+      {!shown.length && <p className="empty">No matching designs</p>}
       <ul className="cards">
         {shown.map((item) => (
           <li key={item.id}>
+            {selection.checkbox(item)}
             <a
               href={`/dashboard/${item.id}`}
               onContextMenu={(event) => openMenu(event, item)}
@@ -291,12 +345,14 @@ function Saved({ items }: { items: LibraryItem[] }) {
           </li>
         ))}
       </ul>
-      <a
-        href="/dashboard?tab=mashup"
-        className={buttonVariants({ variant: "outline", size: "sm" })}
-      >
-        Combine designs
-      </a>
+      {selection.count === 0 && (
+        <a
+          href="/dashboard?tab=mashup"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Combine designs
+        </a>
+      )}
       {cardMenu}
     </>
   );

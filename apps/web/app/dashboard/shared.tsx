@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { LibraryItem } from "@stylenome/api-client";
 import { useState } from "react";
+import { Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { Button } from "../ui/button";
 
@@ -60,10 +61,12 @@ export function useRescan() {
 }
 
 export function DeleteButton({
+  compact = false,
   name,
   pending,
   onDelete,
 }: {
+  compact?: boolean;
   name: string;
   pending: boolean;
   onDelete: () => void;
@@ -74,6 +77,7 @@ export function DeleteButton({
       variant="outline"
       size="sm"
       className={confirming ? "danger" : undefined}
+      title={compact && !confirming ? "Delete design" : undefined}
       aria-label={`${confirming ? "Confirm deleting" : "Delete"} ${name}`}
       aria-disabled={pending}
       onBlur={() => setConfirming(false)}
@@ -83,7 +87,13 @@ export function DeleteButton({
         else setConfirming(true);
       }}
     >
-      {confirming ? "Confirm delete" : "Delete"}
+      {confirming ? (
+        "Confirm delete"
+      ) : compact ? (
+        <Trash2 aria-hidden />
+      ) : (
+        "Delete"
+      )}
     </Button>
   );
 }

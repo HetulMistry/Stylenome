@@ -6,5 +6,15 @@ const tabs = Astro.url.searchParams.getAll("tab");
 ---
 
 <Layout title="Dashboard — Stylenome">
+  <script is:inline>
+    // Set the rail width before the server-rendered sidebar can paint.
+    try {
+      if (localStorage.getItem("stylenome.sidebar") === "collapsed") {
+        document.documentElement.setAttribute("data-sidebar-collapsed", "");
+      }
+    } catch {
+      // Use the expanded layout if storage is blocked.
+    }
+  </script>
   <Page client:load tab={tabs.length === 1 ? tabs[0] : undefined} />
 </Layout>
