@@ -1,4 +1,9 @@
-import { chroma, contrast } from "./analyze.js";
+import {
+  accentText,
+  shiftedColor,
+  contrastWarnings,
+} from "@stylenome/intelligence";
+export { rotateHue } from "@stylenome/intelligence";
 import { siteDnaSchema } from "./model.js";
 import type { DnaColor, SiteDna } from "./model.js";
 
@@ -14,50 +19,10 @@ export const aspects = [
 ] as const;
 export type Aspect = (typeof aspects)[number];
 
-/** Rotates a color around the hue wheel, keeping saturation and lightness. */
-export function rotateHue(hex: string, degrees: number) {
-  const [r, g, b] = [1, 3, 5].map(
-    (at) => parseInt(hex.slice(at, at + 2), 16) / 255,
-  ) as [number, number, number];
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const delta = max - min;
-  if (!delta) return hex;
-  const hue =
-    max === r
-      ? ((g - b) / delta) % 6
-      : max === g
-        ? (b - r) / delta + 2
-        : (r - g) / delta + 4;
-  const next = (((hue * 60 + degrees) % 360) + 360) % 360;
-  const x = delta * (1 - Math.abs(((next / 60) % 2) - 1));
-  const sector = [
-    [delta, x, 0],
-    [x, delta, 0],
-    [0, delta, x],
-    [0, x, delta],
-    [x, 0, delta],
-    [delta, 0, x],
-  ][Math.floor(next / 60)]!;
-  return `#${sector
-    .map((value) =>
-      Math.round((value + min) * 255)
-        .toString(16)
-        .padStart(2, "0"),
-    )
-    .join("")}`;
-}
-
 function recolor(colors: DnaColor[], accent: string): DnaColor[] {
-  const onAccent =
-    contrast(accent, "#ffffff") >= contrast(accent, "#111111")
-      ? "#ffffff"
-      : "#111111";
+  const onAccent = accentText(accent);
   return [
-    ...colors.filter(
-      (c) =>
-        c.role !== "accent" && c.role !== "accent-text" && c.hex !== accent,
-    ),
+    ...colors.filter((c) => c.role !== "accent" && c.role !== "accent-text"),
     { hex: accent, role: "accent", uses: 0 },
     { hex: onAccent, role: "accent-text", uses: 0 },
   ];
@@ -72,18 +37,22 @@ export function mashup({
   sources,
   accent,
   hueShift = 0,
+  radius,
+  gap,
+  duration,
 }: {
   name: string;
   sources: Record<Aspect, { name: string; dna: SiteDna }>;
   accent?: string | undefined;
   hueShift?: number | undefined;
+  radius?: number | undefined;
+  gap?: number | undefined;
+  duration?: number | undefined;
 }): SiteDna {
   const part = <A extends Aspect>(aspect: A) => sources[aspect].dna[aspect];
   let color = structuredClone(part("color"));
   const shift = (colors: DnaColor[]) =>
-    colors.map((c) =>
-      chroma(c.hex) > 0.15 ? { ...c, hex: rotateHue(c.hex, hueShift) } : c,
-    );
+    colors.map((c) => ({ ...c, hex: shiftedColor(c.hex, hueShift) }));
   if (hueShift)
     color = {
       gradients: [],
@@ -98,7 +67,12 @@ export function mashup({
     };
 
   // Components keep their structure and take corners and depth from "shape".
-  const shape = part("shape");
+  const shape = structuredClone(part("shape"));
+  if (radius !== undefined) {
+    shape.pill = false;
+    shape.controlRadius = shape.cardRadius = radius;
+    shape.radii = [radius];
+  }
   const components = structuredClone(part("components"));
   const known = new Set<string>(color.colors.map((c) => c.role));
   for (const component of components.components)
@@ -131,18 +105,18 @@ export function mashup({
   components.states = [];
 
   const has = (role: string) => color.colors.find((c) => c.role === role)?.hex;
-  const notes = ["A mashup has no screenshots of its own."];
-  const text = has("text");
-  const background = has("background");
-  const chosen = has("accent");
-  if (text && background && contrast(text, background) < 4.5)
-    notes.push("Text and background fall below AA contrast. Adjust them.");
-  if (chosen && background && contrast(chosen, background) < 3)
-    notes.push("The accent is faint on the background. Darken or lighten it.");
-
+  const notes = [
+    "A mashup has no screenshots of its own.",
+    ...contrastWarnings({
+      text: has("text"),
+      background: has("background"),
+      accent: has("accent"),
+    }),
+  ];
   const layout = sources.spacing.dna;
   return siteDnaSchema.parse({
     ...layout,
+    construction: undefined,
     themes: undefined,
     title: name,
     description: "",
@@ -150,10 +124,13 @@ export function mashup({
     capturedAt: new Date().toISOString(),
     color,
     typography: part("typography"),
-    spacing: part("spacing"),
+    spacing: { ...part("spacing"), gap: gap ?? part("spacing").gap },
     shape,
     components,
-    motion: part("motion"),
+    motion:
+      duration === undefined
+        ? part("motion")
+        : { ...part("motion"), durations: [duration] },
     responsive: part("responsive"),
     voice: { ...part("voice"), headlines: [], actions: [] },
     accessibility: {

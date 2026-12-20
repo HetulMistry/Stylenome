@@ -139,8 +139,57 @@ const themePageSchema = z.object({
 });
 export type ThemePage = z.infer<typeof themePageSchema>;
 
+export const dnaDomains = [
+  "color",
+  "typography",
+  "spacing",
+  "shape",
+  "components",
+  "motion",
+  "responsive",
+  "voice",
+  "accessibility",
+  "themes",
+  "variables",
+  "pages",
+] as const;
+const statement = z.string().trim().min(1).max(360);
+const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
+export const constructionSchema = z
+  .object({
+    summary: statement,
+    defaults: z.record(
+      z.string().regex(/^(duration|easing|component-[0-9]+)$/),
+      z.number().int().nonnegative(),
+    ),
+    sections: z
+      .array(
+        z
+          .object({
+            domain: z.enum(dnaDomains),
+            name: statement.max(80),
+            rule: statement,
+            confidence: z.enum(["low", "medium", "high"]),
+            evidence: z.array(z.string().max(160)).min(1).max(6),
+          })
+          .strict(),
+      )
+      .length(dnaDomains.length),
+    tokens: z
+      .array(z.object({ name: identifier, source: identifier }).strict())
+      .max(48),
+  })
+  .strict();
+
 export const siteDnaSchema = z.object({
   schemaVersion: z.literal("1"),
+  construction: constructionSchema
+    .extend({
+      version: z.literal(1),
+      model: z.string(),
+      vision: z.boolean(),
+    })
+    .optional(),
   sourceUrl: z.string(),
   title: z.string(),
   description: z.string(),

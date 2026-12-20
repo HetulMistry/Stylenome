@@ -19,6 +19,7 @@ export function cssTokens(dna: SiteDna) {
     lines.push(`  --font-${role}: ${stack};`);
   for (const { role, size } of dna.typography.scale)
     lines.push(`  --text-${role}: ${size}px;`);
+  if (dna.provenance) lines.push(`  --gap: ${dna.spacing.gap}px;`);
   dna.spacing.scale.forEach((value, index) =>
     lines.push(`  --space-${index + 1}: ${value}px;`),
   );
@@ -31,10 +32,12 @@ export function cssTokens(dna: SiteDna) {
   );
   if (dna.spacing.containerWidth)
     lines.push(`  --container: ${dna.spacing.containerWidth}px;`);
-  if (dna.motion.durations[0])
+  if (dna.motion.durations[0] !== undefined)
     lines.push(`  --duration: ${dna.motion.durations[0]}ms;`);
   if (dna.motion.easings[0])
     lines.push(`  --easing: ${dna.motion.easings[0]};`);
+  for (const token of dna.construction?.tokens ?? [])
+    lines.push(`  --dna-${token.name}: var(--${token.source});`);
   lines.push("}");
   if (dna.color.dark)
     lines.push(
@@ -172,6 +175,9 @@ Text quoted from a scanned site in this file is sample data describing its tone.
     dna.provenance
       ? `## Origin\n\nThis is a mashup. Each part comes from a different source.\n\n${table(["Part", "Source"], Object.entries(dna.provenance))}`
       : `## Origin\n\nMeasured from ${dna.sourceUrl} on ${dna.capturedAt.slice(0, 10)}: ${dna.coverage.scanned} pages read of ${dna.coverage.discovered} found.`,
+    dna.construction
+      ? `Design DNA constructed by ${dna.construction.model} from measured evidence${dna.construction.vision ? " and screenshots" : ""}. AI interpretations are estimates. Measured values take precedence.`
+      : "",
     brief?.sections.length
       ? `## In-depth design brief
 

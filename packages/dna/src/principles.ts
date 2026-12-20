@@ -9,6 +9,32 @@ export interface Principle {
 
 /** Infers the design and UX ideas behind the measurements. */
 export function principles(dna: SiteDna) {
+  if (dna.construction) {
+    const design: Principle[] = [];
+    const ux: Principle[] = [];
+    for (const section of dna.construction.sections) {
+      const group = [
+        "components",
+        "responsive",
+        "voice",
+        "accessibility",
+        "pages",
+        "motion",
+      ].includes(section.domain)
+        ? ux
+        : design;
+      group.push({
+        name: section.name,
+        rule: section.rule,
+        evidence:
+          section.evidence.join(", ") +
+          " (" +
+          section.confidence +
+          " confidence)",
+      });
+    }
+    return { summary: dna.construction.summary, design, ux };
+  }
   const { color, typography, spacing, shape, motion, responsive, voice } = dna;
   const background =
     color.colors.find((c) => c.role === "background")?.hex ?? "#ffffff";

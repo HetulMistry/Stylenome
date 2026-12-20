@@ -1,3 +1,5 @@
+import { chroma, contrast } from "@stylenome/intelligence";
+export { chroma, contrast } from "@stylenome/intelligence";
 import { median } from "./median.js";
 import { normalizeColor } from "@stylenome/intelligence";
 import type { CapturedElement, PageCapture } from "./collect.js";
@@ -45,24 +47,6 @@ export const sanitize = (value: string, max = 90) =>
     .trim()
     .slice(0, max);
 
-const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((at) => {
-    const value = parseInt(hex.slice(at, at + 2), 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-export const contrast = (a: string, b: string) => {
-  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y) as [
-    number,
-    number,
-  ];
-  return (high + 0.05) / (low + 0.05);
-};
-export const chroma = (hex: string) => {
-  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-  return (Math.max(...channels) - Math.min(...channels)) / 255;
-};
 const isColorful = (hex: string) => chroma(hex) > 0.25;
 
 /** Gives the measured colors the jobs they do on the page. */
