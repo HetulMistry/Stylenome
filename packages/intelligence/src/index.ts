@@ -1,6 +1,14 @@
 import type { Aggregate, Observation } from "@stylenome/design-schema";
 import { normalizeColor } from "./color.js";
 
+export {
+  accentText,
+  contrastWarnings,
+  chroma,
+  contrast,
+  rotateHue,
+  shiftedColor,
+} from "@stylenome/design-schema";
 export { normalizeColor } from "./color.js";
 
 export interface Analyzer<TInput, TOutput> {
