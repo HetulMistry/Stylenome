@@ -16,7 +16,7 @@ import type {
 } from "@stylenome/motion";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
-import { discover } from "./visit.js";
+import { discover, loadPage } from "./visit.js";
 import type { Page } from "./visit.js";
 
 export const maxMotionPages = 5;
@@ -42,19 +42,8 @@ const recorder = (
     [method, target] as const,
   );
 
-async function open(page: Page, url: string) {
-  // A change of "#/" route alone would not load anything.
-  if (url.includes("#")) await page.goto("about:blank");
-  const response = await page.goto(url, {
-    waitUntil: "domcontentloaded",
-    timeout: 20_000,
-  });
-  if (!response?.ok()) return response?.status() ?? 0;
-  await page.waitForLoadState("load", { timeout: 8_000 }).catch(() => {});
-  await page
-    .waitForLoadState("networkidle", { timeout: 3_000 })
-    .catch(() => {});
-  return response.status();
+async function open(page: Page, url: string, signal?: AbortSignal) {
+  return (await loadPage(page, url, signal)).status;
 }
 
 /** Scrolls slowly enough for reveal effects to start and be recorded. */
@@ -192,13 +181,7 @@ export async function captureMotion({
       const page = await context.newPage();
       page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
       progress("Opening the website");
-      const status = await open(page, requested.href).catch(() => {
-        cancellation.throwIfAborted();
-        throw new DomainError(
-          "PAGE_UNAVAILABLE",
-          "The website could not be opened. It may be slow, offline or redirecting to a blocked address.",
-        );
-      });
+      const status = await open(page, requested.href, cancellation);
       if (status < 200 || status >= 300)
         throw new DomainError(
           "PAGE_REFUSED",

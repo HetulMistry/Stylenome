@@ -57,13 +57,7 @@ export async function withRevealedPage<T>(
       await watchContent(context);
       const page = await context.newPage();
       await page.setViewportSize(viewport);
-      const { status, response } = await visit(page, url, 15_000).catch(() => {
-        signal.throwIfAborted();
-        throw new DomainError(
-          "PAGE_UNAVAILABLE",
-          "The page could not be opened. It may be slow, offline or redirecting to a blocked address.",
-        );
-      });
+      const { status, response } = await visit(page, url, 15_000, signal);
       if (!response)
         throw new DomainError(
           "PAGE_REFUSED",

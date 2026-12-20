@@ -1,4 +1,5 @@
 /** Page loading and discovery shared by the design scan and the text scraper. */
+import { DomainError } from "@stylenome/errors";
 import type { withPublicSite } from "@stylenome/browser";
 import { revealPage } from "@stylenome/browser";
 import { parseRobots, parseSitemap } from "@stylenome/dna";
@@ -6,23 +7,92 @@ import { parseRobots, parseSitemap } from "@stylenome/dna";
 type Context = Parameters<Parameters<typeof withPublicSite>[0]>[0];
 export type Page = Awaited<ReturnType<Context["newPage"]>>;
 
-/** Loads a page and brings out its scroll-triggered content. */
-export async function visit(page: Page, url: string, budget?: number) {
-  // A change of "#/" route alone would not load anything.
-  if (url.includes("#")) await page.goto("about:blank");
-  const response = await page.goto(url, {
-    waitUntil: "domcontentloaded",
-    timeout: 20_000,
-  });
+function navigationFailure(error: unknown) {
+  const code =
+    error instanceof Error
+      ? error.message.match(/net::(ERR_[A-Z0-9_]+)/)?.[1]
+      : undefined;
+  if (error instanceof Error && error.name === "TimeoutError")
+    return "The website took too long to respond.";
+  if (code?.startsWith("ERR_CERT_") || code?.startsWith("ERR_SSL_"))
+    return (
+      "The browser could not establish a secure connection (" + code + ")."
+    );
+  if (code === "ERR_TOO_MANY_REDIRECTS")
+    return "The website redirected too many times.";
+  if (code === "ERR_TUNNEL_CONNECTION_FAILED")
+    return "The scan proxy could not connect to the website or a redirect. Check that the destination is public and reachable.";
+  return code
+    ? "The browser could not open the website (" + code + ")."
+    : "The browser could not open the website.";
+}
+
+async function navigate(page: Page, url: string, signal?: AbortSignal) {
+  for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
+    try {
+      if (url.includes("#")) await page.goto("about:blank");
+      const response = await page.goto(url, {
+        waitUntil: "commit",
+        timeout: signal ? 30_000 : 20_000,
+      });
+      if (response?.ok()) {
+        try {
+          await page.waitForLoadState("domcontentloaded", { timeout: 15_000 });
+        } catch (error) {
+          // Deferred scripts can stall DOMContentLoaded after the page is readable.
+          if (
+            !(error instanceof Error && error.name === "TimeoutError") ||
+            !(await page.evaluate(
+              () =>
+                !!document.body?.getClientRects().length &&
+                (document.body.innerText.trim().length > 0 ||
+                  !!document.body.querySelector("img,svg,canvas")),
+            ))
+          )
+            throw error;
+        }
+      }
+      return response;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (
+        signal &&
+        !attempt &&
+        error instanceof Error &&
+        (error.name === "TimeoutError" ||
+          /net::ERR_(CONNECTION_(RESET|CLOSED|TIMED_OUT)|TIMED_OUT|NETWORK_CHANGED|HTTP2_PROTOCOL_ERROR)\b/.test(
+            error.message,
+          ))
+      )
+        continue;
+      throw new DomainError("PAGE_UNAVAILABLE", navigationFailure(error));
+    }
+  }
+}
+
+export async function loadPage(page: Page, url: string, signal?: AbortSignal) {
+  const response = await navigate(page, url, signal);
   if (!response?.ok())
     return { status: response?.status() ?? 0, response: null };
   await page.waitForLoadState("load", { timeout: 8_000 }).catch(() => {});
   await page
     .waitForLoadState("networkidle", { timeout: 3_000 })
     .catch(() => {});
+  return { status: response.status(), response };
+}
+
+export async function visit(
+  page: Page,
+  url: string,
+  budget?: number,
+  signal?: AbortSignal,
+) {
+  const opened = await loadPage(page, url, signal);
+  if (!opened.response) return opened;
   // A page that navigates while being scrolled is still worth reading.
   await revealPage(page, budget ? { budget } : {}).catch(() => {});
-  return { status: response.status(), response };
+  return opened;
 }
 
 /** Reads a text file such as robots.txt, or returns null when it is missing. */

@@ -89,13 +89,12 @@ export async function scrapeSite({
         canvases: 0,
       };
       const first = await context.newPage();
-      const opened = await visit(first, requested.href).catch(() => {
-        cancellation.throwIfAborted();
-        throw new DomainError(
-          "PAGE_UNAVAILABLE",
-          "The website could not be opened. It may be slow, offline or redirecting to a blocked address.",
-        );
-      });
+      const opened = await visit(
+        first,
+        requested.href,
+        undefined,
+        cancellation,
+      );
       if (!opened.response)
         throw new DomainError(
           "PAGE_REFUSED",

@@ -99,13 +99,12 @@ export async function scanSite({
       let inlineLength = 0;
 
       progress({ step: "Opening the website", scanned: 0, total: limit });
-      const { status } = await visit(page, requested.href, 20_000).catch(() => {
-        cancellation.throwIfAborted();
-        throw new DomainError(
-          "PAGE_UNAVAILABLE",
-          "The website could not be opened. It may be slow, offline or redirecting to a blocked address.",
-        );
-      });
+      const { status } = await visit(
+        page,
+        requested.href,
+        20_000,
+        cancellation,
+      );
       if (status < 200 || status >= 300)
         throw new DomainError(
           "PAGE_REFUSED",
