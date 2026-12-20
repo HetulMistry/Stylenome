@@ -46,3 +46,23 @@ it("stops opening connections once the budget is spent", async () => {
     target.close();
   }
 });
+
+it("opens a tunnel through another pinned address when the first is unreachable", async () => {
+  const target = createServer().listen(0, "127.0.0.1");
+  await once(target, "listening");
+  const { port } = target.address() as AddressInfo;
+  let resolutions = 0;
+  const proxy = await openEgressProxy({
+    resolve: async () => {
+      resolutions++;
+      return { address: "::1", alternatives: ["127.0.0.1"], port };
+    },
+  });
+  try {
+    expect(await connectStatus(proxy.url, "site.test:443")).toBe(200);
+    expect(resolutions).toBe(1);
+  } finally {
+    await proxy.close();
+    target.close();
+  }
+});

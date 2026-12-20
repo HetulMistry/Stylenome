@@ -1,5 +1,11 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Library } from "../../apps/api/src/library.js";
 import { describe, expect, it } from "vitest";
 import {
+  constructDna,
+  disabledAI,
   briefParts,
   chatProvider,
   cleanBrief,
@@ -7,6 +13,8 @@ import {
 } from "../../packages/ai/src/index.js";
 import type { AIProvider } from "../../packages/ai/src/index.js";
 import {
+  principles,
+  siteDnaSchema,
   analyzeSite,
   readCss,
   renderDna,
@@ -244,4 +252,133 @@ describe("second pass", () => {
     expect(brief.skipped).toEqual([]);
     expect(brief.sections.map(({ id }) => id)[0]).toBe("philosophy");
   });
+});
+
+describe("AI DNA construction", () => {
+  const scan = {
+    dna: {
+      ...dna,
+      motion: { ...dna.motion, durations: [100, 300] },
+      components: {
+        states: [],
+        components: [
+          {
+            kind: "button",
+            count: 3,
+            variants: [
+              { count: 2, style: { color: "red" } },
+              { count: 1, style: { color: "blue" } },
+            ],
+          },
+        ],
+      },
+      screenshots: [{ path: "/", width: 1440, file: "1-1440.jpg" }],
+    },
+    shots: [{ file: "1-1440.jpg", bytes: Buffer.from("fixture") }],
+  };
+  const signal = new AbortController().signal;
+  function answer(prompt: string) {
+    const { evidence, sources } = JSON.parse(
+      prompt.slice(prompt.indexOf("{")),
+    ) as {
+      evidence: Record<string, Record<string, unknown>>;
+      sources: string[];
+    };
+    return {
+      summary: "A compact system",
+      defaults: { "component-0": 1, duration: 1 },
+      sections: Object.entries(evidence).map(([domain, fields]) => ({
+        domain,
+        name: domain,
+        rule: "Use a compact rhythm",
+        confidence: "medium",
+        evidence: [Object.keys(fields)[0]!],
+      })),
+      tokens: sources.map((source) => ({ name: "chosen-" + source, source })),
+    };
+  }
+  it("uses model decisions in durable DNA, recipes, principles and CSS", async () => {
+    const { ai, calls } = model((_, input) =>
+      JSON.stringify(answer(input.prompt)),
+    );
+    const result = siteDnaSchema.parse(
+      JSON.parse(JSON.stringify(await constructDna(ai, scan, signal))),
+    );
+    expect(result.construction?.sections).toHaveLength(12);
+    expect(result.construction?.vision).toBe(true);
+    expect(calls[0]?.images).toHaveLength(1);
+    expect(principles(result).summary).toBe("A compact system");
+    expect(result.components.components[0]?.variants[0]?.style.color).toBe(
+      "blue",
+    );
+    expect(renderDna(result)).toContain("--duration: 300ms");
+    expect(renderDna(result)).toContain(
+      "--dna-chosen-duration: var(--duration)",
+    );
+    expect(scan.dna.motion.durations).toEqual([100, 300]);
+    expect(await constructDna(disabledAI, scan, signal)).toBe(scan.dna);
+  });
+  it("reopens constructed DNA and retains it when reconstruction fails", async () => {
+    const root = await mkdtemp(join(tmpdir(), "stylenome-dna-"));
+    try {
+      let invalid = false;
+      const { ai } = model((_, input) =>
+        invalid ? "{}" : JSON.stringify(answer(input.prompt)),
+      );
+      const open = () =>
+        Library.open({
+          root,
+          publicUrl: "http://127.0.0.1:4000",
+          onError: () => undefined,
+          scan: async ({ signal }) => ({
+            shots: scan.shots,
+            dna: await constructDna(ai, scan, signal),
+          }),
+        });
+      const library = await open();
+      const user = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
+      const { id } = await library.createScan(user, "https://example.com/", 6);
+      await library.idle();
+      const restored = await open();
+      expect(restored.detail(user, id).principles?.summary).toBe(
+        "A compact system",
+      );
+      expect(restored.markdown(id)).toContain("--dna-chosen-duration");
+      invalid = true;
+      await restored.rescan(user, id);
+      await restored.idle();
+      expect(restored.detail(user, id).failure).toContain("earlier result");
+      expect((await open()).markdown(id)).toBe(library.markdown(id));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it("retries without images when vision is unavailable", async () => {
+    const { ai, calls } = model((_, input) => {
+      if (input.images?.length) throw new Error("text only");
+      return JSON.stringify(answer(input.prompt));
+    });
+    expect((await constructDna(ai, scan, signal)).construction?.vision).toBe(
+      false,
+    );
+    expect(calls).toHaveLength(2);
+  });
+  it.each(["reference", "domain", "source", "index", "format"])(
+    "rejects invalid %s after a bounded retry",
+    async (problem) => {
+      const { ai, calls } = model((_, input) => {
+        const result = answer(input.prompt);
+        if (problem === "reference")
+          result.sections[0]!.evidence = ["voice.person"];
+        if (problem === "domain") result.sections.pop();
+        if (problem === "source") result.tokens[0]!.source = "made-up";
+        if (problem === "index") result.defaults.duration = 93;
+        return problem === "format" ? "invalid" : JSON.stringify(result);
+      });
+      await expect(constructDna(ai, scan, signal)).rejects.toThrow(
+        "valid design DNA",
+      );
+      expect(calls).toHaveLength(2);
+    },
+  );
 });

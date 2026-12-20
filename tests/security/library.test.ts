@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { composePreview } from "../../apps/web/app/dashboard/mashup-directions.js";
 import { createApp } from "../../apps/api/src/app.js";
 import { LocalAccounts } from "../../apps/api/src/auth.js";
 import { Library } from "../../apps/api/src/library.js";
@@ -37,6 +38,8 @@ const dna = analyzeSite({
   coverage: { discovered: 1, scanned: 1, fromSitemap: 0, notes: [] },
 });
 
+let answer = "";
+let modelCalls = 0;
 let root: string;
 let library: Library;
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -63,6 +66,20 @@ beforeAll(async () => {
       () => undefined,
     ),
     enqueue: async () => null,
+    ai: {
+      id: "fixture",
+      capabilities: {
+        text: true,
+        vision: false,
+        embeddings: false,
+        structuredOutput: false,
+      },
+      async generate({ prompt }) {
+        modelCalls++;
+        expect(prompt).not.toContain("https://93.184.215.14/");
+        return { text: answer };
+      },
+    },
     origin,
     auth: { account: await LocalAccounts.open(root) },
     library,
@@ -170,6 +187,117 @@ it("keeps each account's designs private but shares them by link", async () => {
   expect(detail.provenance.color).toBe("Kept");
   expect(detail.markdown).toContain("--color-accent: #ff5500;");
 
+  const draft = { name: "Manual", sources, accent: "#335577", hueShift: 15 };
+  const candidates = [id, mixed.json().id];
+  const request = {
+    draft,
+    candidates,
+    mode: "edit",
+    prompt: "Square corners, no motion and switch type",
+  };
+  const suggest = "/library/mashups/suggest";
+  const preview = "/library/mashups/preview";
+  expect((await call(suggest, other, request)).statusCode).toBe(404);
+  expect((await call(preview, other, draft)).statusCode).toBe(404);
+  expect(
+    (await call("/library/mashups/sources", other, { ids: candidates }))
+      .statusCode,
+  ).toBe(404);
+  const tokens = (
+    await call("/library/mashups/sources", owner, { ids: candidates })
+  ).json();
+  expect(Object.keys(tokens)).toEqual(candidates);
+  expect(modelCalls).toBe(0);
+  answer = JSON.stringify({
+    reason: "Use the second typeface",
+    sources: { typography: 1 },
+    radius: 0,
+    duration: 0,
+    gap: 8,
+  });
+  const proposed = await call(suggest, owner, request);
+  expect(proposed.statusCode).toBe(200);
+  const next = proposed.json().draft;
+  expect(next).toMatchObject({
+    ...draft,
+    sources: { ...sources, typography: candidates[1] },
+    radius: 0,
+    gap: 8,
+    duration: 0,
+  });
+  for (const mix of [
+    next,
+    {
+      ...next,
+      accent: undefined,
+      hueShift: -130,
+      sources: { ...next.sources, color: candidates[1] },
+    },
+  ]) {
+    expect(composePreview(tokens, mix)).toEqual(
+      (await call(preview, owner, mix)).json(),
+    );
+  }
+  expect((await call(preview, owner, next)).json()).toMatchObject({
+    colors: { accent: draft.accent },
+    radius: 0,
+    gap: 8,
+    duration: 0,
+  });
+  expect((await call("/library", owner)).json()).toHaveLength(2);
+  for (const invalid of [
+    "not JSON",
+    '{"reason":"oops","sources":{"color":2}}',
+    '{"reason":"oops","gap":999}',
+  ]) {
+    answer = invalid;
+    expect((await call(suggest, owner, request)).statusCode).toBe(502);
+  }
+  answer = JSON.stringify({
+    name: "Initial",
+    sources: Object.fromEntries(Object.keys(sources).map((k, i) => [k, i % 2])),
+    reason: "Balance the two sources.",
+  });
+  expect(
+    (await call(suggest, owner, { draft, candidates, mode: "initial" })).json()
+      .draft.name,
+  ).toBe("Initial");
+  const initial = JSON.parse(answer);
+  answer = JSON.stringify(
+    Array.from({ length: 5 }, (_, i) => ({
+      ...initial,
+      name: "Mix " + i,
+      gap: 10 + i,
+    })),
+  );
+  const batch = await call(suggest, owner, {
+    draft,
+    candidates,
+    mode: "suggest",
+  });
+  expect(
+    batch.json().directions.map((d: { origin: string }) => d.origin),
+  ).toEqual(Array(5).fill("ai"));
+  answer = JSON.stringify([
+    initial,
+    initial,
+    { ...initial, name: "Duplicate" },
+    { sources: { color: 5000 } },
+  ]);
+  const partial = (
+    await call(suggest, owner, { draft, candidates, mode: "suggest" })
+  ).json();
+  expect(partial.directions).toHaveLength(5);
+  expect(
+    partial.directions.filter((d: { origin: string }) => d.origin === "ai"),
+  ).toHaveLength(1);
+  expect((await call("/library", owner)).json()).toHaveLength(2);
+  const saved = await call("/library/mashups", owner, next);
+  const markdown = (await call(`/library/${saved.json().id}`, owner)).json()
+    .markdown;
+  expect(markdown).toContain("--gap: 8px");
+  expect(markdown).toContain("--duration: 0ms");
+  expect(markdown).toContain("--radius-control: 0px");
   expect((await call(`/library/${id}/delete`, owner, {})).statusCode).toBe(200);
   expect((await call(`/dna/${id}/DESIGN.md`)).statusCode).toBe(404);
 });

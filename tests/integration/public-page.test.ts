@@ -31,7 +31,7 @@ const port = (server: typeof site) => (server.address() as AddressInfo).port;
 const privateUrl = () => `http://127.0.0.1:${port(privateServer)}/`;
 const resolve = async (url: URL) =>
   url.hostname === "site.test"
-    ? { address: "127.0.0.1", port: port(site) }
+    ? { address: "::1", alternatives: ["127.0.0.1"], port: port(site) }
     : resolvePublicDestination(url);
 const signal = () => AbortSignal.timeout(40_000);
 
@@ -47,7 +47,7 @@ afterAll(() => {
   privateServer.close();
 });
 
-it("scans a page over the network while its private subresources stay blocked", async () => {
+it("falls back to the reachable address while its private subresources stay blocked", async () => {
   const { snapshot } = await withRevealedPage(
     "http://site.test/",
     (page) =>

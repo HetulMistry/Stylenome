@@ -1,0 +1,416 @@
+import { expect, test } from "@playwright/test";
+
+test("reviews a prompt change before applying it and preserves manual edits", async ({
+  page,
+  baseURL,
+}) => {
+  const items = ["Alpine", "Coast"].map((name, i) => ({
+    name,
+    id: String(i),
+    link: "fixture",
+    palette: ["#132432", "#335566"],
+  }));
+  let sourceLoads = 0;
+  let resume = () => {};
+  const delayed = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url()).pathname;
+    const headers = {
+      "Access-Control-Allow-Origin": baseURL!,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Headers": "content-type",
+    };
+    if (req.method() === "OPTIONS")
+      return route.fulfill({ headers, status: 204 });
+    const respond = (json: unknown) => route.fulfill({ headers, json });
+    if (url.endsWith("/session"))
+      return respond({ name: "Reviewer", email: "fixture@example.com" });
+    if (url.endsWith("/library")) return respond(items);
+    if (url.endsWith("/suggest")) {
+      const { draft, mode } = req.postDataJSON();
+      if (mode === "suggest") await delayed;
+      if (mode === "edit")
+        return respond({
+          draft: { ...draft, radius: 0 },
+          reason: "Square edges.",
+        });
+      const directions = [
+        "North Shore",
+        "Cliff",
+        "Grove",
+        "Alpine",
+        "Ocean",
+      ].map((name, i) => ({
+        origin: "ai",
+        draft: {
+          ...draft,
+          name,
+          radius: 12 + i * 3,
+          gap: 12 + i,
+          accent: ["#335566", "#bc4c26", "#357065", "#552b78", "#2048b5"][i],
+        },
+        reason: "Use the coastal palette.",
+      }));
+      return respond({ ...directions[0], directions });
+    }
+    if (url.endsWith("/sources")) {
+      sourceLoads++;
+      const source = {
+        colors: { accent: "#335566" },
+        dark: null,
+        body: "Arial",
+        heading: "Georgia",
+        size: 40,
+        mobileSize: 26,
+        weight: 600,
+        gap: 12,
+        radius: 12,
+        cardRadius: 16,
+        depth: "borders",
+        components: ["button"],
+        breakpoints: [768],
+        warnings: [],
+        duration: 180,
+      };
+      return respond({ "0": source, "1": { ...source, heading: "Arial" } });
+    }
+    return route.abort();
+  });
+  await page.goto("/dashboard?tab=mashup");
+  const name = page.locator("#mashup-name");
+  await expect(name).toHaveValue("North Shore");
+  const cards = page.locator(".mix-option");
+  await expect(cards).toHaveCount(5);
+  await cards.nth(4).click();
+  await expect(name).toHaveValue("Ocean");
+  await expect(page.locator(".mix-action")).toHaveCSS("border-radius", "24px");
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(name).toHaveValue("North Shore");
+  await name.fill("My notes");
+  await page.getByLabel("Edit with AI").fill("Square corners");
+  await page.getByText("Preview edit", { exact: true }).click();
+  const button = page.locator(".mix-action");
+  await expect(button).toHaveCSS("border-radius", "0px");
+  await page.getByText("Show original").click();
+  await expect(button).toHaveCSS("border-radius", "12px");
+  await page.getByText("Show suggestion").click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(name).toHaveValue("My notes");
+  await expect(button).toHaveCSS("border-radius", "0px");
+  await page.locator("#mix-radius").press("ArrowRight");
+  await expect(button).toHaveCSS("border-radius", "1px");
+  await page.locator("#mix-radius").evaluate((input) => {
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set;
+    for (const value of [8, 10, 14, 1]) {
+      setter.call(input, String(value));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      if (
+        document.querySelector(".mix-action").style.borderRadius !==
+        value + "px"
+      )
+        throw new Error("Frame lag");
+    }
+  });
+  expect(sourceLoads).toBe(1);
+  await page.getByRole("button", { name: "Suggest 5 designs" }).click();
+  await name.fill("Keep this edit");
+  resume();
+  await expect(page.getByText(/Your edits are intact/)).toBeVisible();
+  await expect(name).toHaveValue("Keep this edit");
+  await expect(button).toHaveCSS("border-radius", "1px");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(button).toHaveCSS("transition-duration", "0s");
+  for (const width of [375, 768, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({
+      colorScheme: width === 375 || width === 1280 ? "dark" : "light",
+    });
+    expect(
+      await page
+        .locator(".mashup")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+});
+
+test("selects indexed websites and restricts the draft to those designs", async ({
+  page,
+  baseURL,
+}) => {
+  const items = ["Alpine", "Coast", "Forest", "Waiting"].map((name, i) => ({
+    name,
+    id: String(i),
+    kind: "scan",
+    saved: true,
+    createdAt: "2026-01-01",
+    url: "https://" + name + ".example",
+    link: i === 3 ? null : "fixture",
+    status: i === 3 ? "queued" : "completed",
+    palette: ["#123456"],
+  }));
+  const previews: string[][] = [];
+  const candidates: string[][] = [];
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const headers = {
+      "Access-Control-Allow-Origin": baseURL!,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Headers": "content-type",
+    };
+    if (req.method() === "OPTIONS")
+      return route.fulfill({ headers, status: 204 });
+    const path = new URL(req.url()).pathname;
+    const respond = (json: unknown) => route.fulfill({ headers, json });
+    if (path.endsWith("/session"))
+      return respond({ name: "Reviewer", email: "fixture@example.com" });
+    if (path.endsWith("/library")) return respond(items);
+    if (path.endsWith("/sources")) {
+      previews.push(req.postDataJSON().ids);
+      return respond({});
+    }
+    if (path.endsWith("/suggest")) {
+      const body = req.postDataJSON();
+      candidates.push(body.candidates);
+      return respond({ draft: body.draft, reason: "Fixture" });
+    }
+    return route.abort();
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const pick = (name: string) =>
+    page.getByLabel("Select " + name + " for mashup");
+  const all = page.getByRole("button", { name: "Select all", exact: true });
+  const none = page.getByRole("button", { name: "Deselect all", exact: true });
+  const checked = page.locator(".mix-check input:checked");
+  async function checkRanges() {
+    await expect(none).toBeDisabled();
+    await pick("Forest").click();
+    await pick("Alpine").click({ modifiers: ["Shift"] });
+    await expect(checked).toHaveCount(3);
+    await pick("Coast").click({ modifiers: ["Shift"] });
+    await expect(pick("Alpine")).not.toBeChecked();
+    await expect(checked).toHaveCount(2);
+    await all.click();
+    await expect(checked).toHaveCount(3);
+    await expect(all).toBeDisabled();
+    await none.click();
+    await expect(checked).toHaveCount(0);
+  }
+  for (const tab of ["history", "library"]) {
+    await page.setViewportSize({
+      width: tab === "history" ? 375 : 1280,
+      height: 900,
+    });
+    await page.goto("/dashboard?tab=" + tab);
+    await expect(pick("Coast")).toBeVisible();
+    await expect(page.getByText("Select", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Mash up selected")).toHaveCount(0);
+    if (tab === "history") {
+      const start = page.getByRole("button", { name: "New scan" });
+      const search = page.getByLabel("Filter scan history");
+      await search.fill("Coast");
+      await expect(page.locator(".history li")).toHaveCount(1);
+      await search.clear();
+      for (const width of [1280, 1051, 768, 375]) {
+        await page.setViewportSize({ width, height: 900 });
+        const nav = page.getByRole("navigation", { name: "Dashboard" });
+        const openMenu = page.getByRole("button", { name: "Open navigation" });
+        if (width <= 1050) {
+          await expect(page.locator(".rail-toggle")).toBeHidden();
+          await expect(nav).toBeHidden();
+          await openMenu.click();
+        }
+        await expect(
+          nav.getByRole("link", { name: "Scan history" }),
+        ).toHaveAttribute("aria-current", "page");
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        if (width <= 1050) {
+          await page.keyboard.press("Escape");
+          await expect(openMenu).toBeFocused();
+          await expect(nav).toBeHidden();
+        } else {
+          await expect(openMenu).toBeHidden();
+          const collapse = page.getByRole("button", {
+            name: "Collapse sidebar",
+          });
+          const expand = page.getByRole("button", { name: "Expand sidebar" });
+          const top = (await nav.boundingBox())!.y;
+          await collapse.click();
+          await expect(expand).toHaveAttribute("aria-expanded", "false");
+          const logo = expand.locator("svg:not(.lucide)");
+          const icon = expand.locator(".rail-expand");
+          await start.hover();
+          await expect(logo).toHaveCSS("opacity", "1");
+          await expect(icon).toHaveCSS("opacity", "0");
+          await expect(expand.locator(".rail-collapse")).toBeHidden();
+          await expand.hover();
+          await expect(logo).toHaveCSS("opacity", "0");
+          await expect(icon).toHaveCSS("opacity", "1");
+          await expect(expand.locator(".rail-collapse")).toBeHidden();
+          expect((await nav.boundingBox())!.y).toBe(top);
+          await expand.click();
+          await collapse.click();
+          await expect(
+            nav.getByRole("link", { name: "Library" }),
+          ).toBeVisible();
+          await expect(
+            page.getByRole("button", { name: "Log out" }),
+          ).toBeVisible();
+          await page.reload();
+          await expect(expand).toBeVisible();
+          await expand.press("Enter");
+          await expect(collapse).toHaveAttribute("aria-expanded", "true");
+        }
+        await start.click();
+        await expect(page.getByLabel("Website address")).toBeFocused();
+        await page.keyboard.press("Escape");
+        await expect(start).toBeFocused();
+        const rows = await page.locator(".history li").evaluateAll((items) =>
+          items.map((item) => {
+            const name = item.querySelector("a")!.getBoundingClientRect();
+            const status = item.querySelector("small")!.getBoundingClientRect();
+            return [
+              name.left - item.getBoundingClientRect().left,
+              name.left - status.left,
+            ];
+          }),
+        );
+        for (const [offset, difference] of rows) {
+          expect(offset).toBeLessThan(48);
+          expect(difference).toBe(0);
+        }
+      }
+    }
+    await checkRanges();
+    if (tab === "library") {
+      const filter = page.getByLabel("Filter the library");
+      await filter.fill("Coast");
+      await all.click();
+      await filter.fill("");
+      await expect(checked).toHaveCount(1);
+      await none.click();
+    }
+    await pick("Coast").press("Space");
+    await expect(pick("Coast")).toBeFocused();
+    await expect(pick("Waiting")).toHaveCount(0);
+    await expect(page.getByText("Mash up selected")).toBeDisabled();
+    await pick("Forest").check();
+    await page.getByText("Mash up selected").click();
+    await expect(page.locator("#mashup-name")).toBeVisible();
+    await page.locator(".mix-picker summary").click();
+    await expect(pick("Coast")).toBeChecked();
+    await none.click();
+    await checkRanges();
+    await pick("Forest").check();
+    await page.getByLabel("Filter mashup sources").fill("Alpine");
+    await expect(pick("Forest")).toHaveCount(0);
+    await pick("Alpine").check();
+    expect(
+      await page
+        .locator(".mix-picker")
+        .evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await page.getByText("Start new draft", { exact: true }).click();
+    await expect(page.locator("#mashup-name")).toBeVisible();
+    await expect.poll(() => candidates.at(-1)).toEqual(["0", "2"]);
+    await expect.poll(() => previews.at(-1)).toEqual(["0", "2"]);
+  }
+  expect(previews).toEqual([
+    ["1", "2"],
+    ["0", "2"],
+    ["1", "2"],
+    ["0", "2"],
+  ]);
+  expect(candidates).toEqual(previews);
+  await page.goto("/dashboard?tab=mashup&source=0&source=missing");
+  await expect(page.getByText(/Some selected designs/)).toBeVisible();
+  await expect(page.locator("#mashup-name")).toHaveCount(0);
+});
+
+test("collapses the sidebar without flashing the logo or expand icon", async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const headers = {
+      "Access-Control-Allow-Origin": baseURL!,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Headers": "content-type",
+    };
+    if (req.method() === "OPTIONS")
+      return route.fulfill({ headers, status: 204 });
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("/session"))
+      return route.fulfill({
+        headers,
+        json: { name: "Reviewer", email: "fixture@example.com" },
+      });
+    if (path.endsWith("/library")) return route.fulfill({ headers, json: [] });
+    return route.abort();
+  });
+  await page.goto("/dashboard?tab=history");
+  const toggle = page.locator(".rail-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const box = (await toggle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const firstFrame = page.evaluate(
+    () =>
+      new Promise<{
+        sidebarWidth: string;
+        logoOpacity: string;
+        expandOpacity: string;
+        running: number;
+      }>((resolve) => {
+        const button = document.querySelector(".rail-toggle")!;
+        button.addEventListener(
+          "click",
+          () => {
+            requestAnimationFrame(() => {
+              const logo = button.querySelector("svg:not(.lucide)")!;
+              const expand = button.querySelector(".rail-expand")!;
+              resolve({
+                sidebarWidth: getComputedStyle(
+                  document.querySelector(".dashboard-sidebar")!,
+                ).width,
+                logoOpacity: getComputedStyle(logo).opacity,
+                expandOpacity: getComputedStyle(expand).opacity,
+                running:
+                  logo.getAnimations().length + expand.getAnimations().length,
+              });
+            });
+          },
+          { once: true },
+        );
+      }),
+  );
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect(await firstFrame).toEqual({
+    sidebarWidth: "72px",
+    logoOpacity: "1",
+    expandOpacity: "0",
+    running: 0,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document.documentElement.hasAttribute("data-sidebar-settling"),
+      ),
+    )
+    .toBe(false);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".dashboard-sidebar")).toHaveCSS("width", "72px");
+  await expect(toggle.locator("svg:not(.lucide)")).toHaveCSS("opacity", "1");
+  await expect(toggle.locator(".rail-expand")).toHaveCSS("opacity", "0");
+  await expect(toggle.locator(".rail-collapse")).toBeHidden();
+});
