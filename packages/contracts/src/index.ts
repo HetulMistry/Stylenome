@@ -122,8 +122,53 @@ export const mashupInput = z.strictObject({
     .string()
     .regex(/^#[\da-f]{6}$/)
     .optional(),
+  radius: z.int().min(0).max(48).optional(),
+  gap: z.int().min(0).max(64).optional(),
+  duration: z.int().min(0).max(1200).optional(),
   hueShift: z.number().int().min(-180).max(180).default(0),
 });
+
+export const mashupSourcesInput = z.strictObject({
+  ids: z.array(source).min(1).max(100),
+});
+export const mashupSuggestionInput = z.strictObject({
+  draft: mashupInput,
+  candidates: z.array(source).min(2).max(20),
+  mode: z.enum(["initial", "suggest", "edit"]),
+  prompt: z.string().trim().max(1000).default(""),
+});
+export type MashupRequest = z.input<typeof mashupInput>;
+export type MashupSuggestionInput = z.input<typeof mashupSuggestionInput>;
+export interface MashupDirection {
+  draft: MashupRequest;
+  reason: string;
+  origin: "ai" | "preset";
+}
+export interface MashupSuggestion {
+  directions?: MashupDirection[];
+  draft: MashupRequest;
+  reason: string;
+}
+export interface MashupPreview {
+  version: 1;
+  colors: Record<string, string>;
+  dark: Record<string, string> | null;
+  heading: string;
+  body: string;
+  size: number;
+  mobileSize: number;
+  weight: number;
+  gap: number;
+  radius: number;
+  cardRadius: number;
+  depth: string;
+  duration: number;
+  components: string[];
+  breakpoints: number[];
+  casing: string;
+  person: string;
+  warnings: string[];
+}
 
 export interface SiteProgress {
   step: string;
