@@ -1,12 +1,34 @@
 import { createServer, request as httpRequest } from "node:http";
 import type { IncomingHttpHeaders } from "node:http";
-import { connect } from "node:net";
+import { connect, isIP, type LookupFunction } from "node:net";
 import type { AddressInfo } from "node:net";
 import type { Duplex } from "node:stream";
 
 export interface Destination {
   address: string;
   port: number;
+  alternatives?: string[];
+}
+
+// Node can stagger connection attempts across families. Supply only pinned
+// IPs, never the original hostname or a second system lookup.
+function connectionOptions({ address, alternatives, port }: Destination) {
+  if (!alternatives?.length) return { host: address, port };
+  const addresses = [address, ...alternatives].map((address) => ({
+    address,
+    family: isIP(address),
+  }));
+  const lookup: LookupFunction = (_host, options, done) => {
+    if (options.all) done(null, addresses);
+    else done(null, address, isIP(address));
+  };
+  return {
+    host: "pinned.invalid",
+    port,
+    lookup,
+    autoSelectFamily: true,
+    autoSelectFamilyAttemptTimeout: 500,
+  };
 }
 
 /**
@@ -50,7 +72,7 @@ export async function openEgressProxy({
       const url = new URL(request.url ?? "");
       if (url.protocol !== "http:" || request.method !== "GET")
         throw new Error("Only HTTP GET requests are forwarded.");
-      const { address, port } = await admit(url);
+      const destination = await admit(url);
       const headers: IncomingHttpHeaders = {
         ...request.headers,
         host: url.host,
@@ -59,8 +81,7 @@ export async function openEgressProxy({
       delete headers["proxy-authorization"];
       const upstream = httpRequest(
         {
-          host: address,
-          port,
+          ...connectionOptions(destination),
           path: url.pathname + url.search,
           headers,
           agent: false,
@@ -83,9 +104,9 @@ export async function openEgressProxy({
   server.on("connection", track);
   server.on("connect", (request, client, head) => {
     const tunnel = async () => {
-      const { address, port } = await admit(new URL(`https://${request.url}`));
+      const destination = await admit(new URL(`https://${request.url}`));
       if (client.destroyed) return;
-      const upstream = connect({ host: address, port });
+      const upstream = connect(connectionOptions(destination));
       track(upstream);
       upstream.once("connect", () => {
         client.write("HTTP/1.1 200 Connection Established\r\n\r\n");

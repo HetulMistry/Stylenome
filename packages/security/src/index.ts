@@ -27,7 +27,7 @@ export function normalizeUrl(input: string): URL {
   return url;
 }
 
-/** Resolves a URL to one checked public address on a standard web port. */
+/** Resolves a URL to checked public addresses on a standard web port. */
 export async function resolvePublicDestination(
   input: string | URL,
 ): Promise<Destination> {
@@ -69,7 +69,21 @@ export async function resolvePublicDestination(
       "Only the standard HTTP and HTTPS ports are allowed.",
     );
   }
-  return { address: first.address, port: url.protocol === "http:" ? 80 : 443 };
+  // Keep a bounded selection from this same validated DNS answer.
+  const alternate = addresses.find(
+    ({ address }) =>
+      ipaddr.parse(address).kind() !== ipaddr.parse(first.address).kind(),
+  );
+  const candidates = new Set([
+    first.address,
+    alternate?.address ?? first.address,
+    ...addresses.map(({ address }) => address),
+  ]);
+  return {
+    address: first.address,
+    alternatives: [...candidates].slice(1, 4),
+    port: url.protocol === "http:" ? 80 : 443,
+  };
 }
 
 export async function assertPublicDestination(
