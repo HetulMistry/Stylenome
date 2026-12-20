@@ -80,9 +80,9 @@ Stylenome is an open-source, self-hostable foundation for deriving reusable bran
       <p>Measurements are deterministic, traceable to source observations, and generated without mandatory cloud APIs, commercial services, or telemetry.</p>
     </td>
     <td width="33.33%" valign="top">
-      <strong>Optional AI design briefs</strong><br />
+      <strong>AI design DNA and briefs</strong><br />
       <sub>Ollama · OpenRouter free tier</sub>
-      <p>Works completely offline by default. Configure a local or free provider to generate five-part design briefs from measurements, saved text, and screenshots.</p>
+      <p>Configure a local or free model to build design DNA, choose component recipes and motion defaults, and generate a five-part design brief.</p>
     </td>
   </tr>
 </table>
@@ -151,17 +151,23 @@ Not included: screens behind a login, text drawn inside images or canvas, and co
 
 ## Design DNA of a whole website
 
-With `bun run dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign up, or use the development test login shown on that page. Enter a website address in the dashboard.
+With `bun run dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign up, or use the development test login shown on that page. Choose **New scan** in the dashboard and enter a website address.
 
 Stylenome reads robots.txt and the sitemap, follows the site's own links, and tries a few conventional paths such as `/pricing` and `/login`. New scans default to All pages, following public same-site links including pagination and hash routes. Chromium checks the first four pages at desktop, tablet and mobile widths, then samples desktop elements with a decreasing budget after page 30. Choosing **Scan website** opens a live indexing page. You can close the tab and reopen the job from **Scan history**. The local API processes one job at a time and must stay running. Restarting the API interrupts unfinished jobs. When indexing finishes, the same page shows the design.
 
-All pages allows up to 5,000 pages, four hours, 4 GiB of transfer and 200,000 connections for the design pass. The optional text pass runs separately with the same limits. Smaller design scans retain their 15-minute budget. Discovery is limited to 200 sitemap files and 5,000 distinct links per captured viewport. Coverage can be incomplete on large, blocked or unlinked sites. Saved scans retain their original page limits on rescan. The result is a design file with the inferred design philosophy and UX principles, color roles, type scales, spacing, shape, component recipes, interaction states, responsive behavior, motion, content voice, accessibility notes, page patterns and reference screenshots. The measurements are deterministic. The principles are rules applied to those measurements, so treat them as informed readings rather than the designer's intent. When an AI model is configured (see below), it also writes an in-depth design brief from the measurements, the text and the screenshots.
+All pages allows up to 5,000 pages, four hours, 4 GiB of transfer and 200,000 connections for the design pass. The optional text pass runs separately with the same limits. Smaller design scans retain their 15-minute budget. Discovery is limited to 200 sitemap files and 5,000 distinct links per captured viewport. Coverage can be incomplete on large, blocked or unlinked sites. Saved scans retain their original page limits on rescan. The result is a design file with the inferred design philosophy and UX principles, color roles, type scales, spacing, shape, component recipes, interaction states, responsive behavior, motion, content voice, accessibility notes, page patterns and reference screenshots. Browser measurements are deterministic. With AI enabled, the model builds the design system from these measurements before the scan completes.
 
 Each design has a link ending in `DESIGN.md` and downloads named `DESIGN.md`, `CLAUDE.md` or `AGENTS.md`. Give a coding agent on the same computer the link, for example: "Read the design file at <link> and build me an app in this design." The link points at your machine, so hosted assistants cannot open it. Attach the downloaded file there instead. Anyone who can reach the API and knows a link can read that design and its screenshots.
 
+### AI design DNA
+
+With a provider configured below, run `bun run dev:local` and start a website scan or rescan an existing design. Before saving, Stylenome sends sampled browser observations and up to three screenshots to the provider. The model constructs the identity, principles and usage rules across color, typography, spacing, shape, components, motion, responsive behavior, voice, accessibility, themes, variables and page structure. It selects primary component variants and motion defaults from measured alternatives and names semantic CSS aliases (`--dna-*`). The versioned `construction` field in `dna.json` includes the provider configuration ID, vision usage, decisions, evidence keys and model-reported confidence.
+
+Invalid decisions are retried once. If construction fails the scan reports an error and a rescan keeps the prior result. With AI disabled, scans use measured values and rule-based principles. Existing results stay unchanged until rescanned. Run `bun run test:unit` to verify construction with a fixture model.
+
 ### In-depth design brief
 
-DESIGN.md alone holds measurements: tokens, scales, recipes. The philosophy of a platform, how it is organized, how its screens are composed and how it behaves is a reading of those measurements, and an AI model writes it. With a model configured, every finished scan gets a **design brief** in five parts: the design philosophy; information architecture and navigation; visual language and layout; interaction, content and experience; and how to apply the design to new screens. Each part is one request, so none is cut short, and the model sees the measurements, up to 20,000 characters of the saved website text and up to three screenshots. The brief is saved with the design as `brief.json`, added to DESIGN.md, CLAUDE.md and AGENTS.md as "In-depth design brief", and shown on the design page, where "Rewrite the brief" runs it again. Scans stay usable while it is being written. A free model can need several minutes, and a part that fails is named and skipped.
+After DNA construction, each successful AI scan queues a **design brief** in five parts: the design philosophy; information architecture and navigation; visual language and layout; interaction, content and experience; and how to apply the design to new screens. Each part is one request, so none is cut short, and the model sees the measurements, up to 20,000 characters of the saved website text and up to three screenshots. The brief is saved with the design as `brief.json`, added to DESIGN.md, CLAUDE.md and AGENTS.md as "In-depth design brief", and shown on the design page, where "Rewrite the brief" runs it again. Scans stay usable while it is being written. A free model can need several minutes, and a part that fails is named and skipped.
 
 <table>
   <tr>
@@ -181,7 +187,7 @@ STYLENOME_AI_API_KEY=<your OpenRouter key>
 STYLENOME_AI_MODEL=openrouter/free
 ```
 
-`openrouter/free` lets OpenRouter pick whichever free model is available, and quality varies with that choice. For more consistent depth, name one free model that fits, such as `google/gemma-4-31b-it:free` (reads screenshots) or `nvidia/nemotron-3-ultra-550b-a55b:free`. Free model names change often; the [OpenRouter model list](https://openrouter.ai/models?q=free) shows the current ones. Only free models are accepted. Use Ollama to keep everything on this computer. What each provider receives is in [optional local AI](docs/adr/0008-local-ai.md). Without a provider, no brief is written and nothing leaves your computer. The brief is a model's interpretation: the measured tokens win wherever they differ.
+`openrouter/free` lets OpenRouter pick whichever free model is available, and quality varies with that choice. For more consistent depth, name one free model that fits, such as `google/gemma-4-31b-it:free` (reads screenshots) or `nvidia/nemotron-3-ultra-550b-a55b:free`. Free model names change often; the [OpenRouter model list](https://openrouter.ai/models?q=free) shows the current ones. Only free models are accepted. Use Ollama to keep everything on this computer. What each provider receives is in [optional local AI](docs/adr/0008-local-ai.md). Without a provider, no scan data is sent to an AI service. The brief is a model's interpretation: the measured tokens win wherever they differ.
 
 ### MCP server
 
@@ -214,7 +220,15 @@ With a model configured, `ask_design` and `plan_screen` also let the agent ask t
 
 `ask_design` and `plan_screen` appear only when `STYLENOME_AI_PROVIDER` is set.
 
-The dashboard keeps a scan history and a library of saved designs. A mashup takes color, typography, spacing, shape, components, motion, responsive behavior and voice from different scans, with an optional accent color or hue shift.
+The dashboard keeps a scan history and a library of saved designs. A mashup takes color, typography, spacing, shape, components, motion, responsive behavior and voice from different scans, with optional accent, hue, radius, spacing and motion overrides.
+
+Select at least two indexed websites in **Scan history** or **Library** and choose **Mash up selected**. In **Mashup**, expand **Choose indexed websites** to search and start a new draft with a different selection. Only selected designs feed previews, source menus and suggestions. Starting a new draft replaces unsaved edits.
+
+In all three lists, click a checkbox and Shift-click another to check or uncheck the range between them. Shift-click again to adjust the endpoint. **Select all** adds every eligible item matching the current filter. **Deselect all** clears the entire selection, including hidden items.
+
+Open **Dashboard → Mashup** with two finished designs. The editor asks for five design directions in one AI request. The first fills the controls. Choose another card to compare it with your draft before applying it. Missing or duplicate options are replaced with labeled presets. Manual changes take priority while it loads. Use **Preview edit** with a prompt such as `Keep the colors, set the gap to 12px and remove motion`, or **Suggest 5 designs** for a fresh set with or without a prompt. Compact design tokens load once so sliders, colors and source changes render locally as you edit. Compare, apply or discard before choosing **Create mashup**. Only creation saves a new design. The sample uses extracted tokens and available local fonts. It does not replay the source websites.
+
+The model receives the current draft with numeric source indices and compact design summaries for up to 20 designs (current choices first, then library order). Requests with a prompt also include the instruction and candidate names. No screenshots, page text or account IDs are needed. Use a local provider for private inference. With AI disabled or unavailable, all source menus, overrides, preview and saving remain available.
 
 Screens behind a login are not read. Only GET requests leave the scanned page, so sites that load content another way may be incomplete. Scan sites you are allowed to analyze, and give your own product its own name, copy, logo and imagery.
 
