@@ -15,6 +15,7 @@ import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
+import { DesignExports, ComponentComparison } from "./exports";
 import { Themes } from "./themes";
 import { DesignBrief } from "./brief";
 import {
@@ -170,6 +171,15 @@ export function DesignDetail({ id }: { id: string }) {
           </p>
         </div>
         <div className="row">
+          {item.kind === "scan" && item.link && (
+            <a
+              id="download-brand-kit"
+              className={buttonVariants({ size: "sm" })}
+              href={api.designDownload(item.id, "brand-kit.zip")}
+            >
+              <Download aria-hidden /> Download brand kit
+            </a>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -201,6 +211,12 @@ export function DesignDetail({ id }: { id: string }) {
         </div>
       </div>
       {error && <p role="alert">{explain(error)}</p>}
+      {item.kind === "scan" && item.link && !item.brand && (
+        <p className="design-status">
+          This older kit includes design tokens and source information. Rescan
+          to add individual logos and images.
+        </p>
+      )}
       <form
         className="rename"
         key={item.name}
@@ -423,6 +439,8 @@ function Result({ item }: { item: LibraryDetail }) {
 
       {item.brief && <DesignBrief id={item.id} brief={item.brief} />}
 
+      <DesignExports item={item} />
+      <ComponentComparison item={item} />
       {item.themes && <Themes pages={item.themes.pages} />}
       {item.motion && <Motion motion={item.motion} />}
 

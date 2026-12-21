@@ -178,6 +178,15 @@ function Items({
           {mcp && (
             <CopyItem label="Copy MCP link" icon={Plug} text={() => mcp} />
           )}
+          {item.kind === "scan" && (
+            <a
+              href={api.designDownload(item.id, "brand-kit.zip")}
+              role="menuitem"
+              onClick={onClose}
+            >
+              <Download aria-hidden /> Download brand kit
+            </a>
+          )}
           <a href={`${link}?download`} role="menuitem" onClick={onClose}>
             <Download aria-hidden="true" /> Download DESIGN.md
           </a>

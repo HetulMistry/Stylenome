@@ -2,6 +2,7 @@
 
 import {
   ArrowUp,
+  Download,
   Home,
   LayoutGrid,
   Link2,
@@ -22,6 +23,7 @@ const native =
 export function ContextMenu() {
   const menu = useRef<MenuHandle>(null);
   const point = useRef({ x: 0, y: 0 });
+  const [brandKit, setBrandKit] = useState<string>();
   const [link, setLink] = useState<string>();
 
   useEffect(() => {
@@ -46,7 +48,14 @@ export function ContextMenu() {
       event.preventDefault();
       point.current = { x: event.clientX, y: event.clientY };
       const anchor = (event.target as Element).closest("a[href]");
-      flushSync(() => setLink((anchor as HTMLAnchorElement | null)?.href));
+      // The design header lives in a separate Astro island.
+      const kit = document.querySelector<HTMLAnchorElement>(
+        "a#download-brand-kit",
+      );
+      flushSync(() => {
+        setLink((anchor as HTMLAnchorElement | null)?.href);
+        setBrandKit(kit?.href);
+      });
       menu.current?.open(event.clientX, event.clientY);
     };
 
@@ -74,6 +83,14 @@ export function ContextMenu() {
             <SquareArrowOutUpRight aria-hidden="true" /> Open link in new tab
           </a>
           <CopyItem label="Copy link" icon={Link2} text={() => link} />
+          <hr />
+        </>
+      )}
+      {brandKit && (
+        <>
+          <a href={brandKit} role="menuitem" onClick={close}>
+            <Download aria-hidden /> Download brand kit
+          </a>
           <hr />
         </>
       )}
