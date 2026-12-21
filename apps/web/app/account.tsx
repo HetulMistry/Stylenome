@@ -34,8 +34,6 @@ export function AccountButton() {
     <a
       href={loggedIn ? "/dashboard" : "/login"}
       className={buttonVariants({ size: "sm", className: "account" })}
-      // Hidden, with its space kept, until the session is known.
-      data-pending={session.isPending}
     >
       {loggedIn ? "Dashboard" : "Log in"}
     </a>

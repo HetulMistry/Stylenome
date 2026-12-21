@@ -8,6 +8,7 @@ import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
+import { ColorSwatch } from "../color-swatch";
 import { Comparison } from "./compare";
 import { DesignExports, ComponentComparison } from "./exports";
 import { Sharing } from "./sharing";
@@ -387,7 +388,7 @@ function Result({ item }: { item: LibraryDetail }) {
         <ul className="swatches">
           {item.colors.map(({ hex, role }) => (
             <li key={hex}>
-              <span style={{ backgroundColor: hex }} />
+              <ColorSwatch role={role} hex={hex} />
               <b>{role}</b>
               <code>{hex}</code>
             </li>

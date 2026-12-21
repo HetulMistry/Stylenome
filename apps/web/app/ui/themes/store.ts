@@ -98,7 +98,6 @@ function state(): State {
   return snapshot;
 }
 
-/** Puts the current theme on the page. */
 function paint() {
   const { mode, custom } = state();
   const root = document.documentElement;
@@ -133,7 +132,6 @@ export function setEffect(effect: Effect) {
   emit();
 }
 
-/* A terminal style line that says what just changed. */
 let message = "";
 export function useThemeMessage() {
   return useSyncExternalStore(
@@ -163,7 +161,6 @@ const commands: Record<Played, (name: string) => string> = {
   matrix: (name) => `theme --load ${name}`,
 };
 
-/** The new theme spreads out from where it was asked for. */
 function playRipple(swap: () => void, x: number, y: number) {
   const radius = Math.hypot(
     Math.max(x, window.innerWidth - x),
@@ -265,14 +262,12 @@ function run(mode: Mode, custom: CustomTheme | null, at?: Point) {
   play(swap, from, to);
 }
 
-/** Flips between plain light and dark. */
 export function switchTheme(x: number, y: number) {
   withEffects(() =>
     run(state().mode === "dark" ? "light" : "dark", null, { x, y }),
   );
 }
 
-/** Shows a preset or custom palette, or the plain theme for "light" and "dark". */
 export function applyTheme(theme: CustomTheme | null, at?: Point) {
   withEffects(() => {
     if (theme?.id === "light" || theme?.id === "dark") run(theme.id, null, at);

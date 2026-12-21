@@ -2,6 +2,7 @@ import type { LibraryDetail } from "@stylenome/api-client";
 import { useState } from "react";
 import { Button } from "../../ui/button";
 import { Select } from "../../ui/select";
+import { ColorSwatch } from "../color-swatch";
 
 type Pages = NonNullable<LibraryDetail["themes"]>["pages"];
 type Values = Record<string, string>;
@@ -88,19 +89,7 @@ function Variants({ page }: { page: Pages[number] }) {
               : previous?.colors.find((c) => c.role === role)?.hex;
           return (
             <li key={hex}>
-              <span
-                style={{
-                  backgroundColor: hex,
-                  ...(original && original !== hex
-                    ? {
-                        backgroundImage:
-                          "linear-gradient(90deg," +
-                          original +
-                          " 30%,transparent 30%)",
-                      }
-                    : {}),
-                }}
-              />
+              <ColorSwatch role={role} hex={hex} original={original} />
               <b>{role}</b>
               <code>
                 {original && original !== hex && (

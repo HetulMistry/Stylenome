@@ -45,8 +45,16 @@ export function Menu({
       const fit = (at: number, size: number, limit: number) =>
         Math.max(8, Math.min(at, limit - size - 8));
       const { clientWidth, clientHeight } = document.documentElement;
-      popover.style.left = `${fit(x, popover.offsetWidth, clientWidth)}px`;
-      popover.style.top = `${fit(y, popover.offsetHeight, clientHeight)}px`;
+      if (!x && !y && opener.current) {
+        const anchor = opener.current.getBoundingClientRect();
+        x = anchor.left;
+        y = anchor.bottom;
+      }
+      const left = fit(x, popover.offsetWidth, clientWidth);
+      const top = fit(y, popover.offsetHeight, clientHeight);
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+      popover.style.transformOrigin = `${x - left}px ${y - top}px`;
       popover.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     },
   }));

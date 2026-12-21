@@ -521,10 +521,6 @@ h1 {
   margin-left: auto;
 }
 
-.account[data-pending="true"] {
-  visibility: hidden;
-}
-
 .scan-form.login-form {
   max-width: 400px;
 }
@@ -535,8 +531,33 @@ h1 {
   margin-bottom: 20px;
 }
 
-.login-form input:has(+ #password-hint) {
+.password-field {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.password-field:has(+ #password-hint) {
   margin-bottom: 0;
+}
+
+.login-form .password-field input {
+  margin: 0;
+  padding-right: 48px;
+}
+
+.password-field button {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--color-muted);
+  border-radius: 6px;
+}
+
+.password-field button:is(:hover, :focus-visible) {
+  background: var(--color-subtle);
+  color: var(--color-foreground);
 }
 
 .scan-form.login-form p:first-child {
@@ -695,141 +716,36 @@ h1 {
   flex: none;
 }
 
-.info {
-  display: grid;
-  grid-template-columns: 1fr 1.35fr;
-  gap: 48px;
-  padding: 96px 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.info h2 {
-  font-size: clamp(36px, 3.4vw, 48px);
-  line-height: 1.1;
-  letter-spacing: -0.05em;
-  font-weight: 500;
-}
-
-.info h3 {
-  font-size: 21px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-
-.steps-intro {
-  margin-top: 16px;
-  max-width: 32ch;
-}
-
 .command {
-  position: relative;
-}
-
-.command pre {
-  padding-top: 60px;
-}
-
-.command-copy {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
-
-.step-accordion {
-  min-width: 0;
-  list-style: none;
-  border-top: 1px solid var(--color-border);
-}
-
-.step-accordion li {
-  border-bottom: 1px solid var(--color-border);
-}
-
-.step-accordion h3 {
-  font-size: 21px;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-
-.step-accordion button {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  width: 100%;
-  padding: 20px 0;
-  background: none;
-  border: 0;
-  border-radius: 8px;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.step-accordion button:is(:hover, :focus-visible) {
-  color: var(--color-accent);
-}
-
-.step-accordion button:focus-visible {
-  outline-offset: -3px;
-}
-
-.step-number {
-  width: 20px;
-  font: 14px/32px var(--font-mono);
-  color: var(--color-muted);
-  letter-spacing: normal;
-}
-
-.step-chevron {
-  margin-left: auto;
-  flex: none;
-}
-
-.step-accordion li[data-open] .step-chevron {
-  transform: rotate(180deg);
-}
-
-.step-panel {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-
-.step-accordion li[data-open] .step-panel {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.step-panel-inner {
-  min-height: 0;
+  margin: 24px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-subtle);
   overflow: hidden;
 }
 
-.step-body {
-  min-height: var(--step-height, 0);
-  padding: 0 0 24px 40px;
-}
-
-.step-body pre {
-  margin: 16px 0 0;
-}
-
-.info pre span {
-  display: block;
-  font: 500 13px/20px var(--font-sans);
+.command-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 8px 0 20px;
+  border-bottom: 1px solid var(--color-line);
   color: var(--color-muted);
-  margin-bottom: 8px;
+  font-size: 13px;
 }
 
-.info p {
-  color: var(--color-muted);
-  line-height: 1.65;
+.command-copy {
+  height: 32px;
 }
 
-.info > div {
-  min-width: 0;
+.command pre {
+  margin: 0;
+  padding: 16px 20px 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
 pre {
@@ -922,11 +838,6 @@ footer .wordmark svg {
 
   .family span:first-child {
     font-size: 68px;
-  }
-
-  .info {
-    grid-template-columns: 1fr 1.8fr;
-    padding: 64px 0;
   }
 }
 
@@ -1155,20 +1066,6 @@ footer .wordmark svg {
     width: 100%;
   }
 
-  .info {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
-
-  .step-body {
-    padding-left: 0;
-  }
-
-  .info pre {
-    font-size: 13px;
-    padding: 16px;
-  }
-
   footer {
     height: auto;
     flex-wrap: wrap;
@@ -1233,16 +1130,6 @@ footer .wordmark svg {
 
   .intro {
     animation: rise 420ms var(--ease-out);
-  }
-
-  .step-chevron {
-    transition: transform 360ms var(--ease-out);
-  }
-
-  .step-panel {
-    transition:
-      grid-template-rows 320ms cubic-bezier(0.65, 0, 0.35, 1),
-      opacity 320ms ease;
   }
 
   .swatch {
@@ -1609,6 +1496,9 @@ footer .wordmark svg {
 
 /* Page actions at the pointer */
 .context-menu {
+  max-height: calc(100dvh - 16px);
+  max-width: calc(100vw - 16px);
+  overflow: auto;
   position: fixed;
   inset: auto;
   margin: 0;
@@ -1871,7 +1761,7 @@ button.danger {
   border-radius: 12px;
 }
 
-.cards a:hover {
+.cards a:is(:hover, :focus-visible) {
   border-color: var(--color-field);
 }
 
@@ -2173,12 +2063,12 @@ button.danger {
 .mix-action {
   justify-self: start;
   padding: 10px 16px;
-  transition-property: transform;
+  transition-property: background-color, border-color;
 }
 
 .mix-action:hover,
 .mix-action:focus-visible {
-  transform: translateY(-3px);
+  background: var(--color-subtle);
 }
 
 .mix-swatches {
@@ -2189,8 +2079,47 @@ button.danger {
   border-radius: 6px;
 }
 
-.mix-swatches span {
+.mix-swatches .color-swatch {
   flex: 1;
+  min-width: 0;
+  outline-offset: -3px;
+}
+
+.color-swatch {
+  display: grid;
+  place-items: center;
+}
+
+.color-swatch .lucide {
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border-radius: 6px;
+  color: var(--color-foreground);
+  background: var(--color-surface);
+  box-shadow: 0 2px 6px #0002;
+}
+
+@media (hover: hover) {
+  .color-swatch:not(:hover, :focus-visible) .lucide-copy {
+    opacity: 0;
+  }
+}
+
+.coast {
+  overflow: hidden;
+}
+
+.coast[data-scene="1"] .sun {
+  translate: -76px 25px;
+}
+
+.coast[data-scene="2"] .sun {
+  translate: -150px 110px;
+}
+
+.mix-action[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 
 .mashup button:disabled {
@@ -2427,7 +2356,7 @@ button.danger {
   font-size: 13px;
 }
 
-.swatches span {
+.swatches .color-swatch {
   height: 72px;
   border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--color-hairline);
@@ -2767,17 +2696,9 @@ input[type="range"] {
     --order: 6;
   }
 
-  /* Cards lift, and their screenshot scrolls like the page it came from. */
+  /* Cards change their border, and their screenshot scrolls like the page it came from. */
   .cards a {
-    transition:
-      translate 220ms var(--ease-out),
-      border-color 220ms var(--ease-out),
-      box-shadow 220ms var(--ease-out);
-  }
-
-  .cards a:is(:hover, :focus-visible) {
-    translate: 0 -4px;
-    box-shadow: 0 12px 24px #00000014;
+    transition: border-color 220ms var(--ease-out);
   }
 
   :is(.cards, .shots) img {
@@ -2794,8 +2715,96 @@ input[type="range"] {
   }
 
   .select__menu,
-  .context-menu:popover-open {
+  body:has(#headline) .context-menu:popover-open {
     animation: rise 180ms var(--ease-out);
+  }
+
+  body:not(:has(#headline)) .context-menu:popover-open,
+  .scan-dialog[open] {
+    animation: open-surface 195ms var(--ease-out);
+  }
+
+  .scan-dialog[open]::backdrop {
+    animation: appear 160ms ease-out;
+  }
+
+  .scan-form input:not([type="checkbox"]),
+  .design-filter input {
+    transition:
+      box-shadow 150ms,
+      border-color 150ms;
+  }
+
+  .scan-form input:not([type="checkbox"]):focus,
+  .design-filter input:focus {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 6px
+      color-mix(in srgb, var(--color-accent) 10%, transparent);
+  }
+
+  .scan-form button[aria-busy="true"] {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .scan-form button[aria-busy="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: currentColor;
+    animation: scan-line 1.15s ease-in-out infinite;
+  }
+
+  .color-swatch .lucide,
+  .dashboard-sidebar nav a .lucide,
+  .new-scan .lucide {
+    transition:
+      opacity 150ms,
+      transform 240ms var(--ease-out);
+  }
+
+  .color-swatch .lucide-copy {
+    pointer-events: none;
+  }
+
+  .color-swatch .lucide-check,
+  .password-field svg,
+  .mix-check input:checked,
+  .scan .palette .lucide-check {
+    animation: confirm-choice 270ms var(--ease-out);
+  }
+
+  .dashboard-sidebar nav a:is(:hover, :focus-visible) .lucide {
+    transform: translateX(2px);
+  }
+
+  .new-scan:is(:hover, :focus-visible) .lucide {
+    transform: rotate(90deg);
+  }
+
+  .mix-paper {
+    transition: max-width 300ms var(--ease-out);
+  }
+
+  .coast .sun {
+    transition: translate 520ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .coast svg > g {
+    animation: meteor 520ms var(--ease-out);
+  }
+
+  .coast svg > path[fill]:not([fill="none"]) {
+    animation: mix-in 560ms var(--ease-out);
+  }
+
+  .mix-swatches .color-swatch {
+    transition: flex-grow 220ms var(--ease-out);
+  }
+
+  .mix-swatches .color-swatch:is(:hover, :focus-visible) {
+    flex-grow: 2;
   }
 
   .helix i::before {
@@ -2810,7 +2819,7 @@ input[type="range"] {
 
   /* Scroll-linked pieces. Browsers without scroll timelines show them still. */
   @supports (animation-timeline: view()) {
-    :is(.info, .block) {
+    .block {
       animation: reveal linear both;
       animation-timeline: view();
       animation-range: entry 0px entry 160px;
@@ -2846,6 +2855,41 @@ input[type="range"] {
       animation-timeline: scroll(root);
       animation-range: 320px 480px;
     }
+  }
+}
+
+@keyframes open-surface {
+  from {
+    opacity: 0;
+    scale: 0.91;
+  }
+  75% {
+    scale: 1.008;
+  }
+}
+
+@keyframes scan-line {
+  from {
+    translate: -100% 0;
+  }
+  to {
+    translate: 100% 0;
+  }
+}
+
+@keyframes confirm-choice {
+  from {
+    scale: 0.72;
+  }
+  55% {
+    scale: 1.14;
+  }
+}
+
+@keyframes meteor {
+  from {
+    opacity: 0;
+    translate: 70px -45px;
   }
 }
 
@@ -3033,6 +3077,20 @@ input[type="range"] {
 
 .cards li:has(:checked) a {
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+:is(.history, .bookmark-list, .mix-picker)
+  li:is(:hover, :focus-within, :has(:checked)) {
+  background: var(--color-subtle);
+}
+
+:is(.history, .mix-picker) li:has(:checked) {
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+}
+
+.cards a:is(:hover, :focus-visible) {
+  box-shadow: 0 8px 22px -10px #0003;
 }
 
 /* Dashboard navigation and design lists */

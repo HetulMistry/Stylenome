@@ -151,10 +151,11 @@ export function ScanReport({
         <div className="source">
           <CodeXml />
           <span>First seen on</span>
-          <code
-            aria-live="polite"
-            title={source.selector}
-          >{`${source.tag} { ${source.property}: ${selection.value}; }`}</code>
+          <code aria-live="polite" title={source.selector}>
+            <span key={source.property + selection.value}>
+              {`${source.tag} { ${source.property}: ${selection.value}; }`}
+            </span>
+          </code>
           <span role="status">{feedback}</span>
           <Button
             variant="outline"

@@ -91,7 +91,7 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
             aria-describedby="scan-status"
             aria-invalid={Boolean(failure)}
           />
-          <Button type="submit" aria-disabled={busy}>
+          <Button type="submit" aria-disabled={busy} aria-busy={busy}>
             Scan page
           </Button>
         </div>

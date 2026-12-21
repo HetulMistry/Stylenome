@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, type FormEvent } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { explain, sessionKey, useSession } from "../account";
 import { Button } from "../ui/button";
@@ -17,6 +18,7 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
   const session = useSession();
   const loggedIn = Boolean(session.data?.email);
   const creating = mode === "signup";
+  const [visible, setVisible] = useState(false);
   const submit = useMutation({
     mutationFn: ({ name, email, password }: Credentials) =>
       creating
@@ -70,16 +72,25 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
           required
         />
         <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete={creating ? "new-password" : "current-password"}
-          aria-describedby={creating ? "password-hint" : undefined}
-          minLength={8}
-          maxLength={200}
-          required
-        />
+        <div className="password-field">
+          <input
+            id="password"
+            name="password"
+            type={visible ? "text" : "password"}
+            autoComplete={creating ? "new-password" : "current-password"}
+            aria-describedby={creating ? "password-hint" : undefined}
+            minLength={8}
+            maxLength={200}
+            required
+          />
+          <button
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </button>
+        </div>
         {creating && <p id="password-hint">At least 8 characters</p>}
         <Button type="submit" aria-disabled={submit.isPending}>
           {creating ? "Create account" : "Log in"}

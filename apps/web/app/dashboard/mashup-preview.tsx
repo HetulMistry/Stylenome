@@ -1,15 +1,24 @@
 import type { MashupPreview } from "@stylenome/api-client";
 import { memo, useState } from "react";
 import { Button } from "../ui/button";
+import { ColorSwatch } from "./color-swatch";
+
+const scenes = [
+  "A walking guide to the northern coast.",
+  "The last ferry leaves at sunset.",
+  "A meteor shower over the headland.",
+];
 
 export const Coast = memo(function Coast({
   accent,
   text,
   radius,
+  scene = 0,
 }: {
   accent: string;
   text: string;
   radius: number;
+  scene?: number;
 }) {
   return (
     <svg
@@ -21,7 +30,19 @@ export const Coast = memo(function Coast({
         borderRadius: Math.min(16, radius),
       }}
     >
-      <circle cx="300" cy="44" r="30" fill={accent} />
+      <circle className="sun" cx="300" cy="44" r="30" fill={accent} />
+      {scene === 1 && (
+        <path
+          fill={text}
+          d="M170 44h42l-7 8h-28zM181 42v-7h18v7zM186 34v-6h4v6z"
+        />
+      )}
+      {scene === 2 && (
+        <g stroke={accent} strokeLinecap="round" strokeWidth="2">
+          <path d="M94 6l-14 9M235 14l-30 19M344 16l-19 12" />
+          <path d="M158 20h6m-3-3v6M286 32h5m-2.5-2.5v5M60 38h4m-2-2v4" />
+        </g>
+      )}
       {Array.from({ length: 20 }, (_, i) => (
         <path
           key={i}
@@ -36,6 +57,7 @@ export const Coast = memo(function Coast({
 });
 
 export function Sample({ data, name }: { data: MashupPreview; name: string }) {
+  const [scene, setScene] = useState(0);
   const [dark, setDark] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -89,7 +111,7 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
       >
         <div className="mix-row">
           <strong>{name.trim() || "New mashup"}</strong>
-          <span>01 / 03</span>
+          <span>0{scene + 1} / 03</span>
         </div>
         <div
           style={{
@@ -106,7 +128,21 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
             gap,
           }}
         >
-          <Coast accent={accent} text={text} radius={data.cardRadius} />
+          <button
+            type="button"
+            className="coast"
+            data-scene={scene}
+            title="Next field note"
+            aria-label="Next field note"
+            onClick={() => setScene((scene + 1) % scenes.length)}
+          >
+            <Coast
+              accent={accent}
+              text={text}
+              radius={data.cardRadius}
+              scene={scene}
+            />
+          </button>
           <div>
             <div
               style={{
@@ -129,8 +165,8 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
             >
               {heading}
             </div>
-            <p style={{ marginTop: 8 }}>
-              A walking guide to the northern coast.
+            <p style={{ marginTop: 8 }} aria-live="polite">
+              {scenes[scene]}
             </p>
           </div>
           <button
@@ -151,12 +187,7 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
       </div>
       <div className="mix-swatches">
         {Object.entries(palette).map(([role, hex]) => (
-          <span
-            key={role}
-            style={{ background: hex }}
-            title={role + " " + hex}
-            aria-label={role + " " + hex}
-          />
+          <ColorSwatch key={role + hex} role={role} hex={hex} />
         ))}
       </div>
       <div className="mix-spec">

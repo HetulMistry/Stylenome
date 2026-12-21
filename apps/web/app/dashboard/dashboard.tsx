@@ -119,9 +119,12 @@ function NewScan() {
       <Button
         className="new-scan"
         aria-haspopup="dialog"
-        onClick={() => {
+        onClick={(event) => {
+          const trigger = event.currentTarget.getBoundingClientRect();
           setOpened(true);
-          dialog.current?.showModal();
+          const form = dialog.current!;
+          form.showModal();
+          form.style.transformOrigin = `${trigger.left + trigger.width / 2 - form.offsetLeft}px ${trigger.top + trigger.height / 2 - form.offsetTop}px`;
           address.current?.focus();
         }}
       >
@@ -198,7 +201,11 @@ function NewScan() {
                 ? "Indexes up to 5,000 public pages in the background."
                 : "Reads public pages from the sitemap and links, then writes the design file."}
           </p>
-          <Button type="submit" aria-disabled={scan.isPending}>
+          <Button
+            type="submit"
+            aria-disabled={scan.isPending}
+            aria-busy={scan.isPending}
+          >
             {scan.isPending ? "Starting scan…" : "Scan website"}
           </Button>
         </form>
