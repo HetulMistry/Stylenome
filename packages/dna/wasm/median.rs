@@ -23,6 +23,18 @@ pub extern "C" fn median(len: usize) -> f64 {
 }
 
 #[test]
+fn matches_sorted_spacing_at_dispatch_boundaries() {
+    for length in [512, 513, 4097, CAPACITY] {
+        let mut values: Vec<f64> = (0..length)
+            .map(|i| ((i * 37) % 119) as f64 / 8.0)
+            .collect();
+        let mut sorted = values.clone();
+        sorted.sort_unstable_by(f64::total_cmp);
+        assert_eq!(upper_median(&mut values), sorted[length / 2]);
+    }
+}
+
+#[test]
 fn selects_upper_middle() {
     assert_eq!(upper_median(&mut [4.5, 3.0, 1.0, 2.0]), 3.0);
     assert_eq!(upper_median(&mut [2.5, 1.0, 2.5]), 2.5);
