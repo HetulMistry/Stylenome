@@ -21,7 +21,30 @@ export type {
 } from "@stylenome/contracts";
 export type { DesignSystem, Observation } from "@stylenome/design-schema";
 
+interface ComponentGroup {
+  kind: string;
+  count: number;
+  variants: {
+    count: number;
+    style: Record<string, string>;
+    states?: { selector: string; state: string; declarations: string }[];
+  }[];
+}
 export interface LibraryDetail extends LibraryItem {
+  brand?: {
+    assets: {
+      kind: string;
+      url: string | null;
+      page: string;
+      alt: string;
+      file: string | null;
+    }[];
+  };
+  desktopWidth?: number;
+  components?: {
+    components: ComponentGroup[];
+    breakpoints?: { width: number; components: ComponentGroup[] }[];
+  };
   /** The design file as Markdown. */
   markdown: string | null;
   themes?: {
@@ -146,6 +169,12 @@ export function createApiClient(origin: string) {
     deleteBookmark: (id: string) =>
       call<{ deleted: boolean }>(`/bookmarks/${id}/delete`, { method: "POST" }),
     library: () => call<LibraryItem[]>("/library"),
+    designDownload: (
+      id: string,
+      file: "brand-kit.zip" | "tokens.css" | "tokens.json",
+    ) =>
+      new URL("/api/v1/library/" + encodeURIComponent(id) + "/" + file, origin)
+        .href,
     libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
     scanSite: (
       url: string,
