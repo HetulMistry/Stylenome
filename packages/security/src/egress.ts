@@ -32,7 +32,8 @@ function connectionOptions({ address, alternatives, port }: Destination) {
 }
 
 /**
- * Loopback HTTP proxy that gives Chromium its only route to the network. Every
+ * HTTP proxy that gives Chromium its only route to the network. It listens on
+ * loopback unless it runs as the gateway of a separate worker network. Every
  * connection, including redirects and subresources, is resolved and checked
  * here, then opened to the checked address so a second DNS answer is never used.
  */
@@ -40,10 +41,14 @@ export async function openEgressProxy({
   resolve,
   maxBytes = 40 * 1024 * 1024,
   maxConnections = 400,
+  host = "127.0.0.1",
+  port = 0,
 }: {
   resolve: (url: URL) => Promise<Destination>;
   maxBytes?: number;
   maxConnections?: number;
+  host?: string;
+  port?: number;
 }) {
   const sockets = new Set<Duplex>();
   let bytes = 0;
@@ -123,11 +128,11 @@ export async function openEgressProxy({
 
   await new Promise<void>((ready, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", ready);
+    server.listen(port, host, ready);
   });
   return {
     budgetSpent: () => connections >= maxConnections || bytes >= maxBytes,
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    url: `http://${host}:${(server.address() as AddressInfo).port}`,
     close: () =>
       new Promise<void>((done) => {
         server.close(() => done());
