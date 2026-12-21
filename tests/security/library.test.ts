@@ -1,7 +1,8 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { comparisonSchema } from "@stylenome/contracts";
 import { composePreview } from "../../apps/web/app/dashboard/mashup-directions.js";
 import { createApp } from "../../apps/api/src/app.js";
 import { LocalAccounts } from "../../apps/api/src/auth.js";
@@ -121,7 +122,7 @@ const signUp = async (email: string) => {
   return String(response.headers["set-cookie"]).split(";")[0]!;
 };
 
-it("keeps each account's designs private but shares them by link", async () => {
+it("keeps each account's designs private until their owner shares them", async () => {
   const owner = await signUp("owner@example.com");
   const other = await signUp("other@example.com");
 
@@ -181,13 +182,62 @@ it("keeps each account's designs private but shares them by link", async () => {
         unit: "px",
       });
   }
-  const shared = await call(`/dna/${id}/CLAUDE.md`);
+  // The id alone opens nothing: not for a visitor, not for another account.
+  for (const path of [
+    `/dna/${id}/DESIGN.md`,
+    `/dna/${id}/CONTENT.md`,
+    `/dna/${id}/motion/replay.html`,
+    `/dna/${id}/shots/1-1440.jpg`,
+    `/dna/${id}/previous/shots/1-1440.jpg`,
+    `/library/${id}/compare?with=previous`,
+  ]) {
+    expect((await call(path)).statusCode, path).toBe(401);
+    expect((await call(path, other)).statusCode, path).toBe(404);
+  }
+  expect((await call(`/dna/${id}/mcp`, owner)).statusCode).toBe(400);
+  const own = await call(`/dna/${id}/DESIGN.md`, owner);
+  expect(own.statusCode).toBe(200);
+  expect(own.headers["cache-control"]).toBe("private, no-store");
+  expect((await call(`/dna/${id}/shots/1-1440.jpg`, owner)).body).toBe("jpeg");
+
+  // Only the owner creates and revokes the link.
+  for (const action of ["share", "share/revoke"]) {
+    const path = `/library/${id}/${action}`;
+    expect((await call(path, "", {})).statusCode).toBe(401);
+    expect((await call(path, other, {})).statusCode).toBe(404);
+    expect(
+      (await call(path, owner, {}, "http://127.0.0.1:9999")).statusCode,
+    ).toBe(403);
+  }
+  expect(item.share).toBeNull();
+  const created = await call(`/library/${id}/share`, owner, {});
+  expect(created.headers["cache-control"]).toBe("private, no-store");
+  const link = created.json();
+  for (const path of ["/library", `/library/${id}`]) {
+    const response = await call(path, owner);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toContain(link.link);
+  }
+  expect((await call(`/library/${id}/share`, owner, {})).json()).toEqual(link);
+  expect(link.link).not.toContain(id);
+  const sharedPath = new URL(link.link).pathname.replace(
+    /^\/api\/v1(.*)\/DESIGN\.md$/,
+    "$1",
+  );
+  const shared = await call(`${sharedPath}/CLAUDE.md`);
   expect(shared.statusCode).toBe(200);
+  expect(shared.headers["cache-control"]).toBe("private, no-store");
+  // The screenshots it lists have to open for the same reader.
+  expect(shared.body).toContain(`${sharedPath}/shots/1-1440.jpg`);
+  expect(shared.body).not.toContain(id);
   expect(shared.headers["content-type"]).toContain("text/markdown");
   expect(shared.body).toContain("# Design DNA: Source");
-  expect((await call(`/dna/${id}/shots/1-1440.jpg`)).body).toBe("jpeg");
-  for (const file of ["item.json", "..%2F..%2Faccounts.json"])
-    expect((await call(`/dna/${id}/shots/${file}`)).statusCode).toBe(404);
+  expect((await call(`${sharedPath}/shots/1-1440.jpg`)).body).toBe("jpeg");
+  // A leftover file from an earlier capture is outside the shared design.
+  await writeFile(join(root, "library", id, "2-1440.jpg"), "old");
+  for (const file of ["2-1440.jpg", "item.json", "..%2F..%2Faccounts.json"])
+    expect((await call(`${sharedPath}/shots/${file}`)).statusCode).toBe(404);
+  expect((await call(`/share/${id}/DESIGN.md`)).statusCode).toBe(400);
 
   const rescan = (cookie: string, from = origin) =>
     call(`/library/${id}/rescan`, cookie, {}, from);
@@ -200,6 +250,21 @@ it("keeps each account's designs private but shares them by link", async () => {
   await call(`/library/${id}`, owner, { saved: true, name: "Kept" });
   const reopened = await openLibrary();
   expect(reopened.markdown(id)).toContain("# Design DNA");
+  const token = sharedPath.split("/").at(-1)!;
+  expect(reopened.shared(token)).toBe(id);
+
+  // Revoking stops every address of the link, also after a restart, and
+  // sharing again does not bring the old one back.
+  await call(`/library/${id}/share/revoke`, owner, {});
+  for (const file of ["DESIGN.md", "shots/1-1440.jpg", "mcp"])
+    expect((await call(`${sharedPath}/${file}`)).statusCode, file).toBe(404);
+  expect(() => reopened.shared("x")).toThrow("not found");
+  await expect(
+    openLibrary().then((library) => library.shared(token)),
+  ).rejects.toThrow("not found");
+  const renewed = (await call(`/library/${id}/share`, owner, {})).json();
+  expect(renewed.link).not.toBe(link.link);
+  expect((await call(`${sharedPath}/DESIGN.md`)).statusCode).toBe(404);
 
   const sources = Object.fromEntries(
     [
@@ -343,7 +408,108 @@ it("keeps each account's designs private but shares them by link", async () => {
   expect(markdown).toContain("--duration: 0ms");
   expect(markdown).toContain("--radius-control: 0px");
   expect((await call(`/library/${id}/delete`, owner, {})).statusCode).toBe(200);
-  expect((await call(`/dna/${id}/DESIGN.md`)).statusCode).toBe(404);
+  expect((await call(`/dna/${id}/DESIGN.md`, owner)).statusCode).toBe(404);
+  expect((await call(new URL(renewed.link).pathname.slice(7))).statusCode).toBe(
+    404,
+  );
+});
+
+it("keeps one account's single-page scans from another", async () => {
+  const owner = await signUp("pages@example.com");
+  const other = await signUp("reader@example.com");
+  const input = { name: "Mine", url: "https://stylenome.test/" };
+  const { id } = (await call("/projects", owner, input)).json();
+  const scan = (
+    await call(`/projects/${id}/scans`, owner, { mode: "single-page" })
+  ).json();
+  const list = async (cookie: string) =>
+    (await call("/projects", cookie)).json().map((p: { id: string }) => p.id);
+  expect(await list(owner)).toEqual([id]);
+  expect(await list(other)).toEqual([]);
+  for (const path of [
+    `/projects/${id}`,
+    `/projects/${id}/scans`,
+    `/scans/${scan.id}`,
+  ]) {
+    const response = await call(path, owner);
+    expect(response.statusCode, path).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect((await call(path, other)).statusCode, path).toBe(404);
+  }
+  expect((await call(`/scans/${scan.id}`)).statusCode).toBe(404);
+  // Without a login there is no owner, so the random id still opens it.
+  const open = (await call("/projects", "", input)).json();
+  expect((await call(`/projects/${open.id}`)).statusCode).toBe(200);
+  expect(await list(other)).toEqual([]);
+});
+
+it("compares a scan with the result its rescan replaced", async () => {
+  const user = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
+  let attempt = 0;
+  const open = () =>
+    Library.open({
+      root: join(root, "drift"),
+      publicUrl: "http://127.0.0.1:4000",
+      scan: async () => {
+        attempt++;
+        if (attempt === 3) throw new Error("Site down");
+        const result = structuredClone(dna);
+        result.capturedAt = `2026-01-0${attempt}T00:00:00.000Z`;
+        result.spacing.gap = attempt * 8;
+        return {
+          dna: result,
+          shots: [{ file: "1-1440.jpg", bytes: Buffer.from(`v${attempt}`) }],
+        };
+      },
+      onError: () => undefined,
+    });
+  const store = await open();
+  const first = await store.createScan(user, "https://example.com/", 1);
+  await store.idle();
+  expect(store.detail(user, first.id).previousAt).toBeNull();
+  await expect(store.compare(user, first.id, "previous")).rejects.toThrow(
+    "no earlier result",
+  );
+  await store.rescan(user, first.id);
+  await store.idle();
+
+  const check = async (library: Library) => {
+    const report = comparisonSchema.parse(
+      await library.compare(user, first.id, "previous"),
+    );
+    expect(report.changes).toEqual([
+      expect.objectContaining({
+        group: "Spacing",
+        token: "gap",
+        before: "8px",
+        after: "16px",
+        drift: true,
+      }),
+    ]);
+    expect(report.before.capturedAt).toContain("2026-01-01");
+    expect(report.before.screenshots[0]?.url).toContain("/previous/shots/");
+    const image = async (previous: boolean) =>
+      String(await library.screenshot(first.id, "1-1440.jpg", previous));
+    expect([await image(true), await image(false)]).toEqual(["v1", "v2"]);
+  };
+  await check(store);
+  // A failed rescan replaces neither side.
+  await store.rescan(user, first.id);
+  await store.idle();
+  await check(store);
+  await check(await open());
+
+  const second = await store.createScan(user, "https://example.com/", 1);
+  await store.idle();
+  expect(
+    (await store.compare(user, second.id, first.id)).changes[0],
+  ).toMatchObject({ before: "16px", after: "32px" });
+  await expect(store.compare(user, second.id, second.id)).rejects.toThrow(
+    "two different",
+  );
+  await expect(
+    store.compare("someone-else", second.id, first.id),
+  ).rejects.toThrow("not found");
 });
 
 it("saves the website text when asked and keeps it if the crawl stops", async () => {

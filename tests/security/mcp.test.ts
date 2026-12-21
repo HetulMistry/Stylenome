@@ -109,12 +109,15 @@ async function serve(
   await library.idle();
   const userId = "7a1f4c1e-2a7b-4f6e-9a57-6d0b7a3f9e10";
   const base = await app.listen({ host: "127.0.0.1", port: 0 });
+  const share = await library.share(userId, id);
+  const path = new URL(share.link).pathname;
   return {
     app,
     library,
     id,
     userId,
-    url: `${base}/api/v1/dna/${id}/mcp`,
+    file: path,
+    url: base + path.replace("DESIGN.md", "mcp"),
     async close() {
       await app.close();
       await rm(root, { recursive: true, force: true });
@@ -188,7 +191,7 @@ it("serves the AI brief as part of the design", async () => {
       arguments: {},
     });
     expect(text(overview)).toContain("Quiet, precise and functional.");
-    const file = await server.app.inject(`/api/v1/dna/${server.id}/DESIGN.md`);
+    const file = await server.app.inject(server.file);
     expect(file.body).toContain("## In-depth design brief");
     expect(file.body).toContain("Written by fake-model");
 
@@ -202,9 +205,9 @@ it("serves the AI brief as part of the design", async () => {
     expect(detail?.status).toBe("failed");
     expect(detail?.failure).toContain("could not be written");
     expect(detail?.sections).toHaveLength(2);
-    expect(
-      (await server.app.inject(`/api/v1/dna/${server.id}/DESIGN.md`)).body,
-    ).toContain("## In-depth design brief");
+    expect((await server.app.inject(server.file)).body).toContain(
+      "## In-depth design brief",
+    );
     await client.close();
   } finally {
     await server.close();
@@ -242,7 +245,7 @@ it("adds AI tools when a model is configured", async () => {
   }
 });
 
-it("refuses other origins and unknown designs", async () => {
+it("refuses other origins, unknown links and revoked links", async () => {
   const server = await serve();
   try {
     const path = new URL(server.url).pathname;
@@ -257,10 +260,12 @@ it("refuses other origins and unknown designs", async () => {
         payload: { jsonrpc: "2.0", id: 1, method: "tools/list" },
       });
     expect((await call(path, "http://evil.example")).statusCode).toBe(403);
-    expect(
-      (await call("/api/v1/dna/00000000-0000-4000-8000-000000000000/mcp"))
-        .statusCode,
-    ).toBe(404);
+    expect((await call(`/api/v1/share/${"A".repeat(43)}/mcp`)).statusCode).toBe(
+      404,
+    );
+    expect((await call(path)).statusCode).toBe(200);
+    await server.library.revokeShare(server.userId, server.id);
+    expect((await call(path)).statusCode).toBe(404);
   } finally {
     await server.close();
   }

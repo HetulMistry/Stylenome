@@ -31,33 +31,35 @@ for (const width of [1280, 390]) {
           },
           json: route.request().url().endsWith("/session")
             ? { email: "fixture@example.com" }
-            : {
-                id: "fixture",
-                name: "Example",
-                createdAt: "2026-01-01",
-                kind: "scan",
-                status: "completed",
-                markdown: "Design",
-                link: "https://example.com/DESIGN.md",
-                colors: [],
-                type: [],
-                screenshots: [],
-                pages: [],
-                brand: {
-                  assets: [
-                    {
-                      kind: "logo",
-                      url: "https://example.com/logo.svg",
-                      file: "logo.png",
-                    },
-                  ],
+            : route.request().url().endsWith("/library")
+              ? []
+              : {
+                  id: "fixture",
+                  name: "Example",
+                  createdAt: "2026-01-01",
+                  kind: "scan",
+                  status: "completed",
+                  markdown: "Design",
+                  link: "https://example.com/DESIGN.md",
+                  colors: [],
+                  type: [],
+                  screenshots: [],
+                  pages: [],
+                  brand: {
+                    assets: [
+                      {
+                        kind: "logo",
+                        url: "https://example.com/logo.svg",
+                        file: "logo.png",
+                      },
+                    ],
+                  },
+                  desktopWidth: 1440,
+                  components: {
+                    components: [group("16px")],
+                    breakpoints: [{ width: 390, components: [group("8px")] }],
+                  },
                 },
-                desktopWidth: 1440,
-                components: {
-                  components: [group("16px")],
-                  breakpoints: [{ width: 390, components: [group("8px")] }],
-                },
-              },
         }),
       );
       await page.goto("/dashboard/fixture");

@@ -1,0 +1,154 @@
+import { expect, test } from "@playwright/test";
+
+const change = {
+  group: "Color",
+  token: "accent",
+  kind: "changed",
+  before: "#253fbd",
+  after: "#c4452d",
+  drift: true,
+  difference: "Color distance 28.4",
+  evidence: {
+    before: { uses: 12, seen: ["button background (5)"] },
+    after: { uses: 1, seen: ["--brand"] },
+  },
+};
+const side = (day: number) => ({
+  id: "00000000-0000-4000-8000-000000000001",
+  name: "Example",
+  url: "https://example.com/",
+  capturedAt: `2026-01-0${day}T00:00:00.000Z`,
+  pages: 3,
+  screenshots: [
+    { url: `/api/v1/dna/one/${day}.jpg`, path: "/", width: 1440 },
+    { url: `/api/v1/dna/one/only-${day}.jpg`, path: `/${day}`, width: 1440 },
+  ],
+});
+
+for (const width of [1280, 375]) {
+  test(`shares, revokes and compares a scan at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    let share: object | null = null;
+    let failing = true;
+    const compared: string[] = [];
+    await page.route("http://127.0.0.1:4000/api/v1/**", (route) => {
+      const { pathname, search } = new URL(route.request().url());
+      const headers = {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      };
+      if (pathname.endsWith("/share"))
+        share = {
+          createdAt: "2026-01-03T00:00:00.000Z",
+          link: "http://127.0.0.1:4000/api/v1/share/token/DESIGN.md",
+          mcp: "http://127.0.0.1:4000/api/v1/share/token/mcp",
+        };
+      if (pathname.endsWith("/revoke")) share = null;
+      if (pathname.endsWith("/compare")) {
+        compared.push(search);
+        if (failing)
+          return route.fulfill({
+            status: 404,
+            headers,
+            json: { code: "NOT_FOUND", message: "Gone.", requestId: "1" },
+          });
+      }
+      const item = {
+        id: "one",
+        name: "Example",
+        url: "https://example.com/",
+        createdAt: "2026-01-02T00:00:00.000Z",
+        previousAt: "2026-01-01T00:00:00.000Z",
+        kind: "scan",
+        status: "completed",
+        markdown: "Design",
+        link: "/api/v1/dna/one/DESIGN.md",
+        share,
+        palette: [],
+        colors: [],
+        type: [],
+        screenshots: [],
+        pages: [],
+      };
+      return route.fulfill({
+        headers,
+        json: pathname.endsWith("/session")
+          ? { email: "a@example.test", name: "A", devLogin: null }
+          : pathname.endsWith("/compare")
+            ? {
+                version: 1,
+                before: side(1),
+                after: side(2),
+                changes: [
+                  change,
+                  {
+                    ...change,
+                    token: "#eeeeee",
+                    kind: "removed",
+                    drift: false,
+                  },
+                ],
+                unchanged: 30,
+                notes: ["The earlier scan read fewer pages."],
+              }
+            : pathname.endsWith("/library")
+              ? [item, { ...item, id: "two", name: "Older" }]
+              : item,
+      });
+    });
+    await page.goto("/dashboard/one");
+
+    // Nothing is shared until its owner says so.
+    const link = page.getByLabel("Design file link");
+    await expect(page.getByText(/Only you can open this design/)).toBeVisible();
+    await expect(link).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "DESIGN.md", exact: true }),
+    ).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:4000/api/v1/dna/one/DESIGN.md?download",
+    );
+    await page.getByRole("button", { name: "Create share link" }).click();
+    await expect(link).toHaveValue(/\/share\/token\/DESIGN\.md$/);
+    await page.getByRole("button", { name: "Revoke links" }).click();
+    await expect(link).toBeVisible();
+    await page.getByRole("button", { name: "Confirm revoke" }).click();
+    await expect(link).toHaveCount(0);
+
+    const drift = page.getByRole("region", { name: "Token drift" });
+    const choice = drift.getByLabel("Compare with an earlier scan");
+    await choice.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("option", { name: /Before the last rescan/ }).click();
+    await expect(drift.getByRole("alert")).toContainText("Gone.", {
+      timeout: 15_000,
+    });
+    failing = false;
+    await choice.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("option", { name: /Older/ }).click();
+    await expect(drift.getByRole("status")).toHaveText(
+      "1 token drifted, 1 smaller difference, 30 unchanged",
+    );
+    expect(compared[0]).toBe("?with=previous");
+    expect(compared.at(-1)).toBe("?with=two");
+    for (const text of [
+      "#253fbd",
+      "#c4452d",
+      "button background (5)",
+      "1 element",
+    ])
+      await expect(drift.getByText(text, { exact: true })).toBeVisible();
+    await expect(drift.getByText("#eeeeee")).toHaveCount(0);
+    await drift
+      .getByRole("button", { name: "Show smaller differences" })
+      .click();
+    await expect(drift.getByText("#eeeeee")).toBeVisible();
+    await drift.getByText("Compare 1 screenshot").click();
+    await expect(drift.getByRole("img")).toHaveCount(2);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  });
+}

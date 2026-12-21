@@ -9,12 +9,14 @@ import { resolvePublicDestination } from "@stylenome/security";
 // Two controlled local servers: "site.test" is routed to the first one, and the
 // second stands in for a private service that a page must never reach.
 let privateHits = 0;
+let redirects = 0;
 const privateServer = createServer((_, response) => {
   privateHits++;
   response.end("private");
 });
 const site = createServer((request, response) => {
   if (request.url === "/redirect") {
+    redirects++;
     response.writeHead(302, { location: privateUrl() }).end();
   } else if (request.url === "/missing") {
     response.writeHead(404).end("Not found");
@@ -23,7 +25,7 @@ const site = createServer((request, response) => {
     response.end(`<!doctype html><title>Controlled site</title>
       <link rel="stylesheet" href="${privateUrl()}style.css">
       <body style="color: rgb(1, 2, 3)"><h1>Heading</h1>
-      <img src="${privateUrl()}image.png"><iframe src="${privateUrl()}"></iframe>
+      <img src="${privateUrl()}image.png"><img src="/redirect"><iframe src="${privateUrl()}"></iframe>
       <script>document.body.style.color = "rgb(9, 9, 9)"</script></body>`);
   }
 });
@@ -40,6 +42,7 @@ beforeAll(async () => {
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
 });
 beforeEach(() => {
+  redirects = 0;
   privateHits = 0;
 });
 afterAll(() => {
@@ -59,6 +62,8 @@ it("falls back to the reachable address while its private subresources stay bloc
   expect(snapshot.metadata.title).toBe("Controlled site");
   // Page scripts run, so the color set by the inline script is the one read.
   expect(system.colors[0]?.value).toBe("#090909");
+  // The image's redirect was served, so what stopped it was the next hop.
+  expect(redirects).toBe(1);
   expect(privateHits).toBe(0);
 });
 

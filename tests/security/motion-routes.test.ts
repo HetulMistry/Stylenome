@@ -79,8 +79,9 @@ it("serves rebuilt motion sandboxed and keeps it through a failed rescan", async
       true,
     );
     await library.idle();
-    const get = (file: string) =>
-      app.inject(`/api/v1/dna/${id}/motion/${file}`);
+    const { link } = await library.share(userId, id);
+    const base = new URL(link).pathname.replace("/DESIGN.md", "");
+    const get = (file: string) => app.inject(`${base}/motion/${file}`);
 
     const replay = await get("replay.html");
     expect(replay.statusCode).toBe(200);
