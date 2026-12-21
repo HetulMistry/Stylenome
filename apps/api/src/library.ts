@@ -82,9 +82,7 @@ type Stored = z.infer<typeof storedSchema>;
 interface Entry {
   item: Stored;
   dna: SiteDna | null;
-  /** The AI's reading of the design, when one was written. */
   brief: Brief | null;
-  /** The step of a brief being written now. */
   briefing: string | null;
   briefFailure: string | null;
   progress: LibraryItem["progress"];
@@ -105,9 +103,7 @@ type Scrape = (
   >,
 ) => ReturnType<typeof scrapeSite>;
 
-/** Has an AI model write the in-depth brief of a design. */
 export type WriteBrief = (input: {
-  dna: SiteDna;
   markdown: string;
   text: string | undefined;
   shots: { path: string; width: number; bytes: Uint8Array }[];
@@ -146,7 +142,6 @@ export class Library {
       scan: Scan;
       scrape?: Scrape;
       motion?: Motion;
-      /** Present only when an AI model is configured. */
       brief?: WriteBrief;
       onError: (error: unknown, id: string) => void;
     },
@@ -197,8 +192,7 @@ export class Library {
     return library;
   }
 
-  // Separate from the scan queue and shared artifacts. Serialize read-modify-write
-  // operations in this local API process so concurrent saves cannot lose a URL.
+  // Serialize bookmark updates so concurrent saves cannot lose a URL.
   private bookmarkWrites: Promise<void> = Promise.resolve();
   private bookmarkPath(userId: string) {
     return join(
@@ -332,7 +326,6 @@ export class Library {
     };
   }
 
-  /** Has the AI write the brief of a finished scan, now or again. */
   async writeBrief(userId: string, id: string) {
     const entry = this.owned(userId, id);
     if (!this.options.brief)
@@ -472,7 +465,6 @@ export class Library {
     await this.inOrder(() => this.discard(entry.item.id));
   }
 
-  /** Checks that an account owns a design before any of its files are read. */
   requireOwner(userId: string, id: string) {
     return this.owned(userId, id).item.id;
   }
@@ -519,7 +511,6 @@ export class Library {
     await this.save(item);
   }
 
-  /** Compares a scan with another one, or with the result it replaced. */
   async compare(
     userId: string,
     id: string,
@@ -612,7 +603,6 @@ export class Library {
     };
   }
 
-  /** Every page of text from the site. */
   async content(id: string) {
     const entry = this.entries.get(id);
     const missing = () =>
@@ -642,7 +632,6 @@ export class Library {
     });
   }
 
-  /** A file of the rebuilt motion. */
   async motionFile(id: string, file: MotionFile) {
     const entry = this.entries.get(id);
     const missing = () =>
@@ -891,7 +880,6 @@ export class Library {
             .slice(0, 20_000)
         : undefined;
       const brief = await this.options.brief!({
-        dna,
         markdown: renderDna(dna),
         text,
         shots,
@@ -928,7 +916,6 @@ export class Library {
     return join(this.options.root, id, `${previousFolder}.new`);
   }
 
-  /** Copies the current result aside before a rescan writes over its files. */
   private async stagePrevious(id: string, dna: SiteDna) {
     const folder = this.staged(id);
     await rm(folder, { recursive: true, force: true });

@@ -94,7 +94,6 @@ export async function constructDna(
   });
   const pictures = ai.capabilities.vision
     ? pickShots(
-        dna,
         dna.screenshots.flatMap(({ file, path, width }) => {
           const shot = shots.find((s) => s.file === file);
           return shot && shot.bytes.length <= 2_000_000

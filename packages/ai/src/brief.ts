@@ -1,5 +1,5 @@
 import { DomainError } from "@stylenome/errors";
-import type { Brief, SiteDna } from "@stylenome/dna";
+import type { Brief } from "@stylenome/dna";
 import type { AIProvider } from "./provider.js";
 
 export interface BriefShot {
@@ -89,7 +89,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
   });
 
 /** The widest screenshot of each page, at most three. */
-export function pickShots(dna: SiteDna, shots: BriefShot[]) {
+export function pickShots(shots: BriefShot[]) {
   const best = new Map<string, BriefShot>();
   for (const shot of shots) {
     const held = best.get(shot.path);
@@ -98,14 +98,9 @@ export function pickShots(dna: SiteDna, shots: BriefShot[]) {
   return [...best.values()].slice(0, 3);
 }
 
-/**
- * Has the model write the brief part by part. A part that fails is skipped and
- * named; the rest are kept. A model that cannot see pictures is asked again
- * without them.
- */
+/** Keep successful sections and retry without images if vision fails. */
 export async function writeBrief({
   ai,
-  dna,
   markdown,
   text,
   shots,
@@ -115,7 +110,6 @@ export async function writeBrief({
   onError,
 }: {
   ai: AIProvider;
-  dna: SiteDna;
   /** The deterministic design file. */
   markdown: string;
   /** Text read from the website, when it was saved. */
@@ -131,7 +125,7 @@ export async function writeBrief({
     throw new DomainError("AI_DISABLED", "AI generation is disabled.", 503);
   let images: { mime: string; data: Uint8Array }[] | undefined = ai.capabilities
     .vision
-    ? pickShots(dna, shots).map(({ bytes }) => ({
+    ? pickShots(shots).map(({ bytes }) => ({
         mime: "image/jpeg",
         data: bytes,
       }))
