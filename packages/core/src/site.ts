@@ -14,6 +14,7 @@ import type { PageCapture, PageSample, SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
+import { BrandCapture } from "./brand.js";
 import { readThemes } from "./themes.js";
 import { discover, visit } from "./visit.js";
 import type { Page } from "./visit.js";
@@ -68,6 +69,7 @@ export async function scanSite({
   resolve,
 }: SiteScanOptions): Promise<{
   dna: SiteDna;
+  brandFiles?: BrandCapture["files"];
   shots: { file: string; bytes: Buffer }[];
 }> {
   const requested = normalizeUrl(url);
@@ -150,6 +152,7 @@ export async function scanSite({
       const samples: PageSample[] = [];
       const shots: { file: string; bytes: Buffer }[] = [];
       const screenshots: SiteDna["screenshots"] = [];
+      const brand = new BrandCapture();
       const visited = new Set<string>();
       let dark: PageCapture | null = null;
       const themes: NonNullable<SiteDna["themes"]> = { version: 1, pages: [] };
@@ -183,7 +186,16 @@ export async function scanSite({
           const count = Math.ceil(
             (elementLimit * 30) / Math.max(30, samples.length + 1),
           );
-          captures.push(await page.evaluate(collectPage, count));
+          captures.push(
+            await page.evaluate(
+              collectPage,
+              detailed ? { limit: count } : count,
+            ),
+          );
+          if (detailed && viewport === desktop)
+            await brand
+              .read(page, path)
+              .catch(() => cancellation.throwIfAborted());
           // Desktop shots of the first pages, every width of the first one.
           if (detailed && (samples.length === 0 || viewport.width !== 768)) {
             const file = `${screenshots.length + 1}-${viewport.width}.jpg`;
@@ -196,6 +208,7 @@ export async function scanSite({
         }
         await page.setViewportSize(desktop);
         samples.push({ path, captures });
+
         if (detailed) {
           report("Comparing themes on " + path);
           try {
@@ -306,7 +319,8 @@ export async function scanSite({
         dna.coverage.discovered,
         samples.length,
       );
-      return { dna, shots };
+      dna.brand = { assets: brand.assets };
+      return { dna, shots, brandFiles: brand.files };
     },
     cancellation,
     resolve,
