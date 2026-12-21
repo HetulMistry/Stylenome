@@ -1,5 +1,5 @@
 import Fastify from "fastify";
-import type { FastifyServerOptions } from "fastify";
+import type { FastifyRequest, FastifyServerOptions } from "fastify";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
@@ -124,6 +124,24 @@ export async function createApp({
     }),
   );
 
+  // Local mode keeps projects in memory, so their owners live just as long. A
+  // project created without a login has none, and its random id opens it.
+  const accounts =
+    auth && !auth.account.singleOperator ? auth.account : undefined;
+  const owners = new Map<string, string>();
+  const requireProject = async (id: string, request: FastifyRequest) => {
+    const owner = owners.get(id);
+    if (owner && (await accounts?.find(request.headers.cookie))?.id !== owner)
+      return undefined;
+    return db.getProject(id);
+  };
+  const readScan = async (id: string, request: FastifyRequest) => {
+    const scan = await db.getScan(id);
+    return scan && (await requireProject(scan.projectId, request))
+      ? scan
+      : undefined;
+  };
+
   const projectId = z.object({ projectId: z.uuid() });
   const scanId = z.object({ scanId: z.uuid() });
   const prefix = "/api/v1";
@@ -159,7 +177,7 @@ export async function createApp({
     app.swagger(),
   );
 
-  if (auth?.account.singleOperator) {
+  if (auth) {
     const checkOrigin = sameOrigin(origin);
     app.addHook("onRequest", async (request, reply) => {
       if (
@@ -170,6 +188,7 @@ export async function createApp({
       )
         return;
       reply.header("cache-control", "private, no-store");
+      if (!auth.account.singleOperator) return;
       await checkOrigin(request);
       await auth.account.require(request.headers.cookie);
     });
@@ -185,18 +204,30 @@ export async function createApp({
     },
     async (request, reply) => {
       const { name, url } = projectInput.parse(request.body);
-      return reply
-        .code(201)
-        .send(await db.addProject({ name, url: await resolveTarget(url) }));
+      const owner = await accounts?.find(request.headers.cookie);
+      const project = await db.addProject({
+        name,
+        url: await resolveTarget(url),
+      });
+      if (owner) owners.set(project.id, owner.id);
+      return reply.code(201).send(project);
     },
   );
   app.get(
     `${prefix}/projects`,
     { schema: { summary: "List projects" } },
     async (request) => {
-      if (auth && !auth.account.singleOperator)
-        await auth.account.require(request.headers.cookie);
-      return db.listProjects(pageQuery.parse(request.query));
+      const page = pageQuery.parse(request.query);
+      if (!accounts) return db.listProjects(page);
+      const user = await accounts.require(request.headers.cookie);
+      const own = [...owners].filter(([, owner]) => owner === user.id);
+      const projects = await Promise.all(
+        own
+          .reverse()
+          .slice(page.offset, page.offset + page.limit)
+          .map(([id]) => db.getProject(id)),
+      );
+      return projects.filter((project) => project !== undefined);
     },
   );
   app.get(
@@ -208,8 +239,9 @@ export async function createApp({
       },
     },
     async (request) => {
-      const project = await db.getProject(
+      const project = await requireProject(
         projectId.parse(request.params).projectId,
+        request,
       );
       if (!project)
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
@@ -229,7 +261,7 @@ export async function createApp({
     async (request, reply) => {
       scanInput.parse(request.body);
       const id = projectId.parse(request.params).projectId;
-      const project = await db.getProject(id);
+      const project = await requireProject(id, request);
       if (!project)
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
       await resolveTarget(project.url);
@@ -245,10 +277,9 @@ export async function createApp({
       },
     },
     async (request) => {
-      if (auth && !auth.account.singleOperator)
-        await auth.account.require(request.headers.cookie);
+      await accounts?.require(request.headers.cookie);
       const id = projectId.parse(request.params).projectId;
-      if (!(await db.getProject(id)))
+      if (!(await requireProject(id, request)))
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
       return db.listScans(id, pageQuery.parse(request.query));
     },
@@ -262,7 +293,7 @@ export async function createApp({
       },
     },
     async (request) => {
-      const scan = await db.getScan(scanId.parse(request.params).scanId);
+      const scan = await readScan(scanId.parse(request.params).scanId, request);
       if (!scan) throw new DomainError("NOT_FOUND", "Scan not found.", 404);
       return scan;
     },
@@ -294,7 +325,7 @@ export async function createApp({
       },
       async (request, reply) => {
         const { scanId: id, format } = artifact.parse(request.params);
-        const found = (await db.getScan(id))?.artifacts.find(
+        const found = (await readScan(id, request))?.artifacts.find(
           ({ key }) => key === `${id}.${format}`,
         );
         if (!found)
@@ -302,6 +333,7 @@ export async function createApp({
         return reply
           .type(found.contentType)
           .header("x-content-type-options", "nosniff")
+          .header("cache-control", "private, no-store")
           .header(
             "content-disposition",
             format === "png"

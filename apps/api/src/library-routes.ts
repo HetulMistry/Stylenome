@@ -1,12 +1,18 @@
 import { semanticTokens } from "@stylenome/dna";
-import type { FastifyPluginAsync } from "fastify";
+import type {
+  FastifyInstance,
+  FastifyPluginAsync,
+  FastifyRequest,
+} from "fastify";
 import { z } from "zod";
 import {
   bookmarkInput,
+  comparisonQuery,
   libraryUpdateInput,
   mashupInput,
   mashupSuggestionInput,
   mashupSourcesInput,
+  shareToken,
   siteScanInput,
 } from "@stylenome/contracts";
 import { motionFileNames } from "@stylenome/core";
@@ -45,6 +51,10 @@ export function libraryRoutes(
     }) => (await account.require(request.headers.cookie)).id;
 
     app.addHook("onRequest", sameOrigin(origin));
+    // Lists and details can include live share credentials as well as private data.
+    app.addHook("onSend", async (_request, reply) => {
+      reply.headers(privateFile);
+    });
 
     app.get(
       "/bookmarks",
@@ -267,86 +277,167 @@ export function libraryRoutes(
       },
     );
 
-    // Share links: no login, so that a coding agent can read them.
-    app.get(
-      "/dna/:id/CONTENT.md",
-      { schema: { summary: "Read all text of a scanned website" } },
-      async (request, reply) => {
-        const { id } = params.parse(request.params);
-        const download =
-          (request.query as { download?: string }).download !== undefined;
-        return reply
-          .type("text/markdown; charset=utf-8")
-          .header("x-content-type-options", "nosniff")
-          .header(
-            "content-disposition",
-            `${download ? "attachment" : "inline"}; filename="CONTENT.md"`,
-          )
-          .send(await library.content(id));
+    app.post(
+      "/library/:id/share",
+      {
+        schema: {
+          summary: "Create or get the share link of a design",
+          params: json(params),
+        },
       },
+      async (request) =>
+        library.share(await user(request), params.parse(request.params).id),
     );
-    app.get(
-      "/dna/:id/motion/:file",
-      { schema: { summary: "Read a file of the rebuilt motion" } },
-      async (request, reply) => {
-        const { id, file } = params
-          .extend({ file: z.enum(motionFileNames) })
-          .parse(request.params);
-        const download =
-          (request.query as { download?: string }).download !== undefined;
-        const body = await library.motionFile(id, file);
-        return (
-          reply
-            .type(`${motionTypes[file]}; charset=utf-8`)
-            .header("x-content-type-options", "nosniff")
-            // The page is built from another site's styles, so it gets an
-            // origin of its own and may not load or send anything.
-            .header(
-              "content-security-policy",
-              "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
-            )
-            .header(
-              "content-disposition",
-              `${download ? "attachment" : "inline"}; filename="${file}"`,
-            )
-            .send(body)
+    app.post(
+      "/library/:id/share/revoke",
+      { schema: { summary: "Revoke the share link", params: json(params) } },
+      async (request) => {
+        await library.revokeShare(
+          await user(request),
+          params.parse(request.params).id,
         );
+        return { revoked: true };
       },
     );
     app.get(
-      "/dna/:id/:file",
-      { schema: { summary: "Read a design file" } },
-      async (request, reply) => {
-        const { id, file } = params
-          .extend({ file: fileName })
-          .parse(request.params);
-        const download =
-          (request.query as { download?: string }).download !== undefined;
-        return reply
-          .type("text/markdown; charset=utf-8")
-          .header("x-content-type-options", "nosniff")
-          .header(
-            "content-disposition",
-            `${download ? "attachment" : "inline"}; filename="${file}"`,
-          )
-          .send(library.markdown(id));
+      "/library/:id/compare",
+      {
+        schema: {
+          summary: "Compare a scan with an earlier one",
+          params: json(params),
+          querystring: json(comparisonQuery),
+        },
       },
+      async (request) =>
+        library.compare(
+          await user(request),
+          params.parse(request.params).id,
+          comparisonQuery.parse(request.query).with,
+        ),
     );
     app.get(
-      "/dna/:id/shots/:file",
+      "/dna/:id/previous/shots/:file",
       {
         config: { rateLimit: { max: 600, timeWindow: "1 minute" } },
-        schema: { summary: "Get a reference screenshot" },
+        schema: { summary: "Get a screenshot from before the last rescan" },
       },
       async (request, reply) => {
+        const owner = await user(request);
         const { id, file } = params
           .extend({ file: z.string() })
           .parse(request.params);
         return reply
           .type("image/jpeg")
-          .header("x-content-type-options", "nosniff")
-          .send(await library.screenshot(id, file));
+          .send(
+            await library.screenshot(
+              library.requireOwner(owner, id),
+              file,
+              true,
+            ),
+          );
       },
     );
+
+    // The same files under two addresses: one for the owner's session, and one
+    // for whoever holds the share link, such as a coding agent.
+    designFiles(app, library, {
+      path: "/dna/:id",
+      reader: "your design",
+      open: async (request) => {
+        const owner = await user(request);
+        const id = library.requireOwner(owner, params.parse(request.params).id);
+        return { id };
+      },
+    });
+    designFiles(app, library, {
+      path: "/share/:token",
+      reader: "a shared design",
+      open: async (request) => {
+        const { token } = z.object({ token: shareToken }).parse(request.params);
+        return { id: library.shared(token), base: library.shareBase(token) };
+      },
+    });
   };
+}
+
+/** Never stored by a browser or proxy, so that revoking a link takes effect. */
+const privateFile = {
+  "cache-control": "private, no-store",
+  "x-content-type-options": "nosniff",
+};
+
+function designFiles(
+  app: FastifyInstance,
+  library: Library,
+  {
+    path,
+    reader,
+    open,
+  }: {
+    path: string;
+    reader: string;
+    /** Refuses the request, or says which design it may read. */
+    open: (request: FastifyRequest) => Promise<{ id: string; base?: string }>;
+  },
+) {
+  const disposition = (request: FastifyRequest, file: string) =>
+    `${(request.query as { download?: string }).download !== undefined ? "attachment" : "inline"}; filename="${file}"`;
+
+  app.get(
+    `${path}/CONTENT.md`,
+    { schema: { summary: `Read all website text of ${reader}` } },
+    async (request, reply) => {
+      const { id } = await open(request);
+      return reply
+        .type("text/markdown; charset=utf-8")
+        .header("content-disposition", disposition(request, "CONTENT.md"))
+        .send(await library.content(id));
+    },
+  );
+  app.get(
+    `${path}/motion/:file`,
+    { schema: { summary: `Read a file of the rebuilt motion of ${reader}` } },
+    async (request, reply) => {
+      const { id } = await open(request);
+      const { file } = z
+        .object({ file: z.enum(motionFileNames) })
+        .parse(request.params);
+      return (
+        reply
+          .type(`${motionTypes[file]}; charset=utf-8`)
+          // The page is built from another site's styles, so it gets an
+          // origin of its own and may not load or send anything.
+          .header(
+            "content-security-policy",
+            "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
+          )
+          .header("content-disposition", disposition(request, file))
+          .send(await library.motionFile(id, file))
+      );
+    },
+  );
+  app.get(
+    `${path}/:file`,
+    { schema: { summary: `Read the design file of ${reader}` } },
+    async (request, reply) => {
+      const { id, base } = await open(request);
+      const { file } = z.object({ file: fileName }).parse(request.params);
+      return reply
+        .type("text/markdown; charset=utf-8")
+        .header("content-disposition", disposition(request, file))
+        .send(library.markdown(id, base));
+    },
+  );
+  app.get(
+    `${path}/shots/:file`,
+    {
+      config: { rateLimit: { max: 600, timeWindow: "1 minute" } },
+      schema: { summary: `Get a reference screenshot of ${reader}` },
+    },
+    async (request, reply) => {
+      const { id } = await open(request);
+      const { file } = z.object({ file: z.string() }).parse(request.params);
+      return reply.type("image/jpeg").send(await library.screenshot(id, file));
+    },
+  );
 }

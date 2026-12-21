@@ -1,7 +1,8 @@
 import { brandKit, brandFile } from "./brand-kit.js";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
   appendFile,
+  copyFile,
   mkdir,
   readdir,
   readFile,
@@ -11,8 +12,13 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { bookmarkSchema, maxSitePages } from "@stylenome/contracts";
-import type { LibraryItem, mashupInput } from "@stylenome/contracts";
+import { bookmarkSchema, maxSitePages, shareToken } from "@stylenome/contracts";
+import type {
+  DesignComparison,
+  DesignShare,
+  LibraryItem,
+  mashupInput,
+} from "@stylenome/contracts";
 import {
   contentNotice,
   motionFileNames,
@@ -30,6 +36,7 @@ import type {
 import {
   aspects,
   briefSchema,
+  compareDna,
   mashup,
   principles,
   renderDna,
@@ -53,6 +60,13 @@ const storedSchema = z.object({
   /** Set while an existing result is being replaced. */
   rescanning: z.boolean().default(false),
   rescannedAt: z.string().optional(),
+  /** When the result that the last rescan replaced was captured. */
+  previousAt: z.string().nullable().default(null),
+  /** Lets anyone who has the token read this design. Null once revoked. */
+  share: z
+    .object({ token: shareToken, createdAt: z.string() })
+    .nullable()
+    .default(null),
   motion: z.boolean().default(false),
   /** What the motion capture found. Null when it was skipped or failed. */
   motionSummary: z
@@ -111,6 +125,8 @@ type Motion = (
 
 const contentFile = "content.md";
 const briefFile = "brief.json";
+/** The result a rescan replaced, kept as the "before" of a comparison. */
+const previousFolder = "previous";
 const shotPattern = /^\d{1,2}-\d{3,4}\.jpg$/;
 const activePerUser = 3;
 
@@ -121,6 +137,7 @@ const activePerUser = 3;
 export class Library {
   private readonly entries = new Map<string, Entry>();
   private tail: Promise<void> = Promise.resolve();
+  private saves: Promise<void> = Promise.resolve();
 
   private constructor(
     private readonly options: {
@@ -259,6 +276,7 @@ export class Library {
       ...this.summary(entry),
       content: entry.item.content && dna ? `${this.base(id)}/CONTENT.md` : null,
       markdown: dna && this.markdown(id),
+      previousAt: entry.item.previousAt,
       themes: dna?.themes,
       brand: dna?.brand,
       components: dna?.components,
@@ -450,25 +468,131 @@ export class Library {
     const entry = this.owned(userId, id);
     entry.abort?.abort();
     this.entries.delete(id);
-    await rm(join(this.options.root, entry.item.id), {
-      recursive: true,
-      force: true,
-    });
+    // After any save that is under way, so that none can bring the item back.
+    await this.inOrder(() => this.discard(entry.item.id));
   }
 
-  /** The design file behind a share link. The random id is the permission. */
-  markdown(id: string) {
+  /** Checks that an account owns a design before any of its files are read. */
+  requireOwner(userId: string, id: string) {
+    return this.owned(userId, id).item.id;
+  }
+
+  /** The design a share link opens. A revoked link looks like a missing one. */
+  shared(token: string) {
+    for (const { item, dna } of this.entries.values())
+      if (dna && item.share?.token === token) return item.id;
+    throw new DomainError("NOT_FOUND", "Design not found.", 404);
+  }
+
+  /** Returns the active share link, or creates one. */
+  async share(userId: string, id: string): Promise<DesignShare> {
+    const { item, dna } = this.owned(userId, id);
+    if (!dna)
+      throw new DomainError(
+        "NOT_READY",
+        "Only a finished design can be shared.",
+        409,
+      );
+    if (!item.share) {
+      const share = {
+        token: randomBytes(32).toString("base64url"),
+        createdAt: new Date().toISOString(),
+      };
+      item.share = share;
+      try {
+        await this.save(item);
+      } catch (error) {
+        if (item.share === share) item.share = null;
+        throw error;
+      }
+    }
+    const link = this.shareOf(item);
+    if (!link)
+      throw new DomainError("SHARE_REVOKED", "The link was revoked.", 409);
+    return link;
+  }
+
+  /** Stops the link at once. Sharing again makes a different one. */
+  async revokeShare(userId: string, id: string) {
+    const { item } = this.owned(userId, id);
+    item.share = null;
+    await this.save(item);
+  }
+
+  /** Compares a scan with another one, or with the result it replaced. */
+  async compare(
+    userId: string,
+    id: string,
+    earlier: string,
+  ): Promise<DesignComparison> {
+    const finished = (scan: string) => {
+      const entry = this.owned(userId, scan);
+      if (entry.item.kind !== "scan")
+        throw new DomainError("NOT_A_SCAN", "Only scans can be compared.", 409);
+      if (!entry.dna)
+        throw new DomainError("NOT_READY", "This scan has no result yet.", 409);
+      return { item: entry.item, dna: entry.dna };
+    };
+    if (earlier === id)
+      throw new DomainError("SAME_SCAN", "Choose two different scans.", 400);
+    const after = finished(id);
+    const before =
+      earlier === "previous"
+        ? { item: after.item, dna: await this.previous(id) }
+        : finished(earlier);
+    const side = (
+      { item, dna }: { item: Stored; dna: SiteDna },
+      shot: (file: string) => string,
+    ) => ({
+      id: item.id,
+      name: item.name,
+      url: dna.sourceUrl,
+      capturedAt: dna.capturedAt,
+      pages: dna.coverage.scanned,
+      screenshots: dna.screenshots.map(({ file, path, width }) => ({
+        url: shot(file),
+        path,
+        width,
+      })),
+    });
+    return {
+      version: 1,
+      before: side(before, (file) =>
+        earlier === "previous"
+          ? `${this.base(id)}/previous/shots/${file}?v=${Date.parse(before.dna.capturedAt)}`
+          : this.shot(before.item, file),
+      ),
+      after: side(after, (file) => this.shot(after.item, file)),
+      ...compareDna(before.dna, after.dna),
+    };
+  }
+
+  private async previous(id: string) {
+    const file = join(this.options.root, id, previousFolder, "dna.json");
+    const text = await readFile(file, "utf8").catch(() => {
+      throw new DomainError(
+        "NOT_FOUND",
+        "This scan has no earlier result.",
+        404,
+      );
+    });
+    return siteDnaSchema.parse(JSON.parse(text));
+  }
+
+  /** The design file. Its screenshot links open for whoever `base` is for. */
+  markdown(id: string, base = this.publicUrl(this.base(id))) {
     const dna = this.entries.get(id)?.dna;
     if (!dna) throw new DomainError("NOT_FOUND", "Design not found.", 404);
     return renderDna(dna, {
-      screenshotBase: `${this.base(id)}/shots`,
+      screenshotBase: `${base}/shots`,
       brief: this.entries.get(id)?.brief ?? null,
     });
   }
 
   /** What the MCP server of a share link reads. */
-  design(id: string) {
-    const markdown = this.markdown(id);
+  design(token: string) {
+    const id = this.shared(token);
+    const markdown = this.markdown(id, this.shareBase(token));
     const { item, dna, brief } = this.entries.get(id)!;
     return {
       name: item.name,
@@ -488,7 +612,7 @@ export class Library {
     };
   }
 
-  /** Every page of text from the site, behind the same kind of share link. */
+  /** Every page of text from the site. */
   async content(id: string) {
     const entry = this.entries.get(id);
     const missing = () =>
@@ -501,16 +625,24 @@ export class Library {
     );
   }
 
-  async screenshot(id: string, file: string) {
+  async screenshot(id: string, file: string, previous = false) {
     const entry = this.entries.get(id);
     if (!entry || !shotPattern.test(file))
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
-    return readFile(join(this.options.root, entry.item.id, file)).catch(() => {
+    const dna = previous ? await this.previous(id) : entry.dna;
+    if (!dna?.screenshots.some((shot) => shot.file === file))
+      throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
+    const folder = join(
+      this.options.root,
+      entry.item.id,
+      previous ? previousFolder : "",
+    );
+    return readFile(join(folder, file)).catch(() => {
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
     });
   }
 
-  /** A file of the rebuilt motion, behind the same kind of share link. */
+  /** A file of the rebuilt motion. */
   async motionFile(id: string, file: MotionFile) {
     const entry = this.entries.get(id);
     const missing = () =>
@@ -530,8 +662,31 @@ export class Library {
     } while (seen !== this.tail);
   }
 
+  /**
+   * Where the owner's browser finds the files of a design. A path, because the
+   * session cookie belongs to the API address that the web app uses, which can
+   * differ from the public address in share links.
+   */
   private base(id: string) {
-    return `${this.options.publicUrl.replace(/\/$/, "")}/api/v1/dna/${id}`;
+    return `/api/v1/dna/${id}`;
+  }
+
+  shareBase(token: string) {
+    return this.publicUrl(`/api/v1/share/${token}`);
+  }
+
+  private publicUrl(path: string) {
+    return this.options.publicUrl.replace(/\/$/, "") + path;
+  }
+
+  private shareOf({ share }: Stored): DesignShare | null {
+    if (!share) return null;
+    const base = this.shareBase(share.token);
+    return {
+      createdAt: share.createdAt,
+      link: `${base}/DESIGN.md`,
+      mcp: `${base}/mcp`,
+    };
   }
 
   private requireCapacity(userId: string) {
@@ -586,7 +741,7 @@ export class Library {
         [],
       font: dna?.typography.families[0]?.name ?? null,
       link: dna ? `${this.base(item.id)}/DESIGN.md` : null,
-      mcp: dna ? `${this.base(item.id)}/mcp` : null,
+      share: dna ? this.shareOf(item) : null,
       thumbnail: shot ? this.shot(item, shot.file) : null,
     };
   }
@@ -615,6 +770,8 @@ export class Library {
         userId,
         failure: null,
         rescanning: false,
+        previousAt: null,
+        share: null,
         motionSummary: null,
         createdAt: new Date().toISOString(),
       },
@@ -646,6 +803,8 @@ export class Library {
         },
       });
       if (!live()) return;
+      const replaced = item.rescanning ? entry.dna : null;
+      if (replaced) await this.stagePrevious(item.id, replaced);
       for (const { file, bytes } of brandFiles)
         if (brandFile.test(file)) await this.write(item.id, file, bytes);
       for (const { file, bytes } of shots)
@@ -668,6 +827,10 @@ export class Library {
           [...shots, ...brandFiles].map(({ file }) => file),
         );
       }
+      if (replaced) {
+        await this.keepPrevious(item.id);
+        item.previousAt = replaced.capturedAt;
+      }
       entry.dna = dna;
       item.status = "completed";
     } catch (error) {
@@ -678,6 +841,9 @@ export class Library {
           ? error.message
           : "The scan failed. The API log has the details.";
       item.status = item.rescanning ? "completed" : "failed";
+      await rm(this.staged(item.id), { recursive: true, force: true }).catch(
+        () => {},
+      );
       item.failure = item.rescanning
         ? `${reason} The earlier result is kept.`
         : reason;
@@ -756,6 +922,36 @@ export class Library {
 
   private discard(id: string) {
     return rm(join(this.options.root, id), { recursive: true, force: true });
+  }
+
+  private staged(id: string) {
+    return join(this.options.root, id, `${previousFolder}.new`);
+  }
+
+  /** Copies the current result aside before a rescan writes over its files. */
+  private async stagePrevious(id: string, dna: SiteDna) {
+    const folder = this.staged(id);
+    await rm(folder, { recursive: true, force: true });
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    await writeFile(join(folder, "dna.json"), JSON.stringify(dna), {
+      mode: 0o600,
+    });
+    for (const { file } of dna.screenshots)
+      if (shotPattern.test(file))
+        await copyFile(
+          join(this.options.root, id, file),
+          join(folder, file),
+        ).catch((error: NodeJS.ErrnoException) => {
+          // A comparison is still useful without one of its images.
+          if (error.code !== "ENOENT") throw error;
+        });
+  }
+
+  /** Only a rescan that worked replaces the earlier "before". */
+  private async keepPrevious(id: string) {
+    const folder = join(this.options.root, id, previousFolder);
+    await rm(folder, { recursive: true, force: true });
+    await rename(this.staged(id), folder);
   }
 
   private async removeStaleShots(id: string, current: string[]) {
@@ -845,8 +1041,21 @@ export class Library {
     }
   }
 
+  /**
+   * Writes the item as it is when its turn comes. Without an order, a slower
+   * earlier save could put a revoked share link back on disk.
+   */
   private save(item: Stored) {
-    return this.write(item.id, "item.json", JSON.stringify(item));
+    return this.inOrder(async () => {
+      if (this.entries.has(item.id))
+        await this.write(item.id, "item.json", JSON.stringify(item));
+    });
+  }
+
+  private inOrder(change: () => Promise<void>) {
+    const pending = this.saves.then(change);
+    this.saves = pending.catch(() => {});
+    return pending;
   }
 
   private async write(id: string, name: string, data: string | Buffer) {

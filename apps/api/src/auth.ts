@@ -98,7 +98,7 @@ export class LocalAccounts {
   }
 
   async state(cookie: string | undefined): Promise<SessionState> {
-    const user = await this.user(cookie);
+    const user = await this.find(cookie);
     return {
       ...(this.singleOperator ? { fixtureOnly: true } : {}),
       email: user?.email ?? null,
@@ -108,7 +108,7 @@ export class LocalAccounts {
   }
 
   async require(cookie: string | undefined) {
-    const user = await this.user(cookie);
+    const user = await this.find(cookie);
     if (!user)
       throw new DomainError("LOGIN_REQUIRED", "Log in to continue.", 401);
     return user;
@@ -207,7 +207,8 @@ export class LocalAccounts {
     return this.writing;
   }
 
-  private async user(cookie: string | undefined) {
+  /** The account of a session, or nothing without a valid one. */
+  async find(cookie: string | undefined) {
     const subject = await this.sessions.subject(cookie);
     return this.accounts.find(
       ({ id, email }) =>
