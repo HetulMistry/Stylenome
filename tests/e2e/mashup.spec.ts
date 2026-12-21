@@ -373,7 +373,7 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
     const button = document.querySelector(".rail-toggle")!;
     return {
       frame: new Promise<{
-        sidebarWidth: string;
+        morphing: boolean;
         logoOpacity: string;
         expandOpacity: string;
         running: number;
@@ -385,9 +385,14 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
               const logo = button.querySelector("svg:not(.lucide)")!;
               const expand = button.querySelector(".rail-expand")!;
               resolve({
-                sidebarWidth: getComputedStyle(
-                  document.querySelector(".dashboard-sidebar")!,
-                ).width,
+                morphing: document
+                  .querySelector(".dashboard-shell")!
+                  .getAnimations()
+                  .some(
+                    (animation) =>
+                      animation instanceof CSSTransition &&
+                      animation.transitionProperty === "grid-template-columns",
+                  ),
                 logoOpacity: getComputedStyle(logo).opacity,
                 expandOpacity: getComputedStyle(expand).opacity,
                 running:
@@ -408,7 +413,7 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
     await capture.dispose();
   }
   expect(firstFrame).toEqual({
-    sidebarWidth: "72px",
+    morphing: true,
     logoOpacity: "1",
     expandOpacity: "0",
     running: 0,
@@ -420,6 +425,15 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
       ),
     )
     .toBe(false);
+  const sidebar = page.locator(".dashboard-sidebar");
+  await expect(sidebar).toHaveCSS("width", "72px");
+  await toggle.hover();
+  await expect(toggle.locator(".rail-expand")).toHaveCSS("opacity", "1");
+  await expect(toggle.locator("svg:not(.lucide)")).toHaveCSS("opacity", "0");
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "240px");
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "72px");
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".dashboard-sidebar")).toHaveCSS("width", "72px");

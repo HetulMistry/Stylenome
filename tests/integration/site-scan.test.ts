@@ -22,7 +22,7 @@ h1 { font-size: 56px; }
 @media (prefers-reduced-motion: reduce) { .button { animation: none !important; transition: none; } }
 body.theme-sand { background: #ffddaa; }
 .dark .missing { color: white; }
-@media (max-width: 600px) { h1 { font-size: 32px; } nav a { display: none; } }
+@media (max-width: 600px) { h1 { font-size: 32px; } nav a { display: none; } .button:active {opacity:0.5} }
 @media (prefers-color-scheme: dark) { body { background: #101624; color: #eef1fa; } }`;
 
 const files: Record<string, [type: string, body: string]> = {
@@ -31,9 +31,17 @@ const files: Record<string, [type: string, body: string]> = {
     page(
       "Fixture Co",
       `<section><h1>Build calmly</h1><p>You get what you need. Your work stays yours.</p><a class="button" href="/about">Get started</a></section>
-       <section id="scripted"></section>
+       <img src="/logo.svg" alt="Logo"><img src="/photo.svg" alt="Landscape"><section id="scripted"></section>
        <script>document.getElementById("scripted").innerHTML = '<h2>Added by script</h2><a href="/scripted-only">More</a>';</script>`,
     ),
+  ],
+  "/logo.svg": [
+    "image/svg+xml",
+    '<svg xmlns="http://www.w3.org/2000/svg" width="50" height="40"><rect width="50" height="40"/></svg>',
+  ],
+  "/photo.svg": [
+    "image/svg+xml",
+    '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="60"><rect width="80" height="60"/></svg>',
   ],
   "/site.css": ["text/css", css],
   "/robots.txt": [
@@ -76,7 +84,7 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
   const { port } = server.address() as AddressInfo;
 
   try {
-    const { dna, shots } = await scanSite({
+    const { dna, shots, brandFiles } = await scanSite({
       url: "http://site.example/",
       resolve: async (url) => {
         if (new URL(url).hostname !== "site.example")
@@ -85,6 +93,29 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
       },
     });
 
+    expect(dna.brand?.assets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "logo",
+          url: "http://site.example/logo.svg",
+          file: expect.stringMatching(/png$/),
+        }),
+        expect.objectContaining({
+          kind: "image",
+          url: "http://site.example/photo.svg",
+        }),
+      ]),
+    );
+    expect(brandFiles?.[0]?.bytes.subarray(1, 4).toString()).toBe("PNG");
+    const states = dna.components.breakpoints?.map((v) =>
+      v.components
+        .find((g) => g.kind === "button")
+        ?.variants[0]?.states?.map((s) => s.state),
+    );
+    expect(states?.[0]).toContain("hover");
+    expect(states?.[0]).not.toContain("active");
+    expect(states?.[1]).not.toContain("active");
+    expect(states?.[2]).toContain("active");
     // Sitemap, linked and script-added pages are read; the rest is left alone.
     expect(dna.pages.map(({ path }) => path).sort()).toEqual([
       "/",

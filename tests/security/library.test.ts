@@ -38,6 +38,20 @@ const dna = analyzeSite({
   coverage: { discovered: 1, scanned: 1, fromSitemap: 0, notes: [] },
 });
 
+const logo = "brand-123456789012345678901234.png";
+dna.brand = {
+  assets: [
+    {
+      kind: "logo",
+      url: "https://example.com/logo.svg",
+      file: logo,
+      alt: "Logo",
+      width: 100,
+      height: 50,
+      page: "/",
+    },
+  ],
+};
 let answer = "";
 let modelCalls = 0;
 let root: string;
@@ -50,6 +64,7 @@ const openLibrary = () =>
     publicUrl: "http://127.0.0.1:4000",
     scan: async () => ({
       dna,
+      brandFiles: [{ file: logo, bytes: Buffer.from("fixture-image") }],
       shots: [{ file: "1-1440.jpg", bytes: Buffer.from("jpeg") }],
     }),
     onError: () => undefined,
@@ -141,6 +156,31 @@ it("keeps each account's designs private but shares them by link", async () => {
     expect((await call(path, other)).statusCode).toBe(404);
   expect((await call(`/library/${id}/delete`, other, {})).statusCode).toBe(404);
 
+  for (const file of ["brand-kit.zip", "tokens.json", "tokens.css"]) {
+    const path = "/library/" + id + "/" + file;
+    expect((await call(path)).statusCode).toBe(401);
+    expect((await call(path, other)).statusCode).toBe(404);
+    const response = await call(path, owner);
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-disposition"]).toContain(file);
+    if (file === "brand-kit.zip") {
+      expect(response.rawPayload.readUInt32LE()).toBe(0x04034b50);
+      for (const text of [
+        "fixture-image",
+        "manifest.json",
+        "tokens.json",
+        "tokens.css",
+        "https://example.com/logo.svg",
+      ])
+        expect(response.body).toContain(text);
+    } else if (file === "tokens.css")
+      expect(response.body).toContain("--space-gap:");
+    else
+      expect(response.json().space.gap.$value).toEqual({
+        value: dna.spacing.gap,
+        unit: "px",
+      });
+  }
   const shared = await call(`/dna/${id}/CLAUDE.md`);
   expect(shared.statusCode).toBe(200);
   expect(shared.headers["content-type"]).toContain("text/markdown");
@@ -183,6 +223,10 @@ it("keeps each account's designs private but shares them by link", async () => {
     accent: "#ff5500",
   });
   expect(mixed.statusCode).toBe(201);
+  expect(
+    (await call("/library/" + mixed.json().id + "/brand-kit.zip", owner))
+      .statusCode,
+  ).toBe(404);
   const detail = (await call(`/library/${mixed.json().id}`, owner)).json();
   expect(detail.provenance.color).toBe("Kept");
   expect(detail.markdown).toContain("--color-accent: #ff5500;");
@@ -388,6 +432,34 @@ it("returns a job immediately and exposes indexing progress until the design is 
   expect(jobs.detail(owner, job.id).markdown).toContain("Design DNA");
 });
 
+it("downloads an older scan without requiring a new crawl", async () => {
+  const legacy = structuredClone(dna);
+  delete legacy.brand;
+  const store = await Library.open({
+    root: join(root, "legacy"),
+    publicUrl: origin,
+    scan: async () => ({
+      dna: legacy,
+      shots: [{ file: "1-1440.jpg", bytes: Buffer.from("legacy-preview") }],
+    }),
+    onError: () => undefined,
+  });
+  const user = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
+  const { id } = await store.createScan(user, "https://example.com/", 1);
+  await store.idle();
+  const kit = await store.downloadKit(user, id);
+  for (const name of [
+    "tokens.css",
+    "tokens.json",
+    "manifest.json",
+    "preview.jpg",
+    "legacy-preview",
+  ])
+    expect(kit.includes(name)).toBe(true);
+  await expect(store.downloadKit("someone-else", id)).rejects.toThrow(
+    "not found",
+  );
+});
 it("rescans in place and keeps the earlier result if the rescan fails", async () => {
   let attempt = 0;
   const pages: number[] = [];

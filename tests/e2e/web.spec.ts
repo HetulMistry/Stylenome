@@ -241,7 +241,9 @@ test("a library card opens actions for its design", async ({ page }) => {
     }).toPass();
   };
 
+  const kit = menu.getByRole("menuitem", { name: "Download brand kit" });
   await openMenu();
+  await expect(kit).toHaveAttribute("href", /\/library\/one\/brand-kit\.zip$/);
   await expect(menu).toBeVisible();
   await expect(page.getByRole("menu")).toHaveCount(1);
   await page.getByRole("menuitem", { name: "Rename" }).click();
@@ -265,6 +267,7 @@ test("a library card opens actions for its design", async ({ page }) => {
     button: "right",
   });
   await expect(page.getByRole("menu")).toHaveCount(1);
+  await expect(kit).toHaveAttribute("href", /\/library\/one\/brand-kit\.zip$/);
   await expect(
     page.getByRole("menuitem", { name: "Rescan website" }),
   ).toBeVisible();
