@@ -2,7 +2,81 @@
  * Runs inside the scanned page. Playwright serialises the function, so it must
  * not reference anything outside its own body.
  */
-export function collectPage(limit: number) {
+export function collectPage(options: number | { limit: number }) {
+  const limit = typeof options === "number" ? options : options.limit;
+  type Rule = { state: string; selector: string; declarations: string };
+  const candidates: { target: string; rule: Rule }[] = [];
+  let budget = 5000;
+  function walk(list: CSSRuleList, depth = 0) {
+    if (depth > 8) return;
+    for (const rule of list) {
+      if (--budget < 0 || candidates.length >= 200) return;
+      if (
+        rule instanceof CSSMediaRule &&
+        !matchMedia(rule.conditionText).matches
+      )
+        continue;
+      if (rule instanceof CSSSupportsRule && !CSS.supports(rule.conditionText))
+        continue;
+      if (rule instanceof CSSGroupingRule) {
+        walk(rule.cssRules, depth + 1);
+        continue;
+      }
+      if (!(rule instanceof CSSStyleRule) || rule.selectorText.length > 500)
+        continue;
+      for (const selector of rule.selectorText.split(/,\s*/)) {
+        const match =
+          /:(focus-visible|focus|hover|active|disabled|checked)\b/.exec(
+            selector,
+          );
+        if (
+          !match ||
+          /[\s>+~()]/.test(selector.slice(match.index)) ||
+          selector.includes("(")
+        )
+          continue;
+        const target = selector.replace(
+          match[0],
+          match.index === 0 || /[\s>+~]$/.test(selector.slice(0, match.index))
+            ? "*"
+            : "",
+        );
+        candidates.push({
+          target,
+          rule: {
+            state: match[1]!,
+            selector,
+            declarations: rule.style.cssText.slice(0, 240),
+          },
+        });
+      }
+    }
+  }
+  if (typeof options !== "number")
+    for (const sheet of document.styleSheets) {
+      try {
+        if (
+          !sheet.disabled &&
+          (!sheet.media.length || matchMedia(sheet.media.mediaText).matches)
+        )
+          walk(sheet.cssRules);
+      } catch {
+        /* Opaque sheets remain available in the site-wide CSS report. */
+      }
+    }
+  let remaining = 200;
+  function matching(element: Element) {
+    const states: Rule[] = [];
+    for (const { target, rule } of candidates) {
+      try {
+        if (element.matches(target)) states.push(rule);
+      } catch {
+        continue;
+      }
+      if (states.length >= 12) break;
+    }
+    return states;
+  }
   const viewportWidth = window.innerWidth;
   const clean = (value: string | null | undefined, max = 90) =>
     (value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -114,6 +188,9 @@ export function collectPage(limit: number) {
     }
 
     elements.push({
+      ...(kind && candidates.length && remaining-- > 0
+        ? { states: matching(element) }
+        : {}),
       tag,
       kind,
       hasText: text.length > 0,

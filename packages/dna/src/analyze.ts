@@ -326,7 +326,10 @@ function shape(elements: CapturedElement[]): SiteDna["shape"] {
 }
 
 /** Describes each component's look, naming colors by role so they can move. */
-function components(elements: CapturedElement[], colors: DnaColor[]) {
+export function groupComponents(
+  elements: CapturedElement[],
+  colors: DnaColor[],
+) {
   const roles = new Map(
     colors.filter((c) => c.role !== "other").map((c) => [c.hex, c.role]),
   );
@@ -364,18 +367,13 @@ function components(elements: CapturedElement[], colors: DnaColor[]) {
     kind,
     count,
     variants: tally(
-      found.filter((e) => e.kind === kind).map(describe),
-      (style) =>
-        [
-          style.background,
-          style.color,
-          style.border,
-          style["border-radius"],
-          style["font-size"],
-        ].join("|"),
+      found
+        .filter((e) => e.kind === kind)
+        .map((e) => ({ style: describe(e), states: e.states })),
+      (variant) => JSON.stringify(variant),
     )
-      .slice(0, 3)
-      .map(({ item, count: uses }) => ({ count: uses, style: item })),
+      .slice(0, 8)
+      .map(({ item, count: uses }) => ({ count: uses, ...item })),
   }));
 }
 
@@ -561,8 +559,24 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
     spacing: spacing(elements, first.width),
     shape: shape(elements),
     components: {
-      components: components(elements, colors),
+      components: groupComponents(elements, colors),
       states: input.css.states,
+      breakpoints:
+        home.captures.length > 1
+          ? home.captures.map(({ width }) => ({
+              width,
+              components: groupComponents(
+                input.pages
+                  .filter((page) => page.captures.length > 1)
+                  .flatMap(
+                    (page) =>
+                      page.captures.find((c) => c.width === width)?.elements ??
+                      [],
+                  ),
+                colors,
+              ),
+            }))
+          : [],
     },
     motion: motion(elements, input.css),
     responsive: {

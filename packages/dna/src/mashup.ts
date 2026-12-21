@@ -103,6 +103,9 @@ export function mashup({
     }
   // State rules name one source's classes and colors, so they do not transfer.
   components.states = [];
+  delete components.breakpoints;
+  for (const group of components.components)
+    for (const variant of group.variants) delete variant.states;
 
   const has = (role: string) => color.colors.find((c) => c.role === role)?.hex;
   const notes = [

@@ -65,14 +65,35 @@ const shapeSchema = z.object({
   depth: z.enum(["flat", "borders", "shadows", "borders-and-shadows"]),
   backdropBlur: z.boolean(),
 });
+const variantSchema = z.object({
+  count: z.number(),
+  style: record,
+  states: z
+    .array(
+      z.object({
+        state: z.string(),
+        selector: z.string(),
+        declarations: z.string(),
+      }),
+    )
+    .optional(),
+});
+const componentGroupSchema = z.object({
+  kind: z.string(),
+  count: z.number(),
+  variants: z.array(variantSchema),
+});
 const componentSectionSchema = z.object({
-  components: z.array(
-    z.object({
-      kind: z.string(),
-      count: z.number(),
-      variants: z.array(z.object({ count: z.number(), style: record })),
-    }),
-  ),
+  components: z.array(componentGroupSchema),
+  /** Only pages sampled at multiple widths, including their desktop baseline. */
+  breakpoints: z
+    .array(
+      z.object({
+        width: z.number(),
+        components: z.array(componentGroupSchema),
+      }),
+    )
+    .optional(),
   states: z.array(
     z.object({
       state: z.string(),
@@ -138,6 +159,24 @@ const themePageSchema = z.object({
   notes: z.array(z.string()),
 });
 export type ThemePage = z.infer<typeof themePageSchema>;
+
+export const brandAssetKinds = ["logo", "favicon", "social", "image"] as const;
+export const brandAssetSchema = z.object({
+  kind: z.enum(brandAssetKinds),
+  /** Where the file was found. Absent for a logo drawn as inline SVG. */
+  url: z.string().max(2048).nullable(),
+  page: z.string().max(200),
+  alt: z.string().max(160),
+  width: z.number(),
+  height: z.number(),
+  /** The name of the saved copy, when the file could be kept. */
+  file: z
+    .string()
+    .regex(/^[a-z0-9-]{1,40}\.(svg|png|jpg|gif|webp|avif|ico)$/)
+    .nullable(),
+});
+export type BrandAsset = z.infer<typeof brandAssetSchema>;
+export type ComponentGroup = z.infer<typeof componentGroupSchema>;
 
 export const dnaDomains = [
   "color",
@@ -223,6 +262,7 @@ export const siteDnaSchema = z.object({
   screenshots: z.array(
     z.object({ file: z.string(), path: z.string(), width: z.number() }),
   ),
+  brand: z.object({ assets: z.array(brandAssetSchema).max(40) }).optional(),
   /** Set on mashups: which scan each part came from. */
   provenance: record.nullable(),
 });
