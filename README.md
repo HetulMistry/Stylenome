@@ -232,6 +232,18 @@ The model receives the current draft with numeric source indices and compact des
 
 Screens behind a login are not read. Only GET requests leave the scanned page, so sites that load content another way may be incomplete. Scan sites you are allowed to analyze, and give your own product its own name, copy, logo and imagery.
 
+## Brand kit, design tokens and component variants
+
+Open a completed website scan and select **Download brand kit** beside the save button. The same action appears when you right-click a saved website, a scan history row or the design page. Older scans provide tokens, the manifest and a saved screenshot when available. Rescan to add individual images.
+
+Open a completed design in the dashboard. **Design tokens** offers DTCG JSON and CSS custom properties with matching names (for example, `space.gap` and `--space-gap`). Saved designs and mashups can export tokens immediately. Rescan older sites to collect assets and responsive evidence.
+
+**Brand kit ZIP** contains both token files, a versioned `manifest.json` with page and asset sources, and rendered PNG crops. The first four pages contribute up to 40 references, with 16 capture attempts and an 8 MiB image budget. Embedded logos can have only a page URL. A null file means no copy was available. Images include their rendered background. Check usage rights before reuse.
+
+Expand a component under **Component variants** to compare the eight most frequent style and state combinations per kind at 1440, 768 and 390 px. Counts are independent at each width. State declarations come from matching simple selectors in accessible stylesheets under active media queries. They describe CSS rules, not simulated events or the final cascade. Cross-origin stylesheets and complex selectors may be absent.
+
+Owner-only downloads use `GET /api/v1/library/{id}/{tokens.json|tokens.css|brand-kit.zip}`. Verify with `bun run test`, `bun run test:integration` and `bun run test:e2e tests/e2e/design-exports.spec.ts` after building.
+
 ## Theme comparison
 
 Run a website scan in the dashboard and open its saved design. In **Themes**, choose a desktop page and a theme to compare with the default. Split swatches show the default on the left. Expand the rows for computed styles, CSS variables, switch transitions, animation frames and changes under reduced motion. The design Markdown includes a summary. Older designs remain readable and need a rescan to collect theme evidence.
