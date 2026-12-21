@@ -1537,6 +1537,12 @@ footer .wordmark svg {
   min-height: 40px;
 }
 
+/* Until the dropdown has loaded, its value is centered the same way. */
+.select[aria-busy] .select__control {
+  display: flex;
+  align-items: center;
+}
+
 .site-form .select .select__control {
   min-height: 48px;
 }
@@ -2611,7 +2617,8 @@ input[type="range"] {
   margin-left: auto;
 }
 
-.masthead .github ~ .theme-toggle {
+.masthead .github ~ .theme-toggle,
+.masthead .github ~ astro-island .theme-toggle {
   margin-left: 0;
 }
 

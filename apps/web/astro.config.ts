@@ -23,6 +23,23 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 3000 },
   devToolbar: { enabled: false },
   vite: {
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            // Small files that every page shares cost more as requests than as
+            // bytes, so React and the icons each stay in one file.
+            groups: [
+              {
+                name: "react",
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              },
+              { name: "icons", test: /node_modules[\\/]lucide-react[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     // A fallback port would no longer match the API's allowed web origin.
     server: { strictPort: true },
     define: {

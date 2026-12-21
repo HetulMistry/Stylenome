@@ -4,9 +4,7 @@ import { Moon, Palette, Sun } from "lucide-react";
 import type { MouseEvent } from "react";
 import { Button } from "./button";
 import { panelId, ThemePanel } from "./themes/panel";
-import { switchTheme, useThemeState } from "./themes/store";
-
-export { switchTheme };
+import { loadEffects, switchTheme, useThemeState } from "./themes/store";
 
 export function ThemeToggle() {
   const { mode } = useThemeState();
@@ -25,6 +23,8 @@ export function ThemeToggle() {
         size="sm"
         className="theme-toggle"
         onClick={toggle}
+        onPointerEnter={loadEffects}
+        onFocus={loadEffects}
         aria-label={label}
         title={label}
       >
@@ -36,6 +36,7 @@ export function ThemeToggle() {
         size="sm"
         className="theme-palette"
         popoverTarget={panelId}
+        onClick={loadEffects}
         aria-label="Customize theme"
         title="Customize theme"
       >

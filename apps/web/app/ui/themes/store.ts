@@ -2,9 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { customKey, themeKey } from "../theme-script";
-import { playThemeCinema, type CinemaSide } from "./cinema";
-import { playCrt, playGlitch, playMatrix, playWarp } from "./effects";
-import { playThemeMerge } from "./merge";
+import type { CinemaSide } from "./cinema";
 import {
   builtins,
   sanitize,
@@ -196,6 +194,34 @@ export interface Point {
   y: number;
 }
 
+type Players = typeof import("./players");
+let players: Players | null = null;
+let loading: Promise<void> | undefined;
+
+/** Fetches the animated switches. They are not needed to show a page. */
+export function loadEffects() {
+  loading ??= import("./players").then(
+    (loaded) => {
+      players = loaded;
+    },
+    () => {
+      // Offline or an old page after an update: switch without an effect.
+      loading = undefined;
+    },
+  );
+  return loading;
+}
+
+const plain = () =>
+  !document.startViewTransition ||
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Runs a switch once its effect is there, reading the theme only then. */
+function withEffects(change: () => void) {
+  if (players || plain() || state().effect === "ripple") change();
+  else void loadEffects().then(change);
+}
+
 function run(mode: Mode, custom: CustomTheme | null, at?: Point) {
   const current = state();
   const played = effects
@@ -223,36 +249,35 @@ function run(mode: Mode, custom: CustomTheme | null, at?: Point) {
   const playing = !!document.querySelector(
     '[style*="view-transition-name: theme-fx"]',
   );
-  if (
-    !document.startViewTransition ||
-    playing ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  )
-    return swap();
+  if (playing || plain()) return swap();
   const point = at ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 };
   if (effect === "ripple") return playRipple(swap, point.x, point.y);
+  if (!players) return swap();
   if (effect === "sweep")
-    return playThemeCinema(swap, from, to, mode === "light");
+    return players.playThemeCinema(swap, from, to, mode === "light");
   const play = {
-    merge: playThemeMerge,
-    crt: playCrt,
-    glitch: playGlitch,
-    warp: playWarp,
-    matrix: playMatrix,
+    merge: players.playThemeMerge,
+    crt: players.playCrt,
+    glitch: players.playGlitch,
+    warp: players.playWarp,
+    matrix: players.playMatrix,
   }[effect];
   play(swap, from, to);
 }
 
 /** Flips between plain light and dark. */
 export function switchTheme(x: number, y: number) {
-  run(state().mode === "dark" ? "light" : "dark", null, { x, y });
+  withEffects(() =>
+    run(state().mode === "dark" ? "light" : "dark", null, { x, y }),
+  );
 }
 
 /** Shows a preset or custom palette, or the plain theme for "light" and "dark". */
 export function applyTheme(theme: CustomTheme | null, at?: Point) {
-  if (theme?.id === "light" || theme?.id === "dark")
-    return run(theme.id, null, at);
-  run(theme?.base ?? state().mode, theme, at);
+  withEffects(() => {
+    if (theme?.id === "light" || theme?.id === "dark") run(theme.id, null, at);
+    else run(theme?.base ?? state().mode, theme, at);
+  });
 }
 
 /** Repaints at once, for dragging a color picker. */

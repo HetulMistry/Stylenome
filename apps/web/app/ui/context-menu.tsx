@@ -13,7 +13,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CopyItem, Menu, type MenuHandle } from "./menu";
-import { switchTheme } from "./theme-toggle";
+import { loadEffects, switchTheme } from "./themes/store";
 
 // The browser's own menu does more for these, such as pasting or saving.
 const native =
@@ -46,6 +46,7 @@ export function ContextMenu() {
       )
         return menu.current?.close();
       event.preventDefault();
+      void loadEffects();
       point.current = { x: event.clientX, y: event.clientY };
       const anchor = (event.target as Element).closest("a[href]");
       // The design header lives in a separate Astro island.

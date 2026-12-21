@@ -7,16 +7,15 @@ import {
   type LibraryItem,
 } from "@stylenome/api-client";
 import { Plus, RefreshCw, Search, X } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
-import { ScanWorkspace } from "../scan/workspace";
 import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
+import { lazyPart } from "../ui/lazy";
 import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
 import { Bookmarks } from "./bookmarks";
 import { useWebsiteSelection } from "./mashup-selection";
-import { Mashup } from "./mashup";
 import { useRequiredSession } from "./session";
 import {
   date,
@@ -26,6 +25,18 @@ import {
   running,
   useRescan,
 } from "./shared";
+
+// Neither is part of the usual dashboard: one is a tab, one the fixture build.
+const Mashup = lazyPart(async () => (await import("./mashup")).Mashup);
+const ScanWorkspace = lazyPart(
+  async () => (await import("../scan/workspace")).ScanWorkspace,
+);
+const loadingDesigns = (
+  <p role="status">
+    <Helix />
+    Loading your designs
+  </p>
+);
 
 export type Tab = "bookmarks" | "history" | "library" | "mashup";
 export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
@@ -39,16 +50,15 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
     refetchInterval: ({ state }) => (state.data?.some(running) ? 1500 : false),
   });
 
-  if (email && session.data?.fixtureOnly) return <ScanWorkspace />;
+  if (email && session.data?.fixtureOnly)
+    return (
+      <Suspense fallback={loadingDesigns}>
+        <ScanWorkspace />
+      </Suspense>
+    );
   const error = session.error ?? library.error;
   if (error && !library.data) return <p role="alert">{explain(error)}</p>;
-  if (!email || (tab !== "bookmarks" && !library.data))
-    return (
-      <p role="status">
-        <Helix />
-        Loading your designs
-      </p>
-    );
+  if (!email || (tab !== "bookmarks" && !library.data)) return loadingDesigns;
 
   return (
     <>
@@ -63,7 +73,9 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
       )}
       {tab === "mashup" && library.data && (
         // A design being rescanned still has its earlier result to combine.
-        <Mashup items={library.data.filter((item) => item.link)} />
+        <Suspense fallback={loadingDesigns}>
+          <Mashup items={library.data.filter((item) => item.link)} />
+        </Suspense>
       )}
     </>
   );
@@ -72,6 +84,7 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
 function NewScan() {
   const dialog = useRef<HTMLDialogElement>(null);
   const address = useRef<HTMLInputElement>(null);
+  const [opened, setOpened] = useState(false);
   const [url, setUrl] = useState("");
   const [pages, setPages] = useState(maxSitePages);
   const [fullText, setFullText] = useState(true);
@@ -107,6 +120,7 @@ function NewScan() {
         className="new-scan"
         aria-haspopup="dialog"
         onClick={() => {
+          setOpened(true);
           dialog.current?.showModal();
           address.current?.focus();
         }}
@@ -145,6 +159,7 @@ function NewScan() {
               aria-invalid={scan.isError}
             />
             <Select
+              idle={!opened}
               id="pages"
               label="Pages to read"
               value={pages}
