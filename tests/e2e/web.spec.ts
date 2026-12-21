@@ -121,10 +121,11 @@ test("mobile menu closes on Escape and follows section links", async ({
   await page.setViewportSize({ width: 375, height: 812 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const menu = page.getByRole("navigation").getByRole("button");
+  const main = page.getByRole("navigation", { name: "Main" });
+  const menu = main.getByRole("button");
   await menu.click();
   await page.keyboard.press("Tab");
-  const how = page.getByRole("link", { name: "How it works" });
+  const how = main.getByRole("link", { name: "How it works" });
   await expect(how).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
@@ -136,17 +137,12 @@ test("mobile menu closes on Escape and follows section links", async ({
   await expect(
     page.getByRole("heading", { name: "How it works" }),
   ).toBeInViewport();
-  const readStyles = page.getByRole("button", { name: /Read the styles/ });
-  const readStylesPanel = page.getByRole("region", {
-    name: /Read the styles/,
-  });
-  await expect(readStyles).toHaveAttribute("aria-expanded", "false");
-  await expect(readStylesPanel).toHaveCSS("opacity", "0");
-  await readStyles.focus();
-  await page.keyboard.press("Enter");
-  await expect(readStyles).toHaveAttribute("aria-expanded", "true");
-  await expect(readStylesPanel).toHaveCSS("opacity", "1");
-  await expect(page.getByText("Computed style")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Measure", level: 3 }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("button { background-color: #294dc4 }"),
+  ).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,
   );
@@ -221,7 +217,13 @@ test("a library card opens actions for its design", async ({ page }) => {
         : item;
     await route.fulfill({ headers, json });
   });
+  await page.goto("/");
+  await expect(page.locator(".account")).toHaveAttribute("href", "/dashboard");
   await page.goto("/dashboard?tab=library");
+  await page.getByRole("button", { name: "New scan" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
   const card = page.getByRole("link", { name: /example\.com/ });
   const menu = page.getByRole("menu", { name: "Actions for example.com" });
 
@@ -345,3 +347,47 @@ for (const width of [375, 1280]) {
     ]);
   });
 }
+
+test("the MCP terminal and the setup picker switch with the keyboard", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const tools = page.getByRole("tablist", { name: "MCP tools" });
+  await tools.scrollIntoViewIfNeeded();
+  // The islands hydrate as they near the screen.
+  await expect(page.locator("astro-island:has(.terminal)")).not.toHaveAttribute(
+    "ssr",
+  );
+  const tokens = tools.getByRole("tab", { name: "get_tokens" });
+  await expect(tokens).toHaveAttribute("aria-selected", "true");
+  await tokens.focus();
+  await page.keyboard.press("ArrowRight");
+  const check = tools.getByRole("tab", { name: "check_css" });
+  await expect(check).toBeFocused();
+  await expect(check).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".terminal-body")).toContainText(
+    "2 values are outside the design",
+  );
+
+  const setups = page.getByRole("tablist", { name: "Ways to run Stylenome" });
+  await setups.scrollIntoViewIfNeeded();
+  await expect(
+    page.locator("astro-island:has(.workflows)"),
+  ).not.toHaveAttribute("ssr");
+  const local = setups.getByRole("tab", { name: /Local mode/ });
+  await local.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    setups.getByRole("tab", { name: /Standalone CLI/ }),
+  ).toBeFocused();
+  await expect(page.locator(".workflow-panel")).toContainText(
+    "node apps/cli/dist/index.js scan --out ./data",
+  );
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".workflow-panel")).toContainText(
+    "docker compose up -d --build",
+  );
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});

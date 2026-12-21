@@ -8,36 +8,10 @@ import { createApp } from "../../apps/api/src/app.js";
 import { LocalAccounts } from "../../apps/api/src/auth.js";
 import { Library } from "../../apps/api/src/library.js";
 import { MemoryStore } from "../../apps/api/src/memory.js";
-import { analyzeSite, readCss } from "../../packages/dna/src/index.js";
-import type { PageCapture } from "../../packages/dna/src/index.js";
+import { siteFixture } from "../site-fixture.js";
 
 const origin = "http://127.0.0.1:3000";
-const capture: PageCapture = {
-  title: "Source",
-  description: "",
-  width: 1440,
-  scrollWidth: 1440,
-  elements: [],
-  navLinks: 0,
-  menuButton: false,
-  sections: ["hero"],
-  headlines: [],
-  actions: [],
-  paragraphs: [],
-  images: 0,
-  imagesMissingAlt: 0,
-  landmarks: [],
-  links: [],
-  css: "",
-};
-const dna = analyzeSite({
-  sourceUrl: "https://example.com/",
-  pages: [{ path: "/", captures: [capture] }],
-  css: readCss(""),
-  dark: null,
-  screenshots: [{ file: "1-1440.jpg", path: "/", width: 1440 }],
-  coverage: { discovered: 1, scanned: 1, fromSitemap: 0, notes: [] },
-});
+const dna = siteFixture([{ file: "1-1440.jpg", path: "/", width: 1440 }]);
 
 const logo = "brand-123456789012345678901234.png";
 dna.brand = {
