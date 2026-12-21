@@ -180,6 +180,57 @@ export interface SiteProgress {
   phase?: "text" | "motion" | "analysis";
 }
 
+/** 32 random bytes. Knowing one is the permission to read its design. */
+export const shareToken = z.string().regex(/^[\w-]{43}$/);
+export interface DesignShare {
+  createdAt: string;
+  link: string;
+  mcp: string;
+}
+
+const tokenEvidence = z.object({
+  uses: z.number().nullable(),
+  seen: z.array(z.string()),
+});
+const comparedScan = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  url: z.string(),
+  capturedAt: z.string(),
+  pages: z.number(),
+  screenshots: z.array(
+    z.object({ url: z.string(), path: z.string(), width: z.number() }),
+  ),
+});
+export const comparisonSchema = z.object({
+  version: z.literal(1),
+  before: comparedScan,
+  after: comparedScan,
+  changes: z.array(
+    z.object({
+      group: z.string(),
+      token: z.string(),
+      kind: z.enum(["changed", "added", "removed"]),
+      before: z.string().nullable(),
+      after: z.string().nullable(),
+      drift: z.boolean(),
+      difference: z.string().nullable(),
+      evidence: z.object({
+        before: tokenEvidence.nullable(),
+        after: tokenEvidence.nullable(),
+      }),
+    }),
+  ),
+  unchanged: z.number(),
+  /** What makes these two scans less comparable. */
+  notes: z.array(z.string()),
+});
+export type DesignComparison = z.infer<typeof comparisonSchema>;
+/** Which scan to compare with: another one, or the one a rescan replaced. */
+export const comparisonQuery = z.object({
+  with: z.union([z.literal("previous"), z.uuid()]),
+});
+
 export interface LibraryItem {
   id: string;
   kind: "scan" | "mashup";
@@ -193,10 +244,10 @@ export interface LibraryItem {
   createdAt: string;
   palette: string[];
   font: string | null;
-  /** Public address of the design file, once it exists. */
+  /** Path of the design file, for its owner only, once it exists. */
   link: string | null;
-  /** Address of the design's MCP server, once it exists. */
-  mcp: string | null;
+  /** The link that opens this design without a login, until it is revoked. */
+  share: DesignShare | null;
   thumbnail: string | null;
 }
 
