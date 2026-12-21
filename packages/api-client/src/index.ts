@@ -1,6 +1,8 @@
 import type {
   ApiError,
   Bookmark,
+  DesignComparison,
+  DesignShare,
   LibraryItem,
   ScanSummary,
   SessionState,
@@ -14,6 +16,8 @@ export {
 } from "@stylenome/design-schema";
 export { maxSitePages } from "@stylenome/contracts";
 export type {
+  DesignComparison,
+  DesignShare,
   LibraryItem,
   ScanStatus,
   ScanSummary,
@@ -45,6 +49,8 @@ export interface LibraryDetail extends LibraryItem {
     components: ComponentGroup[];
     breakpoints?: { width: number; components: ComponentGroup[] }[];
   };
+  /** When the result that the last rescan replaced was captured. */
+  previousAt: string | null;
   /** The design file as Markdown. */
   markdown: string | null;
   themes?: {
@@ -131,6 +137,16 @@ export function createApiClient(origin: string) {
       throw new ApiRequestError(await response.json(), response.status);
     return response.json();
   }
+  /** Owner files come as API paths, so point them at this API. */
+  async function owned<T>(path: string, init?: RequestInit): Promise<T> {
+    return JSON.parse(
+      JSON.stringify(await call<T>(path, init)),
+      (_key, value: unknown) =>
+        typeof value === "string" && value.startsWith("/api/v1/dna/")
+          ? new URL(value, origin).href
+          : value,
+    ) as T;
+  }
   const post = <T>(path: string, body: unknown) =>
     call<T>(path, {
       method: "POST",
@@ -168,14 +184,14 @@ export function createApiClient(origin: string) {
     bookmark: (url: string) => post<Bookmark>("/bookmarks", { url }),
     deleteBookmark: (id: string) =>
       call<{ deleted: boolean }>(`/bookmarks/${id}/delete`, { method: "POST" }),
-    library: () => call<LibraryItem[]>("/library"),
+    library: () => owned<LibraryItem[]>("/library"),
     designDownload: (
       id: string,
       file: "brand-kit.zip" | "tokens.css" | "tokens.json",
     ) =>
       new URL("/api/v1/library/" + encodeURIComponent(id) + "/" + file, origin)
         .href,
-    libraryItem: (id: string) => call<LibraryDetail>(`/library/${id}`),
+    libraryItem: (id: string) => owned<LibraryDetail>(`/library/${id}`),
     scanSite: (
       url: string,
       maxPages: number,
@@ -185,6 +201,16 @@ export function createApiClient(origin: string) {
       post<LibraryItem>("/library/scans", { url, maxPages, fullText, motion }),
     rescanItem: (id: string) =>
       call<LibraryItem>(`/library/${id}/rescan`, { method: "POST" }),
+    /** Creates the share link, or returns the one that is active. */
+    shareItem: (id: string) =>
+      call<DesignShare>(`/library/${id}/share`, { method: "POST" }),
+    revokeShare: (id: string) =>
+      call(`/library/${id}/share/revoke`, { method: "POST" }),
+    /** Compares a scan with an earlier one, or with what it replaced. */
+    compareScans: (id: string, earlier: string) =>
+      owned<DesignComparison>(
+        `/library/${id}/compare?with=${encodeURIComponent(earlier)}`,
+      ),
     writeBrief: (id: string) =>
       call<unknown>(`/library/${id}/brief`, { method: "POST" }),
     updateItem: (id: string, change: { name?: string; saved?: boolean }) =>
