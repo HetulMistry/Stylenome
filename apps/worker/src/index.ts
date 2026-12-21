@@ -1,5 +1,5 @@
 import { databaseUrl, loadConfig } from "@stylenome/config";
-import { scanFixture } from "@stylenome/core";
+import { scanFixture, SharedBrowser } from "@stylenome/core";
 import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
 import { openQueue } from "@stylenome/queue";
@@ -13,10 +13,14 @@ const queue = openQueue(url, (error) =>
   logger.error({ err: error }, "Queue error"),
 );
 const storage = new LocalStorage(config.STORAGE_ROOT);
+const browser = new SharedBrowser();
 let closing: Promise<void> | undefined;
 
 function shutdown() {
-  closing ??= queue.close().finally(() => db.close());
+  closing ??= queue
+    .close()
+    .finally(() => browser.close())
+    .finally(() => db.close());
   void closing.catch((error: unknown) => {
     logger.error({ err: error }, "Worker shutdown failed");
     process.exitCode = 1;
@@ -38,6 +42,7 @@ try {
           storage,
           progress: job.stage,
           signal,
+          browser,
         });
       } catch (error) {
         logger.error({ err: error, scanId: id }, "Fixture scan failed");
