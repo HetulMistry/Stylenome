@@ -38,4 +38,4 @@ Run `ngrok http http://127.0.0.1:8081 --traffic-policy-file ~/stylenome/preview.
 
 ## Optional Rust and WebAssembly path
 
-The DNA analyzer uses a typed array for median spacing by default. For a local site-analysis run, install Rust, then run `rustup target add wasm32-unknown-unknown` followed by `bun run build:wasm`. Set `STYLENOME_WASM=1` in the shell before `bun run dev:local`. Restart the API after changing the module. Only sample sets of 512 through 65,536 values use the compiled kernel. Smaller and larger samples use TypeScript. An explicitly enabled kernel must exist. Test both paths with `bun run vitest run tests/unit/median.test.ts` with the variable unset and then set to 1. No production speedup is assumed. The fixture-only Docker stack does not run site analysis.
+The DNA analyzer uses a typed array for median spacing by default. With Rust installed, run `rustup target add wasm32-unknown-unknown` once and `bun run dev:wasm` to build and activate the optional kernel. See [spacing benchmarks and rollback](../wasm.md). The fixture-only Docker stack does not run site analysis.

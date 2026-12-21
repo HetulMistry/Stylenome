@@ -14,3 +14,4 @@
 - [Browser isolation and destination policy](0012-ssrf.md)
 - [Apache-2.0 licensing](0013-license.md)
 - [Frontend implementation deferred](0014-frontend.md)
+- [No Redis for caching or rate limiting yet](0015-redis.md)

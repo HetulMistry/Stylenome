@@ -343,7 +343,7 @@ Run `bun install` and retain the generated lockfile before building the containe
 | `apps/cli`              | Standalone fixture analysis, website scraping, artifacts            |
 | `packages/`             | Contracts, deterministic engines, and infrastructure adapters       |
 | `infrastructure/`       | Docker build stages                                                 |
-| `tests/`, `benchmarks/` | Controlled verification and fixture timing                          |
+| `tests/`, `benchmarks/` | Controlled verification and [benchmarks](docs/performance.md)       |
 
 Local mode scans public pages and websites. The CLI `scrape` command crawls public websites; its `scan` command and the PostgreSQL-backed worker accept the fixture URL only. Public scans through the worker, semantic tokens, component inference, authenticated deployment, and optional AI integrations are tracked in the [roadmap](ROADMAP.md). Read the [architecture](ARCHITECTURE.md), [repository map](docs/architecture/repository-map.md), and [security model](SECURITY.md) before extending the system.
 

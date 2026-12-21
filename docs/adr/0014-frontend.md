@@ -1,6 +1,6 @@
 # Frontend implementation deferred
 
-Astro handles routing and HTML. Each route hydrates its React screen with a shared TanStack Query provider. Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
+Astro handles routing and HTML. The landing page is static HTML with a React island for each interactive part. Every other route hydrates its React screen with a shared TanStack Query provider. Theme effects, dropdowns and the mashup editor load when they are first needed, as described in [performance](../performance.md). Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
 
 ## Design and review workflow
 
