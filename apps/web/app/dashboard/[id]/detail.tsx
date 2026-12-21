@@ -2,31 +2,18 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LibraryDetail } from "@stylenome/api-client";
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  Download,
-  Play,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowLeft, Check, Download, Play, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
+import { Comparison } from "./compare";
 import { DesignExports, ComponentComparison } from "./exports";
+import { Sharing } from "./sharing";
 import { Themes } from "./themes";
 import { DesignBrief } from "./brief";
-import {
-  buildPrompt,
-  date,
-  DeleteButton,
-  Helix,
-  mcpCommand,
-  running,
-  useRescan,
-} from "../shared";
+import { date, DeleteButton, Helix, running, useRescan } from "../shared";
 
 const files = ["DESIGN.md", "CLAUDE.md", "AGENTS.md"];
 
@@ -253,34 +240,6 @@ export function DesignDetail({ id }: { id: string }) {
   );
 }
 
-function CopyButton({ label, text }: { label: string; text: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setState("copied");
-        } catch {
-          setState("failed");
-        }
-        setTimeout(() => setState("idle"), 2000);
-      }}
-    >
-      {state === "copied" ? <Check /> : <Copy />}
-      <span aria-live="polite">
-        {state === "copied"
-          ? "Copied"
-          : state === "failed"
-            ? "Copy failed"
-            : label}
-      </span>
-    </Button>
-  );
-}
-
 const motionLabels: Record<string, string> = {
   load: "On load",
   scroll: "On scroll",
@@ -372,22 +331,10 @@ function Motion({
 
 function Result({ item }: { item: LibraryDetail }) {
   const link = item.link!;
-  const prompt = buildPrompt(link);
-  const local = /^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(link);
   return (
     <>
       <section className="use" aria-labelledby="use-title">
         <h2 id="use-title">Use this design</h2>
-        <div className="row">
-          <input
-            readOnly
-            aria-label="Design file link"
-            value={link}
-            onFocus={(event) => event.target.select()}
-          />
-          <CopyButton label="Copy link" text={link} />
-          <CopyButton label="Copy prompt" text={prompt} />
-        </div>
         <div className="row">
           {files.map((file) => (
             <a
@@ -407,38 +354,12 @@ function Result({ item }: { item: LibraryDetail }) {
             </a>
           )}
         </div>
-        {item.mcp && (
-          <>
-            <div className="row">
-              <input
-                readOnly
-                aria-label="MCP server link"
-                value={item.mcp}
-                onFocus={(event) => event.target.select()}
-              />
-              <CopyButton label="Copy MCP link" text={item.mcp} />
-              <CopyButton
-                label="Copy Claude Code command"
-                text={mcpCommand(item.name, item.mcp)}
-              />
-            </div>
-            <p>
-              The MCP link lets a coding tool read the design brief, tokens,
-              components and screenshots as it needs them, and check its CSS
-              against the design
-            </p>
-          </>
-        )}
-        {local && (
-          <p>
-            This link works for tools running on this computer, such as Claude
-            Code. For Claude on the web, download the file and attach it
-          </p>
-        )}
+        <Sharing item={item} />
       </section>
 
       {item.brief && <DesignBrief id={item.id} brief={item.brief} />}
 
+      {item.kind === "scan" && <Comparison item={item} />}
       <DesignExports item={item} />
       <ComponentComparison item={item} />
       {item.themes && <Themes pages={item.themes.pages} />}

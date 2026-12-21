@@ -1,0 +1,129 @@
+.use .share-state {
+  justify-content: space-between;
+}
+.use .share-state p {
+  flex: 1 1 280px;
+}
+.comparison {
+  font-size: 14px;
+}
+.comparison-choice {
+  display: grid;
+  gap: 8px;
+  max-width: 440px;
+  margin-bottom: 20px;
+}
+.comparison table {
+  width: 100%;
+  margin-top: 20px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: start;
+}
+.comparison th,
+.comparison td {
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.comparison thead th {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.comparison th[scope="rowgroup"] {
+  padding-top: 24px;
+  font-weight: 550;
+}
+.comparison code {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.comparison code i {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+.comparison small,
+.comparison td span {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.comparison details {
+  margin-top: 24px;
+}
+.comparison summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+.comparison summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.shot-pairs {
+  display: grid;
+  gap: 32px;
+  margin-top: 16px;
+}
+.shot-pairs li {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.shot-pairs h3 {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  font-weight: 500;
+}
+.shot-pairs img {
+  width: 100%;
+  height: 320px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+@media (max-width: 640px) {
+  .comparison thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .comparison table,
+  .comparison tbody,
+  .comparison tr,
+  .comparison th,
+  .comparison td {
+    display: block;
+  }
+  .comparison tbody tr:not(:first-child) {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .comparison th,
+  .comparison td {
+    padding: 4px 0;
+    border: 0;
+  }
+  .comparison td {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .comparison td::before {
+    content: attr(data-label);
+    color: var(--color-muted);
+  }
+  .shot-pairs img {
+    height: 200px;
+  }
+}

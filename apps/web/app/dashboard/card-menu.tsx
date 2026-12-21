@@ -107,7 +107,7 @@ function Items({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const { link, mcp, url } = item;
+  const { link, share, url } = item;
   const page = `/dashboard/${item.id}`;
   const then = (action: () => void) => () => {
     onClose();
@@ -169,14 +169,29 @@ function Items({
       <hr />
       {link && (
         <>
-          <CopyItem label="Copy design link" icon={Link2} text={() => link} />
-          <CopyItem
-            label="Copy build prompt"
-            icon={MessageSquareText}
-            text={() => buildPrompt(link)}
-          />
-          {mcp && (
-            <CopyItem label="Copy MCP link" icon={Plug} text={() => mcp} />
+          {!share && (
+            <a href={page} role="menuitem" onClick={onClose}>
+              <Link2 aria-hidden="true" /> Create share link
+            </a>
+          )}
+          {share && (
+            <>
+              <CopyItem
+                label="Copy design link"
+                icon={Link2}
+                text={() => share.link}
+              />
+              <CopyItem
+                label="Copy build prompt"
+                icon={MessageSquareText}
+                text={() => buildPrompt(share.link)}
+              />
+              <CopyItem
+                label="Copy MCP link"
+                icon={Plug}
+                text={() => share.mcp}
+              />
+            </>
           )}
           {item.kind === "scan" && (
             <a
