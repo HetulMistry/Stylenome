@@ -1,3 +1,4 @@
+import { brandKit, brandFile } from "./brand-kit.js";
 import { randomUUID } from "node:crypto";
 import {
   appendFile,
@@ -259,6 +260,9 @@ export class Library {
       content: entry.item.content && dna ? `${this.base(id)}/CONTENT.md` : null,
       markdown: dna && this.markdown(id),
       themes: dna?.themes,
+      brand: dna?.brand,
+      components: dna?.components,
+      desktopWidth: dna?.responsive.viewports[0]?.width,
       principles: dna && principles(dna),
       colors: dna?.color.colors.map(({ hex, role }) => ({ hex, role })) ?? [],
       type:
@@ -374,6 +378,20 @@ export class Library {
     return this.summary(entry);
   }
 
+  async downloadKit(userId: string, id: string) {
+    const { item, dna } = this.owned(userId, id);
+    if (item.kind !== "scan" || !dna)
+      throw new DomainError("NOT_FOUND", "Brand kit unavailable.", 404);
+    const shot = !dna.brand && dna.screenshots[0];
+    const preview = shot
+      ? await this.screenshot(id, shot.file).catch(() => null)
+      : null;
+    return brandKit(
+      dna,
+      (file) => readFile(join(this.options.root, id, file)).catch(() => null),
+      preview,
+    );
+  }
   mashupSource(userId: string, id: string) {
     const { item, dna } = this.owned(userId, id);
     if (!dna)
@@ -615,7 +633,11 @@ export class Library {
     try {
       item.status = "scanning";
       await this.save(item);
-      const { dna, shots } = await this.options.scan({
+      const {
+        dna,
+        shots,
+        brandFiles = [],
+      } = await this.options.scan({
         url: item.url!,
         maxPages: item.maxPages,
         signal,
@@ -624,6 +646,8 @@ export class Library {
         },
       });
       if (!live()) return;
+      for (const { file, bytes } of brandFiles)
+        if (brandFile.test(file)) await this.write(item.id, file, bytes);
       for (const { file, bytes } of shots)
         if (shotPattern.test(file)) await this.write(item.id, file, bytes);
       await this.write(item.id, "dna.json", JSON.stringify(dna));
@@ -641,7 +665,7 @@ export class Library {
         item.rescannedAt = new Date().toISOString();
         await this.removeStaleShots(
           item.id,
-          shots.map(({ file }) => file),
+          [...shots, ...brandFiles].map(({ file }) => file),
         );
       }
       entry.dna = dna;
@@ -737,7 +761,10 @@ export class Library {
   private async removeStaleShots(id: string, current: string[]) {
     const folder = join(this.options.root, id);
     for (const file of await readdir(folder))
-      if (shotPattern.test(file) && !current.includes(file))
+      if (
+        (shotPattern.test(file) || brandFile.test(file)) &&
+        !current.includes(file)
+      )
         await rm(join(folder, file), { force: true });
   }
 

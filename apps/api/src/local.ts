@@ -55,7 +55,7 @@ const library = await Library.open({
       discovered: coverage.discovered,
       total: options.maxPages,
     });
-    return { shots: result.shots, dna: await constructDna(ai, result, signal) };
+    return { ...result, dna: await constructDna(ai, result, signal) };
   },
   scrape: (options) =>
     scrapeSite({

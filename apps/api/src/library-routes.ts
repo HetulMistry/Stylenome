@@ -1,3 +1,4 @@
+import { semanticTokens } from "@stylenome/dna";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -86,6 +87,40 @@ export function libraryRoutes(
       async (request) =>
         library.detail(await user(request), params.parse(request.params).id),
     );
+    for (const file of [
+      "tokens.json",
+      "tokens.css",
+      "brand-kit.zip",
+    ] as const) {
+      app.get(
+        "/library/:id/" + file,
+        { schema: { params: json(params), summary: "Download " + file } },
+        async (request, reply) => {
+          const owner = await user(request);
+          const { id } = params.parse(request.params);
+          const data =
+            file === "brand-kit.zip"
+              ? await library.downloadKit(owner, id)
+              : semanticTokens(library.mashupSource(owner, id).dna)[
+                  file === "tokens.json" ? "json" : "css"
+                ];
+          return reply
+            .header("Cache-Control", "private, no-store")
+            .header(
+              "Content-Disposition",
+              'attachment; filename="' + file + '"',
+            )
+            .type(
+              file === "brand-kit.zip"
+                ? "application/zip"
+                : file === "tokens.json"
+                  ? "application/json"
+                  : "text/css",
+            )
+            .send(data);
+        },
+      );
+    }
     app.post(
       "/library/scans",
       {
