@@ -1,6 +1,31 @@
-# Frontend implementation deferred
+# Frontend implementation and interaction design
 
 Astro handles routing and HTML. The landing page is static HTML with a React island for each interactive part. Every other route hydrates its React screen with a shared TanStack Query provider. Theme effects, dropdowns and the mashup editor load when they are first needed, as described in [performance](../performance.md). Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
+
+## Interaction design
+
+Stylenome should feel like a design tool you can play with. Give people something to discover in a preview or illustration. Keep the surrounding controls steady so they can still read a report, compare scans or copy a token quickly.
+
+The [landing page](../../apps/web/src/pages/index.astro) and [its styles](../../apps/web/app/landing.css) show the balance. The swatch deck pivots around a pin, folds on press and deals another palette on release. Repeated clicks reveal “Printer out of ink.” The easing graph lets visitors try the motion it describes. Both interactions reward curiosity without changing a saved design.
+
+### Choosing the right interaction
+
+| Technique          | When to use it                                                       | Example                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Origin-aware UI    | Show where a surface came from and where it goes when dismissed.     | Open a context menu from the click point. If it flips near a screen edge, animate from the nearest corner. For keyboard input, anchor it to the focused item. |
+| Spatial continuity | Keep the same object recognizable as its state changes.              | Expand a swatch into its inspector and return focus to the swatch on close. Preserve the surrounding scroll position.                                         |
+| Tactile depth      | Make an object respond according to its shape and function.          | Compress a control slightly on press. Let a lifted swatch cast a tighter shadow as it settles. Keep its hit area still.                                       |
+| Exaggerated motion | Give an occasional playful gesture a clear beginning and end.        | Let the deck fold inward, overshoot once and settle. Skip the flourish on repeated utility actions like copying values.                                       |
+| Staggered feedback | Show a meaningful sequence or direction.                             | Deal colors from one end of a deck to the other. Keep all controls usable throughout.                                                                         |
+| Easter eggs        | Reward exploration with a small, reversible surprise tied to design. | Cycle a preview through a grayscale palette and back to the original. Keep saved tokens, exports and theme preferences untouched.                             |
+
+Use these selectively. A single well-chosen response is enough. Avoid moving every card, playing entrance animations on every visit or adding idle motion to fill empty space. Keep essential actions visible without requiring a hidden gesture.
+
+### Implementation and verification
+
+- Prefer existing CSS, Web Animations and View Transitions. Animate transforms and opacity where practical. Keep text sharp, avoid layout shifts and let rapid input interrupt or reverse a transition from its current state.
+- Give interactive objects visible focus and native keyboard activation. Provide a tap equivalent for hover interactions that reveal information. With reduced motion enabled, show the updated state immediately without travel, tilt or bounce.
+- During final review, try rapid activation, reversal, dismissal near viewport edges and keyboard-only use where applicable. Check touch layouts, both themes and reduced motion. Confirm that optional effects never delay an action or alter user data.
 
 ## Design and review workflow
 
