@@ -3207,113 +3207,167 @@ input[type="range"] {
 }
 
 @media (min-width: 1051px) {
-  :root[data-sidebar-collapsed] .sidebar-brand {
-    justify-content: center;
+  .dashboard-sidebar {
+    min-width: 0;
+    overflow-x: hidden;
   }
-
-  :root[data-sidebar-collapsed] .wordmark {
-    display: none;
-  }
-
-  :root[data-sidebar-collapsed] .rail-toggle {
+  .sidebar-brand {
     position: relative;
+    min-height: 36px;
+    padding-left: 3px;
   }
-
+  .sidebar-brand .wordmark {
+    flex: none;
+    white-space: nowrap;
+    clip-path: inset(-6px);
+  }
+  .sidebar-brand .rail-toggle {
+    position: absolute;
+    right: 4px;
+  }
+  :root[data-sidebar-collapsed] .sidebar-brand .wordmark {
+    visibility: hidden;
+    pointer-events: none;
+    /* Reveal only the name on expansion. Keep the 26px mark and its 6px inset. */
+    clip-path: inset(-6px calc(100% - 32px) -6px -6px);
+  }
+  :root[data-sidebar-collapsed] .sidebar-brand .wordmark svg {
+    visibility: hidden;
+  }
+  /* Anchor the mark at the same position in both layouts. Hover only
+     switches the glyph, never the hit target or its dimensions. */
+  :root[data-sidebar-collapsed] .sidebar-brand .rail-toggle {
+    left: 3px;
+    right: auto;
+    transition: none;
+  }
   :root[data-sidebar-collapsed] .rail-toggle .rail-collapse {
     display: none;
   }
-
   :root[data-sidebar-collapsed] .rail-toggle svg:not(.lucide),
   :root[data-sidebar-collapsed] .rail-toggle .rail-expand {
     display: block;
     position: absolute;
+    pointer-events: none;
     color: var(--color-foreground);
   }
-
   :root[data-sidebar-collapsed] .rail-toggle svg:not(.lucide) {
     width: 26px;
     height: 26px;
   }
-
   :root[data-sidebar-collapsed]
     .rail-toggle:not(:hover, :focus-visible)
     .rail-expand,
-  :root[data-sidebar-collapsed]
-    .rail-toggle:is(:hover, :focus-visible)
+  :root[data-sidebar-collapsed][data-sidebar-settling]
+    .rail-toggle:not(:focus-visible)
+    .rail-expand,
+  :root[data-sidebar-collapsed] .rail-toggle:focus-visible svg:not(.lucide),
+  :root[data-sidebar-collapsed]:not([data-sidebar-settling])
+    .rail-toggle:hover
     svg:not(.lucide) {
     opacity: 0;
   }
 
-  :root[data-sidebar-collapsed] .dashboard-sidebar nav a {
-    padding: 0;
-    justify-content: center;
+  .dashboard-sidebar nav {
+    grid-template-columns: minmax(0, 1fr);
   }
-
+  .dashboard-sidebar nav a {
+    padding: 0 12px;
+    overflow: hidden;
+  }
+  .dashboard-sidebar nav a span {
+    flex: none;
+  }
+  :root[data-sidebar-collapsed] .dashboard-sidebar nav a {
+    border-radius: 14px;
+  }
   :root[data-sidebar-collapsed]
     .dashboard-sidebar
     :is(nav a, .sidebar-tools, .account-bar)
     > span {
-    display: none;
+    opacity: 0;
+    translate: -8px 0;
+    visibility: hidden;
   }
-
-  :root[data-sidebar-collapsed]
-    .dashboard-sidebar
-    :is(.sidebar-tools, .account-bar) {
-    padding-inline: 0;
-    flex-direction: column;
-    align-items: center;
+  .sidebar-tools.masthead {
+    position: relative;
+    flex: none;
   }
-
-  :root[data-sidebar-collapsed]
-    .dashboard-sidebar
-    :is(.theme-toggle, .account-bar button) {
-    margin: 0;
+  .sidebar-tools.masthead .theme-toggle {
+    position: absolute;
+    right: 42px;
+    bottom: 10px;
+  }
+  .sidebar-tools.masthead .theme-palette {
+    position: absolute;
+    right: 4px;
+    bottom: 10px;
+  }
+  .sidebar-tools.masthead {
+    min-height: 56px;
+  }
+  .dashboard-sidebar .account-bar {
+    position: relative;
+    min-height: 51px;
+  }
+  .dashboard-sidebar .account-name {
+    margin-right: 42px;
+  }
+  .dashboard-sidebar .account-bar button {
+    position: absolute;
+    right: 4px;
+  }
+  :root[data-sidebar-collapsed] .sidebar-tools.masthead {
+    min-height: 94px;
+  }
+  :root[data-sidebar-collapsed] .sidebar-tools.masthead .theme-toggle {
+    right: 4px;
+    bottom: 48px;
   }
 }
 
 @media (min-width: 1051px) and (prefers-reduced-motion: no-preference) {
-  :root[data-sidebar-collapsed] .rail-toggle svg:not(.lucide),
-  :root[data-sidebar-collapsed] .rail-toggle .rail-expand {
-    opacity: 1;
-    scale: 1;
-    rotate: 0deg;
-    translate: 0 0;
-    filter: blur(0px);
+  .dashboard-shell {
+    --rail-motion: 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: grid-template-columns var(--rail-motion);
   }
-
-  :root[data-sidebar-collapsed]
-    .rail-toggle:not(:hover, :focus-visible)
-    .rail-expand {
-    opacity: 0;
-    scale: 0.45;
-    rotate: -35deg;
-    translate: -4px 0;
-    filter: blur(3px);
+  .rail-toggle .rail-collapse {
+    animation: appear 120ms ease-out 100ms backwards;
   }
-
-  :root[data-sidebar-collapsed]
-    .rail-toggle:is(:hover, :focus-visible)
-    svg:not(.lucide) {
-    opacity: 0;
-    scale: 0.45;
-    rotate: 35deg;
-    translate: 4px 0;
-    filter: blur(3px);
-  }
-
-  :root[data-sidebar-collapsed]:not([data-sidebar-settling]) .rail-toggle svg {
+  .sidebar-brand .wordmark {
     transition:
-      opacity 280ms cubic-bezier(0.4, 0, 0.2, 1),
-      filter 280ms cubic-bezier(0.4, 0, 0.2, 1),
-      scale 360ms var(--ease-out),
-      rotate 360ms var(--ease-out),
-      translate 360ms var(--ease-out);
+      clip-path var(--rail-motion),
+      visibility var(--rail-motion);
+  }
+  .dashboard-sidebar :is(nav a, .sidebar-tools, .account-bar) > span {
+    transition:
+      opacity 150ms ease-out 90ms,
+      translate 220ms ease-out 70ms,
+      visibility 0s 70ms;
+  }
+  :root[data-sidebar-collapsed]
+    .dashboard-sidebar
+    :is(nav a, .sidebar-tools, .account-bar)
+    > span {
+    transition:
+      opacity 90ms ease-out,
+      translate 110ms ease-out,
+      visibility 0s 110ms;
+  }
+  .dashboard-sidebar .sidebar-tools.masthead {
+    transition: min-height var(--rail-motion);
+  }
+  .sidebar-tools.masthead .theme-toggle {
+    transition:
+      right var(--rail-motion),
+      bottom var(--rail-motion);
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-sidebar nav a {
     transition:
+      border-radius 280ms var(--ease-out),
       background-color 140ms ease,
       color 140ms ease;
   }

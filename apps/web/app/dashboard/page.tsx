@@ -52,7 +52,7 @@ export default function DashboardPage({
     }
     const next = !root.hasAttribute("data-sidebar-collapsed");
     if (next) {
-      // Suppress the hover crossfade until layout clears stale :hover.
+      // Ignore stale pointer hover while the button moves to the logo.
       root.setAttribute("data-sidebar-settling", "");
       root.setAttribute("data-sidebar-collapsed", "");
       settleFrame.current = requestAnimationFrame(() => {
