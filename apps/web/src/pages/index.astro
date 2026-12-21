@@ -1,47 +1,153 @@
 ---
-import { ArrowDown, ArrowUpRight, SquareTerminal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  SquareTerminal,
+} from "lucide-react";
 import Layout from "../Layout.astro";
 import { AccountLink } from "../../app/account-link";
-import { CommandBlock } from "../../app/copy-command";
+import { AgentTerminal } from "../../app/agent-terminal";
 import { Navigation } from "../../app/navigation";
 import { ProductDemo } from "../../app/sample-report";
-import { StepAccordion } from "../../app/step-accordion";
 import { buttonVariants } from "../../app/ui/button";
 import { ThemeToggle } from "../../app/ui/theme-toggle";
 import { Wordmark } from "../../app/wordmark";
+import { Workflows } from "../../app/workflows";
+import "../../app/landing.css";
 
 // Hydrated a screen ahead, so a part is ready before a visitor reaches it.
 const ahead = { rootMargin: "800px" };
 const repo = "https://github.com/HetulMistry/Stylenome";
 
-const steps = [
+// Every figure below comes from the README's documented limits.
+const glance = [
+  { value: "5,000", unit: "pages", label: "read in one scan, from the sitemap and the site's own links" },
+  { value: "3", unit: "widths", label: "1440, 768 and 390 px, checked on the first four pages" },
+  { value: "0", unit: "telemetry", label: "no account with us, no required cloud API or commercial service" },
+  { value: "Apache 2.0", unit: "", label: "open source, self-hosted and yours to change" },
+];
+
+// The bundled Fixture Studio sample, as the hero report shows it.
+const roles = [
+  { role: "background", hex: "#f4f6fb", source: "body › background-color" },
+  { role: "surface", hex: "#ffffff", source: "article › background-color" },
+  { role: "text", hex: "#18243a", source: "body › color" },
+  { role: "accent", hex: "#294dc4", source: "button › background-color" },
+];
+const scale = [
+  { role: "h1", size: 32 },
+  { role: "h2", size: 24 },
+  { role: "body", size: 16 },
+];
+const spacing = [
+  { step: 8, source: "button › padding" },
+  { step: 16, source: "article › padding" },
+  { step: 24, source: "main › padding" },
+];
+
+const pages = [
+  "/",
+  "/pricing",
+  "/docs/getting-started",
+  "/docs/tokens",
+  "/blog/a-calmer-palette",
+  "/changelog",
+];
+
+const passes = [
   {
-    name: "Render the page",
+    name: "Discover",
     description:
-      "Stylenome opens the bundled sample in an isolated Chromium browser. The page renders locally with external requests blocked.",
-    label: "Sample HTML",
-    example: '<button type="button">Example action</button>',
+      "Reads robots.txt and the sitemap, follows the site's own links and tries paths such as /pricing.",
+    readout: "robots.txt, sitemap.xml, links",
   },
   {
-    name: "Read the styles",
+    name: "Render",
     description:
-      "Stylenome records the colors and typography the browser used for each visible element. Select a value to see its CSS selector.",
-    label: "Computed style",
-    example: "button { background-color: #294dc4; }",
+      "Isolated Chromium runs each page's scripts, scrolls through it, and checks the first four pages at three widths.",
+    readout: "1440, 768 and 390 px",
   },
   {
-    name: "Use the results",
+    name: "Measure",
     description:
-      "Export the sample palette as CSS variables. Run the scan locally to get a screenshot and a JSON file with every observation.",
-    label: "Exported CSS",
-    example: ":root {\n  --observed-color-294dc4: #294dc4;\n}",
+      "Records the computed style of every visible element with the selector it came from. The same page gives the same result.",
+    readout: "button { background-color: #294dc4 }",
+  },
+  {
+    name: "Construct",
+    description:
+      "Groups the measurements into roles, scales and component recipes. A local or free model can add the design brief.",
+    readout: "DESIGN.md, dna.json, brief.json",
   },
 ];
 
-const commands = `bun install
+const pledges = [
+  {
+    name: "Sandboxed rendering",
+    description:
+      "Pages load in a Chromium sandbox with bounded time, transfer and connections.",
+  },
+  {
+    name: "Traceable values",
+    description:
+      "Each token keeps the page and selector it was measured on, so you can check it.",
+  },
+  {
+    name: "AI when you want it",
+    description:
+      "Run Ollama to keep inference on this computer, or turn AI off. The measurements stay the same.",
+  },
+  {
+    name: "Nothing phones home",
+    description:
+      "No telemetry, no sign-up with us and no mandatory cloud service.",
+  },
+];
+
+const workflows = [
+  {
+    name: "Local mode",
+    summary: "Web app and dashboard, no database",
+    description:
+      "Scan studio, dashboard, accounts, library and mashups, saved as files under ./data. Open 127.0.0.1:3000 when it starts.",
+    command: `bun install
+bun run playwright install chromium
+bun run dev:local`,
+    guide: repo + "#try-it-without-a-database",
+  },
+  {
+    name: "Standalone CLI",
+    summary: "Scans, text and motion from a terminal",
+    description:
+      "Run the bundled sample offline, scrape the text of a whole site or rebuild its motion. Results land in the folder you choose.",
+    command: `bun install
 bun run playwright install chromium
 bun run build:cli
-node apps/cli/dist/index.js scan --out ./data`;
+node apps/cli/dist/index.js scan --out ./data`,
+    guide: repo + "#all-text-of-a-whole-website",
+  },
+  {
+    name: "Self-hosted stack",
+    summary: "API, PostgreSQL queue and worker",
+    description:
+      "Docker Compose runs the migrations, API, isolated worker and web gateway, with every port bound to loopback. Set POSTGRES_PASSWORD in .env first.",
+    command: `bun install
+cp .env.example .env
+docker compose up -d --build`,
+    guide: repo + "#self-host",
+  },
+];
+
+// The hero spectrum's stops, fanned out like a swatch deck.
+const blades = [
+  "#2964ff",
+  "#5942ff",
+  "#913aff",
+  "#d833cf",
+  "#ff386d",
+  "#ff6034",
+  "#ffad28",
+];
 ---
 
 <Layout title="Stylenome - Website design extraction">
@@ -99,39 +205,430 @@ node apps/cli/dist/index.js scan --out ./data`;
         </div>
       </div>
     </ProductDemo>
-    <section id="how-it-works" class="info">
-      <div>
-        <h2>How it works</h2>
-        <p class="steps-intro">
-          Follow a button’s color from the sample page to a CSS variable.
+    <section class="glance" aria-label="Stylenome at a glance">
+      <dl>
+        {
+          glance.map(({ value, unit, label }) => (
+            <div>
+              <dt>
+                <span class="fact-value">{value}</span>
+                {unit && <span class="fact-unit">{unit}</span>}
+              </dt>
+              <dd>{label}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section id="genome" class="band" aria-labelledby="genome-title">
+      <div class="band-head">
+        <h2 id="genome-title">One scan, the whole design system</h2>
+        <p>
+          Stylenome reads a site the way the browser renders it, then writes
+          down every design decision it finds, with the CSS that proves it.
         </p>
       </div>
-      <StepAccordion client:visible={ahead} steps={steps} />
+
+      <div class="bento">
+        <article data-pointer class="cell cell-dna">
+          <div class="cell-copy">
+            <h3>Design DNA</h3>
+            <p>
+              Color roles, type scales, spacing, shape, component recipes and
+              interaction states in one file your team and your agents can
+              read.
+            </p>
+          </div>
+          <div class="doc" aria-hidden="true">
+            <div class="doc-tabs">
+              <span data-active>DESIGN.md</span>
+              <span>CLAUDE.md</span>
+              <span>AGENTS.md</span>
+            </div>
+            <div class="doc-body">
+              <div class="doc-section">
+                <p class="doc-heading">## Color</p>
+                <ul class="doc-roles">
+                  {
+                    roles.map(({ role, hex, source }) => (
+                      <li>
+                        <span class="chip" style={`--chip: ${hex}`} />
+                        <span class="doc-role">{role}</span>
+                        <code>{hex}</code>
+                        <span class="trace">{source}</span>
+                      </li>
+                    ))
+                  }
+                </ul>
+              </div>
+              <div class="doc-columns">
+                <div class="doc-section">
+                  <p class="doc-heading">## Typography</p>
+                  <ul class="doc-scale">
+                    {
+                      scale.map(({ role, size }) => (
+                        <li>
+                          <span style={`font-size: ${size}px`}>Aa</span>
+                          <code>{role}</code>
+                          <code>{size}px</code>
+                        </li>
+                      ))
+                    }
+                  </ul>
+                </div>
+                <div class="doc-section">
+                  <p class="doc-heading">## Spacing and shape</p>
+                  <ul class="doc-spacing">
+                    {
+                      spacing.map(({ step, source }) => (
+                        <li>
+                          <span style={`width: ${step * 4}px`} />
+                          <code>{step}px</code>
+                          <span class="trace">{source}</span>
+                        </li>
+                      ))
+                    }
+                  </ul>
+                  <div class="doc-shape">
+                    <span class="doc-radius" />
+                    <code>radius-card 8px</code>
+                    <code>container 720px</code>
+                  </div>
+                </div>
+              </div>
+              <div class="doc-section">
+                <p class="doc-heading">## Components</p>
+                <div class="recipe">
+                  <div class="recipe-preview">
+                    <span class="recipe-button">Example action</span>
+                  </div>
+                  <dl class="recipe-spec">
+                    <div><dt>button</dt><dd>#ffffff on #294dc4</dd></div>
+                    <div><dt>padding</dt><dd>8px 16px</dd></div>
+                    <div><dt>transition</dt><dd>background-color 150ms ease</dd></div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article data-pointer class="cell cell-motion">
+          <div class="cell-copy">
+            <h3>Rebuilt motion</h3>
+            <p>
+              Records animations, transitions and scripted changes on scroll,
+              hover, focus and click, then rebuilds them with no dependencies.
+            </p>
+          </div>
+          <button type="button" class="curve" title="Try another easing curve">
+            <svg viewBox="0 0 200 120" fill="none" aria-hidden="true">
+              <path class="curve-grid" d="M0 110H200M0 10H200" />
+              <path class="curve-line" d="M10 110C55 100 55 10 190 10" />
+              <circle class="curve-start" cx="10" cy="110" r="3" />
+              <circle class="curve-end" cx="190" cy="10" r="3" />
+              <circle class="curve-dot" r="6" />
+            </svg>
+            <span class="sr-only">Try another easing curve. </span>
+            <code>button › background-color 150ms <span aria-live="polite">ease</span></code>
+          </button>
+          <ul class="files" aria-label="Motion output files">
+            <li>replay.html</li>
+            <li>motion.css</li>
+            <li>motion.js</li>
+          </ul>
+        </article>
+
+        <article data-pointer class="cell cell-text">
+          <div class="cell-copy">
+            <h3>Full-site text</h3>
+            <p>
+              Every page's words as Markdown, including closed panels, tabs
+              and load-more lists.
+            </p>
+          </div>
+          <ol class="crawl" aria-hidden="true">
+            {
+              pages.map((page, index) => (
+                <li style={`--i: ${index}`}>
+                  <span>{page}</span>
+                  <code>.md</code>
+                </li>
+              ))
+            }
+          </ol>
+          <p class="cell-meta">
+            Saved as <code>CONTENT.md</code>, up to 5,000 pages
+          </p>
+        </article>
+
+        <article data-pointer class="cell cell-drift">
+          <div class="cell-copy">
+            <h3>Token drift</h3>
+            <p>
+              Compare two scans and see which tokens moved, and where. No AI,
+              the same answer every time.
+            </p>
+          </div>
+          <ul class="drift" aria-hidden="true">
+            <li>
+              <span class="chip" style="--chip: #294dc4" />
+              <span class="chip" style="--chip: #2f5fe0" />
+              <code>accent</code>
+              <span class="delta">moved</span>
+            </li>
+            <li>
+              <span class="drift-radius" style="--r: 8px" />
+              <span class="drift-radius" style="--r: 14px" />
+              <code>radius-card</code>
+              <span class="delta">8 → 14px</span>
+            </li>
+            <li>
+              <span class="drift-text">Aa</span>
+              <span class="drift-text">Aa</span>
+              <code>text-body</code>
+              <span class="delta same">unchanged</span>
+            </li>
+          </ul>
+        </article>
+
+        <article data-pointer class="cell cell-mixdemo">
+          <div class="cell-copy">
+            <h3>Mashups</h3>
+            <p>
+              Take color from one site, type from another and motion from a
+              third, then save it as a new design.
+            </p>
+          </div>
+          <div class="mixdemo" aria-hidden="true">
+            <div class="mixdemo-row">
+              <code>color</code>
+              <span class="mixdemo-swatches">
+                <span class="chip" style="--chip: #18243a" />
+                <span class="chip" style="--chip: #294dc4" />
+                <span class="chip" style="--chip: #f4f6fb" />
+              </span>
+              <span class="mixdemo-source">fixture.test</span>
+            </div>
+            <div class="mixdemo-row">
+              <code>type</code>
+              <span class="mixdemo-type">Georgia</span>
+              <span class="mixdemo-source">fieldnotes.test</span>
+            </div>
+            <div class="mixdemo-row">
+              <code>motion</code>
+              <span class="mixdemo-type mono">240ms ease-out</span>
+              <span class="mixdemo-source">atlas.test</span>
+            </div>
+          </div>
+        </article>
+
+        <article data-pointer class="cell cell-kit">
+          <div class="cell-copy">
+            <h3>Brand kit</h3>
+            <p>
+              Download DTCG tokens, CSS variables, a source manifest and
+              rendered crops of logos and images in one ZIP.
+            </p>
+          </div>
+          <ul class="kit" aria-hidden="true">
+            <li><code>tokens.json</code><span>DTCG</span></li>
+            <li><code>tokens.css</code><span>custom properties</span></li>
+            <li><code>manifest.json</code><span>page sources</span></li>
+            <li><code>crops/</code><span>rendered PNG</span></li>
+          </ul>
+        </article>
+      </div>
     </section>
-    <section id="self-host" class="info">
-      <h2>Run it locally</h2>
-      <div>
+
+    <section id="agents" class="band agents" aria-labelledby="agents-title">
+      <div class="agents-copy">
+        <h2 id="agents-title">
+          Give your coding agent the design, not a screenshot
+        </h2>
         <p>
-          Use Node.js 24 LTS and Bun 1.4.5 in a local clone of Stylenome.
-          Copy the commands below to run the bundled sample offline with the
-          CLI. It saves the results in <code>./data</code>. To scan a public
-          page, run <code>bun run dev:local</code> and open{" "}
-          <a href="/scan">Scan a website</a>.
+          Every shared design has its own MCP server. Your agent asks for the
+          tokens it needs, builds the screen, then runs{" "}
+          <code>check_css</code> to catch every color and size that is not in
+          the design.
         </p>
-        <CommandBlock
-          client:visible={ahead}
-          command={commands}
-        />
-        <a class="text-link" href={repo + "#run-locally"}>
-          Full setup guide <ArrowUpRight />
+        <div class="install">
+          <code>claude mcp add --transport http stylenome &lt;share link&gt;</code>
+        </div>
+        <ul class="tools" aria-label="MCP tools">
+          <li>get_design_overview</li>
+          <li>get_tokens</li>
+          <li>get_design_brief</li>
+          <li>check_css</li>
+          <li>plan_screen</li>
+        </ul>
+        <p class="agents-note">
+          The link points at your machine, so only programs on this computer,
+          like Claude Code or Cursor, can reach it.
+        </p>
+      </div>
+      <AgentTerminal client:visible={ahead} />
+    </section>
+
+    <section id="how-it-works" class="band" aria-labelledby="how-title">
+      <div class="band-head">
+        <h2 id="how-title">How it works</h2>
+        <p>From a URL to a design file in four passes.</p>
+      </div>
+      <ol class="passes">
+        {
+          passes.map(({ name, description, readout }, index) => (
+            <li style={`--n: ${index}`}>
+              <span class="pass-node" aria-hidden="true">
+                0{index + 1}
+              </span>
+              <h3>{name}</h3>
+              <p>{description}</p>
+              <code class="pass-readout">{readout}</code>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section id="local" class="band local" aria-labelledby="local-title">
+      <div class="local-copy">
+        <h2 id="local-title">Runs on your machine and stays there</h2>
+        <p>
+          Stylenome is a tool you own, not a service you rent. Scans, accounts
+          and saved designs live in a folder on your disk.
+        </p>
+        <dl class="spec" aria-label="Local mode defaults">
+          <div><dt>web</dt><dd>127.0.0.1:3000</dd></div>
+          <div><dt>api</dt><dd>127.0.0.1:4000</dd></div>
+          <div><dt>storage</dt><dd>./data</dd></div>
+          <div><dt>telemetry</dt><dd>none</dd></div>
+        </dl>
+      </div>
+      <ul class="pledges">
+        {
+          pledges.map(({ name, description }) => (
+            <li>
+              <h3>{name}</h3>
+              <p>{description}</p>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section id="self-host" class="band" aria-labelledby="self-host-title">
+      <div class="band-head">
+        <h2 id="self-host-title">Run it your way</h2>
+        <p>
+          Use Node.js 24 LTS and Bun 1.4.5 in a local clone. Pick a setup and
+          copy its commands.
+        </p>
+      </div>
+      <Workflows client:visible={ahead} workflows={workflows} />
+    </section>
+
+    <section data-pointer class="closing" aria-labelledby="closing-title">
+      <button type="button" class="fan" aria-label="Change palette" title="Deal another palette">
+        {
+          blades.map((color, index) => (
+            <span style={`--blade: ${color}; --i: ${index - 3}`} />
+          ))
+        }
+      </button>
+      <h2 id="closing-title">Read any website like source code</h2>
+      <p>Free, open source and running on your own machine in minutes.</p>
+      <div class="actions">
+        <a href="/scan" class={buttonVariants()}>
+          Scan a website
+        </a>
+        <a href={repo} class={buttonVariants({ variant: "outline" })}>
+          Star on GitHub <ArrowUpRight />
         </a>
       </div>
     </section>
   </main>
-  <footer class="wrap">
-    <Wordmark />
-    <a href={repo + "/blob/main/LICENSE"}>Apache 2.0</a>
-    <a href={repo + "/blob/main/ROADMAP.md"}>Roadmap</a>
-    <a href={repo}>GitHub</a>
+  <footer class="wrap site-footer">
+    <div class="footer-brand">
+      <Wordmark />
+      <p>Website design extraction you can run and read yourself.</p>
+    </div>
+    <nav aria-label="Footer" class="footer-links">
+      <div>
+        <h2>Product</h2>
+        <a href="/scan">Scan a website</a>
+        <a href="#sample">Sample report</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#agents">MCP server</a>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <a href={repo + "#readme"}>Docs</a>
+        <a href={repo + "/blob/main/ROADMAP.md"}>Roadmap</a>
+        <a href={repo + "/blob/main/LICENSE"}>Apache 2.0</a>
+        <a href={repo}>GitHub</a>
+      </div>
+    </nav>
   </footer>
+  <script>
+    const curve = document.querySelector<HTMLButtonElement>(".curve")!;
+    const line = curve.querySelector(".curve-line")!;
+    const dot = curve.querySelector<SVGCircleElement>(".curve-dot")!;
+    const easings = [
+      ["ease", line.getAttribute("d")!],
+      ["ease-in", "M10 110C85.6 110 190 10 190 10"],
+      ["ease-out", "M10 110C10 110 114.4 10 190 10"],
+      ["ease-in-out", "M10 110C85.6 110 114.4 10 190 10"],
+      ["linear", "M10 110L190 10"],
+    ] as const;
+    let easing = 0;
+    curve.addEventListener("click", () => {
+      easing = (easing + 1) % easings.length;
+      const [name, path] = easings[easing]!;
+      line.setAttribute("d", path);
+      dot.style.animation = "none";
+      dot.style.offsetPath = `path("${path}")`;
+      curve.querySelector("code span")!.textContent = name;
+      if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+        dot.animate({ offsetDistance: ["0%", "100%"] }, 650);
+      }
+    });
+
+    const fan = document.querySelector<HTMLButtonElement>(".fan")!;
+    const palettes = [
+      ["Spectrum", "none"],
+      ["Tide pool", "hue-rotate(155deg)"],
+      ["Citrus", "hue-rotate(65deg)"],
+      ["Printer out of ink", "grayscale(1)"],
+    ] as const;
+    let palette = 0;
+    fan.addEventListener("click", () => {
+      palette = (palette + 1) % palettes.length;
+      const [name, filter] = palettes[palette]!;
+      fan.title = name;
+      fan.setAttribute("aria-label", `Change palette. ${name}`);
+      fan.style.setProperty("--palette", filter);
+    });
+
+    // Pointer position for the spotlight, the card tilt and the swatch fan.
+    // CSS decides what uses it, and ignores it under reduced motion.
+    const fine = matchMedia("(hover: hover) and (pointer: fine)");
+    for (const el of document.querySelectorAll<HTMLElement>("[data-pointer]")) {
+      el.addEventListener("pointermove", (event) => {
+        if (!fine.matches) return;
+        const box = el.getBoundingClientRect();
+        const x = (event.clientX - box.left) / box.width;
+        const y = (event.clientY - box.top) / box.height;
+        el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+        el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+        el.style.setProperty("--px", (x - 0.5).toFixed(3));
+        el.style.setProperty("--py", (y - 0.5).toFixed(3));
+      });
+      el.addEventListener("pointerleave", () => {
+        el.style.setProperty("--px", "0");
+        el.style.setProperty("--py", "0");
+      });
+    }
+  </script>
 </Layout>

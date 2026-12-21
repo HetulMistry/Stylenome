@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { buttonVariants } from "./ui/button";
 
-export function CommandBlock({ command }: { command: string }) {
+export function CommandBlock({
+  command,
+  label = "Terminal",
+}: {
+  command: string;
+  label?: string;
+}) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -24,31 +30,34 @@ export function CommandBlock({ command }: { command: string }) {
 
   return (
     <div className="command">
+      <div className="command-bar">
+        <span>{label}</span>
+        <button
+          type="button"
+          className={buttonVariants({
+            variant: "outline",
+            size: "sm",
+            className: "command-copy",
+          })}
+          onClick={copy}
+        >
+          {state === "copied" ? (
+            <Check aria-hidden="true" />
+          ) : (
+            <Copy aria-hidden="true" />
+          )}
+          <span aria-live="polite">
+            {state === "copied"
+              ? "Copied"
+              : state === "failed"
+                ? "Copy failed"
+                : "Copy commands"}
+          </span>
+        </button>
+      </div>
       <pre>
         <code>{command}</code>
       </pre>
-      <button
-        type="button"
-        className={buttonVariants({
-          variant: "outline",
-          size: "sm",
-          className: "command-copy",
-        })}
-        onClick={copy}
-      >
-        {state === "copied" ? (
-          <Check aria-hidden="true" />
-        ) : (
-          <Copy aria-hidden="true" />
-        )}
-        <span aria-live="polite">
-          {state === "copied"
-            ? "Copied"
-            : state === "failed"
-              ? "Copy failed"
-              : "Copy commands"}
-        </span>
-      </button>
     </div>
   );
 }
