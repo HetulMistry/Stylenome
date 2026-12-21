@@ -9,8 +9,8 @@ vi.mock("@stylenome/browser", () => ({
   ) =>
     run(
       {
-        on: vi.fn(),
         newPage: async () => ({
+          on: vi.fn(),
           href: "",
           url() {
             return this.href;

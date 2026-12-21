@@ -1,5 +1,21 @@
-import { expect, it } from "vitest";
-import { median } from "../../packages/dna/src/median.js";
+import { expect, it, vi } from "vitest";
+import { median, medianBackend } from "../../packages/dna/src/median.js";
+
+it("only dispatches eligible samples to an explicitly enabled kernel", () => {
+  try {
+    vi.stubEnv("STYLENOME_WASM", "0");
+    expect(medianBackend(512)).toBe("typescript");
+    vi.stubEnv("STYLENOME_WASM", "1");
+    expect([511, 512, 65536, 65537].map(medianBackend)).toEqual([
+      "typescript",
+      "wasm",
+      "wasm",
+      "typescript",
+    ]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
 
 it.each([0, 1, 10, 511, 512, 513, 65536, 65537])(
   "preserves upper median for %i samples",
