@@ -15,6 +15,8 @@ import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
 import { BrandCapture } from "./brand.js";
+import { internStrings } from "./intern.js";
+import { readInOrder } from "./lanes.js";
 import { readThemes } from "./themes.js";
 import { discover, visit } from "./visit.js";
 import type { Page } from "./visit.js";
@@ -27,6 +29,8 @@ const narrowViewports = [
 ];
 // Pages read at every width. The rest are read at desktop width only.
 const responsivePages = 4;
+/** Pages read at once after the detailed ones, as many as the text crawl opens. */
+export const sitePagesAtOnce = 3;
 const elementLimit = 1500;
 const cssLimit = 3_000_000;
 
@@ -34,9 +38,39 @@ export type { SiteProgress };
 export interface SiteScanOptions {
   url: string;
   maxPages?: number;
+  /** Pages open at the same time. The result does not depend on it. */
+  pagesAtOnce?: number;
   progress?: (progress: SiteProgress) => void;
   signal?: AbortSignal;
   resolve?: typeof resolvePublicDestination;
+}
+
+interface Sheet {
+  url: string;
+  text?: string;
+}
+interface Lane {
+  page: Page;
+  crashed: boolean;
+  /** Stylesheets the current page asked for, in that order. */
+  sheets: Sheet[];
+  loading: Promise<void>[];
+}
+interface Reading {
+  path: string;
+  captures: PageCapture[];
+  sheets: Sheet[];
+}
+
+/** Waits for all of them, but no longer than `ms`. */
+async function settled(work: Promise<void>[], ms: number) {
+  if (!work.length) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((done) => {
+    timer = setTimeout(done, ms);
+  });
+  await Promise.race([Promise.all(work), late]);
+  clearTimeout(timer);
 }
 
 const screenshot = async (page: Page) => {
@@ -64,6 +98,7 @@ const screenshot = async (page: Page) => {
 export async function scanSite({
   url,
   maxPages = maxSitePages,
+  pagesAtOnce = sitePagesAtOnce,
   progress = () => {},
   signal,
   resolve,
@@ -86,18 +121,51 @@ export async function scanSite({
       await watchContent(context);
       const sheets = new Map<string, string>();
       let cssLength = 0;
-      context.on("response", (response) => {
-        if (response.request().resourceType() !== "stylesheet") return;
-        void response
-          .text()
-          .then((text) => {
-            if (sheets.has(response.url()) || cssLength > cssLimit) return;
-            sheets.set(response.url(), text);
-            cssLength += text.length;
-          })
-          .catch(() => {});
-      });
-      const page = await context.newPage();
+      const keepSheets = (found: Sheet[]) => {
+        for (const { url, text } of found) {
+          if (text === undefined || sheets.has(url) || cssLength > cssLimit)
+            continue;
+          sheets.set(url, text);
+          cssLength += text.length;
+        }
+      };
+      /** Opens a lane, or gives one whose page crashed a new page. */
+      const openLane = async (crashed?: Lane): Promise<Lane> => {
+        const page = await context.newPage();
+        const lane = crashed ?? {
+          page,
+          crashed: false,
+          sheets: [],
+          loading: [],
+        };
+        Object.assign(lane, { page, crashed: false });
+        page.on("crash", () => {
+          lane.crashed = true;
+        });
+        page.on("response", (response) => {
+          const url = response.url();
+          if (
+            response.request().resourceType() !== "stylesheet" ||
+            sheets.has(url) ||
+            cssLength > cssLimit
+          )
+            return;
+          const sheet: Sheet = { url };
+          lane.sheets.push(sheet);
+          lane.loading.push(
+            response.text().then(
+              (text) => {
+                sheet.text = text;
+              },
+              () => {},
+            ),
+          );
+        });
+        return lane;
+      };
+      const lanes = [await openLane()];
+      const { page } = lanes[0]!;
+      const intern = internStrings();
       let inlineLength = 0;
 
       progress({ step: "Opening the website", scanned: 0, total: limit });
@@ -172,9 +240,13 @@ export async function scanSite({
           ...(analysis ? { phase: "analysis" as const } : {}),
         });
 
-      const read = async (path: string) => {
-        visited.add(path);
-        const detailed = samples.length < responsivePages;
+      /** Reads the page a lane has open. `ordinal` counts the pages taken so far. */
+      const read = async (
+        { page, ...lane }: Lane,
+        path: string,
+        ordinal: number,
+        detailed: boolean,
+      ): Promise<Reading> => {
         const captures: PageCapture[] = [];
         for (const viewport of detailed
           ? [desktop, ...narrowViewports]
@@ -183,15 +255,13 @@ export async function scanSite({
           await page.setViewportSize(viewport);
           if (viewport !== desktop) await page.waitForTimeout(500);
           // Keep the original detail for 30 pages, then taper memory use.
-          const count = Math.ceil(
-            (elementLimit * 30) / Math.max(30, samples.length + 1),
+          const count = Math.ceil((elementLimit * 30) / Math.max(30, ordinal));
+          const capture = await page.evaluate(
+            collectPage,
+            detailed ? { limit: count } : count,
           );
-          captures.push(
-            await page.evaluate(
-              collectPage,
-              detailed ? { limit: count } : count,
-            ),
-          );
+          intern(capture.elements);
+          captures.push(capture);
           if (detailed && viewport === desktop)
             await brand
               .read(page, path)
@@ -207,9 +277,10 @@ export async function scanSite({
           }
         }
         await page.setViewportSize(desktop);
-        samples.push({ path, captures });
+        await settled(lane.loading, 2_000);
 
         if (detailed) {
+          keepSheets(lane.sheets);
           report("Comparing themes on " + path);
           try {
             const probe = await readThemes(
@@ -220,11 +291,17 @@ export async function scanSite({
               cancellation,
             );
             themes.pages.push(probe.result);
-            if (samples.length === 1) dark = probe.dark;
+            if (samples.length === 0) dark = probe.dark;
           } catch {
             cancellation.throwIfAborted();
           }
         }
+        return { path, captures, sheets: lane.sheets };
+      };
+      const keep = ({ path, captures, sheets: found }: Reading) => {
+        visited.add(path);
+        keepSheets(found);
+        samples.push({ path, captures });
         for (const capture of captures) {
           extra.push(...accept(capture.links));
           capture.links = [];
@@ -236,40 +313,68 @@ export async function scanSite({
         }
       };
 
-      await read(pagePath(start));
+      let taken = 1;
+      keep(await read(lanes[0]!, pagePath(start), taken, true));
 
       // Real pages first, then links found on the way, then conventional paths.
       let attempts = 0;
-      while (samples.length < limit && attempts < limit * 3) {
-        if (Date.now() >= stopReading || budgetSpent()) break;
-        let next = queue.shift() ?? extra.shift();
-        const guessed = !next;
-        while (!next && guesses.length) next = accept([guesses.shift()!])[0];
-        if (!next) break;
-        if (visited.has(pagePath(next))) continue;
-        attempts++;
-        report("Reading " + pagePath(next));
-        try {
-          const { status: response } = await visit(page, next.href, 15_000);
-          const landed = contentPage(page.url(), origin);
-          if (response < 200 || response >= 300 || !landed) {
-            if (guessed) known.delete(pagePath(next));
-            else failed++;
-            continue;
-          }
-          // Two addresses that redirect to one page count once.
-          if (
-            pagePath(landed) !== pagePath(next) &&
-            visited.has(pagePath(landed))
-          )
-            continue;
-          visited.add(pagePath(next));
-          await read(pagePath(landed));
-        } catch {
-          cancellation.throwIfAborted();
-          if (guessed) known.delete(pagePath(next));
-          else failed++;
-        }
+      const readUntil = (goal: number, detailed: boolean) =>
+        readInOrder({
+          lanes,
+          next: (pending) => {
+            while (samples.length + pending < goal && attempts < limit * 3) {
+              if (Date.now() >= stopReading || budgetSpent()) return;
+              let url = queue.shift() ?? extra.shift();
+              const guessed = !url;
+              // Links on the pages still being read come before guesses.
+              if (guessed && pending) return;
+              while (!url && guesses.length)
+                url = accept([guesses.shift()!])[0];
+              if (!url) return;
+              if (visited.has(pagePath(url))) continue;
+              attempts++;
+              report("Reading " + pagePath(url));
+              return { url, guessed, ordinal: ++taken };
+            }
+            return;
+          },
+          read: async (lane, { url, ordinal }) => {
+            if (lane.crashed) {
+              await lane.page.close().catch(() => {});
+              await openLane(lane);
+            }
+            lane.sheets = [];
+            lane.loading = [];
+            const { status } = await visit(lane.page, url.href, 15_000);
+            const landed = contentPage(lane.page.url(), origin);
+            if (status < 200 || status >= 300 || !landed) return "refused";
+            // Two addresses that redirect to one page count once.
+            const path = pagePath(landed);
+            if (path !== pagePath(url) && visited.has(path)) return "repeated";
+            return read(lane, path, ordinal, detailed);
+          },
+          commit: ({ url, guessed }, result) => {
+            cancellation.throwIfAborted();
+            if (result.status === "rejected" || result.value === "refused") {
+              if (guessed) known.delete(pagePath(url));
+              else failed++;
+              return;
+            }
+            // A page taken earlier may have redirected here in the meantime.
+            const repeated =
+              result.value === "repeated" || visited.has(result.value.path);
+            visited.add(pagePath(url));
+            if (!repeated) keep(result.value as Reading);
+          },
+        });
+
+      // Detailed pages change the viewport and color scheme and fill the brand
+      // kit, so they are read one after the other.
+      await readUntil(Math.min(limit, responsivePages), true);
+      if (samples.length < limit) {
+        const wanted = Math.min(Math.max(1, pagesAtOnce), 4, limit);
+        while (lanes.length < wanted) lanes.push(await openLane());
+        await readUntil(limit, false);
       }
 
       report("Building the design system", true);

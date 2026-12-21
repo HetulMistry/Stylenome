@@ -4,6 +4,7 @@ import {
   watchContent,
   withPublicSite,
 } from "@stylenome/browser";
+import type { SharedBrowser } from "@stylenome/browser";
 import { fixtureUrl, viewport } from "@stylenome/contracts";
 import { DomainError } from "@stylenome/errors";
 import { resolveFixture } from "@stylenome/crawler";
@@ -15,6 +16,7 @@ import type { StorageProvider } from "@stylenome/storage";
 import { visit } from "./visit.js";
 
 export { chromiumExecutable };
+export { SharedBrowser } from "@stylenome/browser";
 export { cssExport, jsonExport };
 export { resolveFixture };
 
@@ -27,12 +29,14 @@ interface ScanOptions {
   storage: StorageProvider;
   progress?: (stage: "rendering" | "extracting" | "analyzing") => Promise<void>;
   signal?: AbortSignal;
+  /** The browser of a long-lived process, for fixture scans. */
+  browser?: SharedBrowser;
 }
 
 export async function scanFixture(options: ScanOptions) {
   const fixture = resolveFixture(options.url);
   return runScan(options, "fixture-design-observations", (render, signal) =>
-    withFixturePage(fixture, render, signal),
+    withFixturePage(fixture, render, signal, options.browser),
   );
 }
 

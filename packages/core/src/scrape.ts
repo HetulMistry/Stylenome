@@ -3,6 +3,7 @@
  * from the sitemap or a same-site link is visited, within robots.txt and fixed
  * bounds. What could not be read is listed in the report, never dropped silently.
  */
+import { createHash } from "node:crypto";
 import { expandPage, watchContent, withPublicSite } from "@stylenome/browser";
 import { extractPage, mergeExtractions } from "@stylenome/crawler";
 import type { Extraction, ScrapedPage } from "@stylenome/crawler";
@@ -178,7 +179,10 @@ export async function scrapeSite({
         const content = mergeExtractions(before, after);
         for (const link of content.links) add(link.href);
         // A made-up address that answers with a page already read is no page.
-        const body = content.lines.join("\n");
+        // Its digest is enough, so the crawl does not keep the text of every page.
+        const body = createHash("sha256")
+          .update(content.lines.join("\n"))
+          .digest("base64");
         if (guess && bodies.has(body)) return;
         bodies.add(body);
         const scraped = { ...content, url: final.href, status };
