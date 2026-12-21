@@ -68,22 +68,30 @@ export async function withFixturePage<T>(
  * Opens a browser for reading a whole public site. Page scripts run, so every
  * route around the filtering proxy is closed: Chromium resolves no names of its
  * own, UDP transports are removed, and only GET requests leave the page.
+ * `gateway` names a filtering proxy outside this process, for a worker whose
+ * network has no other way out. That proxy then keeps the budget.
  */
 export async function withPublicSite<T>(
   use: (context: BrowserContext, budgetSpent: () => boolean) => Promise<T>,
   signal: AbortSignal,
   resolve = resolvePublicDestination,
-  { maxBytes = 300 * 1024 * 1024, maxConnections = 5_000 } = {},
+  {
+    maxBytes = 300 * 1024 * 1024,
+    maxConnections = 5_000,
+    gateway,
+  }: { maxBytes?: number; maxConnections?: number; gateway?: string } = {},
 ): Promise<T> {
   signal.throwIfAborted();
-  const proxy = await openEgressProxy({ resolve, maxBytes, maxConnections });
+  const proxy = gateway
+    ? { url: gateway, budgetSpent: () => false, close: async () => {} }
+    : await openEgressProxy({ resolve, maxBytes, maxConnections });
   try {
     const browser = await chromium.launch({
       chromiumSandbox: true,
       timeout: 15_000,
       proxy: { server: proxy.url, bypass: "<-loopback>" },
       args: [
-        "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
+        `--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE ${new URL(proxy.url).hostname}`,
         "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
         "--disable-quic",
       ],
