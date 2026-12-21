@@ -1,0 +1,78 @@
+# Verifies the network isolation of the worker with controlled hosts only.
+# Run it through `bun run verify:isolation`. It is never part of a deployment.
+
+x-helper: &helper
+  image: stylenome-isolation-worker
+  pull_policy: never
+  cap_drop: [ALL]
+  depends_on: {}
+
+x-health: &health
+  interval: 1s
+  timeout: 2s
+  retries: 30
+
+services:
+  # The deployed worker definition, joined to the network of the gateway.
+  worker:
+    image: stylenome-isolation-worker
+    networks: [backend, crawl]
+    # Lets Chromium create its own sandbox. See docs/deployment/isolation.md.
+    security_opt: ["seccomp=unconfined"]
+
+  # The filtering proxy, with the policy that local mode uses. It can reach the
+  # canary, so only that policy keeps a page away from it.
+  egress:
+    <<: *helper
+    command: ["node", "/app/tests/isolation/egress.mjs"]
+    networks: [crawl, public, private]
+    depends_on:
+      canary:
+        condition: service_healthy
+    healthcheck:
+      <<: *health
+      test:
+        ["CMD", "node", "/app/tests/isolation/healthy.mjs", "127.0.0.1", "8888"]
+
+  # A hostile website on an address that counts as public.
+  site:
+    <<: *helper
+    command: ["node", "/app/tests/isolation/site.mjs"]
+    networks:
+      public:
+        ipv4_address: 11.77.0.10
+        aliases: [site.example.test]
+    healthcheck:
+      <<: *health
+      test:
+        ["CMD", "node", "/app/tests/isolation/healthy.mjs", "127.0.0.1", "80"]
+
+  # Stands for a private service. It shares a network with the worker, like
+  # PostgreSQL does, and another one with the proxy.
+  canary:
+    <<: *helper
+    command: ["node", "/app/tests/isolation/canary.mjs"]
+    networks:
+      backend:
+        aliases: [canary.example.test]
+      private:
+        ipv4_address: 10.77.0.10
+        aliases: [canary.example.test]
+    healthcheck:
+      <<: *health
+      test:
+        ["CMD", "node", "/app/tests/isolation/healthy.mjs", "127.0.0.1", "80"]
+
+networks:
+  crawl:
+    internal: true
+  # Internal, so nothing leaves this computer. The range is a public one, which
+  # lets the real address policy run without a test exception.
+  public:
+    internal: true
+    ipam:
+      config: [{ subnet: 11.77.0.0/24 }]
+  private:
+    internal: true
+    ipam:
+      config: [{ subnet: 10.77.0.0/24 }]

@@ -46,6 +46,7 @@ jobs:
       - run: bun run test:integration
       - run: bun run test:e2e
       - run: docker compose config --quiet
+      - run: bun run verify:isolation
 
       - name: Verify the private stack
         run: |

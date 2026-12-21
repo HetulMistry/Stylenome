@@ -34,6 +34,7 @@
     "infra:up": "docker compose -f compose.dev.yml up -d --wait",
     "infra:down": "docker compose -f compose.dev.yml down",
     "clean": "node scripts/clean.mjs",
+    "verify:isolation": "node scripts/verify-isolation.mjs",
     "benchmark": "node benchmarks/fixture.mjs"
   },
   "lint-staged": {
