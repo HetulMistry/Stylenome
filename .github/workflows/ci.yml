@@ -37,6 +37,8 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: bun run build:wasm
       - run: STYLENOME_WASM=1 bun run vitest run tests/unit/median.test.ts
+      - name: Compare Rust WASM and TypeScript spacing medians
+        run: node benchmarks/wasm.mjs >> "$GITHUB_STEP_SUMMARY"
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run playwright install --with-deps chromium

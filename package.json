@@ -13,6 +13,7 @@
     "setup": "node scripts/setup.mjs",
     "dev": "turbo watch dev",
     "dev:local": "turbo run dev:local",
+    "dev:wasm": "bun run build:wasm && STYLENOME_WASM=1 bun run dev:local",
     "build:wasm": "bun run --cwd packages/dna build:wasm",
     "build:services": "turbo run build --filter=./apps/api --filter=./apps/worker --filter=./apps/cli",
     "build": "turbo run build",
@@ -35,7 +36,12 @@
     "infra:down": "docker compose -f compose.dev.yml down",
     "clean": "node scripts/clean.mjs",
     "verify:isolation": "node scripts/verify-isolation.mjs",
-    "benchmark": "node benchmarks/fixture.mjs"
+    "benchmark": "node benchmarks/fixture.mjs",
+    "benchmark:wasm": "bun run build:wasm && node benchmarks/wasm.mjs",
+    "benchmark:crawl": "node benchmarks/crawl.mjs",
+    "benchmark:browser": "node benchmarks/browser.mjs",
+    "benchmark:web": "node benchmarks/web.mjs",
+    "benchmark:state": "node benchmarks/shared-state.mjs"
   },
   "lint-staged": {
     "*.{js,mjs,ts,tsx}": [
