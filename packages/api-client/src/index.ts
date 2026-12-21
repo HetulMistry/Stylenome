@@ -14,7 +14,7 @@ export {
   contrastWarnings,
   shiftedColor,
 } from "@stylenome/design-schema";
-export { maxSitePages } from "@stylenome/contracts";
+export { maxSitePages } from "@stylenome/contracts/limits";
 export type {
   DesignComparison,
   DesignShare,
