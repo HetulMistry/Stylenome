@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { maxSitePages } from "./limits.js";
+
+export * from "./limits.js";
 
 export const version = "0.1.0";
 export const apiVersion = "v1";
@@ -92,7 +95,6 @@ export const bookmarkSchema = bookmarkInput.extend({
 });
 export type Bookmark = z.infer<typeof bookmarkSchema>;
 
-export const maxSitePages = 5_000;
 export const siteScanInput = z.strictObject({
   url: z.string().trim().min(1).max(2048),
   maxPages: z.number().int().min(1).max(maxSitePages).default(maxSitePages),
