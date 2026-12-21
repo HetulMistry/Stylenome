@@ -1,6 +1,6 @@
 # Private VPS releases
 
-This setup runs one operator on a Linux VPS with Docker Compose v2, Bash, flock, curl and SSH. The worker accepts only the bundled fixture. Keep the operator ports private. The API reads artifacts from a read-only volume. PostgreSQL and pg-boss own scan state and job delivery.
+This setup runs one operator on a Linux VPS with Docker Compose v2, Bash, flock, curl and SSH. The worker accepts only the bundled fixture, and [its network isolation](isolation.md) is checked before each release. Keep the operator ports private. The API reads artifacts from a read-only volume. PostgreSQL and pg-boss own scan state and job delivery.
 
 ## Start locally
 

@@ -10,4 +10,4 @@
 8. Layout, motion, accessibility, and design relationship analysis.
 9. Exports and integrations for DTCG, Penpot, Figma, Storybook, and SDK. A per-design MCP server exists; a hosted multi-design service remains.
 10. Optional local AI for interpretation and recommendations.
-11. Scheduled scans, versioning, visual regression, brand drift, and governed overrides.
+11. Scheduled scans, full version history, visual regression, and governed overrides. Token drift between two saved scans exists.

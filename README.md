@@ -71,7 +71,7 @@ Stylenome is an open-source, self-hostable foundation for deriving reusable bran
   <tr>
     <td width="33.33%" valign="top">
       <strong>Per-design MCP server</strong><br />
-      <sub><code>/api/v1/dna/&lt;id&gt;/mcp</code></sub>
+      <sub><code>/api/v1/share/&lt;token&gt;/mcp</code></sub>
       <p>Lets coding agents pull overviews, design briefs, CSS/Tailwind v4/JSON tokens, component recipes, screenshots, and deterministic <code>check_css</code> validation.</p>
     </td>
     <td width="33.33%" valign="top">
@@ -157,7 +157,7 @@ Stylenome reads robots.txt and the sitemap, follows the site's own links, and tr
 
 All pages allows up to 5,000 pages, four hours, 4 GiB of transfer and 200,000 connections for the design pass. The optional text pass runs separately with the same limits. Smaller design scans retain their 15-minute budget. Discovery is limited to 200 sitemap files and 5,000 distinct links per captured viewport. Coverage can be incomplete on large, blocked or unlinked sites. Saved scans retain their original page limits on rescan. The result is a design file with the inferred design philosophy and UX principles, color roles, type scales, spacing, shape, component recipes, interaction states, responsive behavior, motion, content voice, accessibility notes, page patterns and reference screenshots. Browser measurements are deterministic. With AI enabled, the model builds the design system from these measurements before the scan completes.
 
-Each design has a link ending in `DESIGN.md` and downloads named `DESIGN.md`, `CLAUDE.md` or `AGENTS.md`. Give a coding agent on the same computer the link, for example: "Read the design file at <link> and build me an app in this design." The link points at your machine, so hosted assistants cannot open it. Attach the downloaded file there instead. Anyone who can reach the API and knows a link can read that design and its screenshots.
+Only the account that made a design can open it, its screenshots and its downloads (`DESIGN.md`, `CLAUDE.md` or `AGENTS.md`). To let a coding agent on the same computer read it, select **Create share link** on the design page and give the agent that link, for example: "Read the design file at <link> and build me an app in this design." The link points at your machine, so hosted assistants cannot open it. Attach the downloaded file there instead. Anyone who can reach the API and has the share link can read that design and its screenshots, including after a rescan, until you select **Revoke links**. Links copied from earlier versions (`/api/v1/dna/<id>/…`) no longer work without your login, so create a share link and reconnect your tools.
 
 ### AI design DNA
 
@@ -191,9 +191,9 @@ STYLENOME_AI_MODEL=openrouter/free
 
 ### MCP server
 
-Every finished design also has an MCP server at `<link>/mcp` (the design file link with `mcp` in place of `DESIGN.md`). The design page copies the link and a ready `claude mcp add` command. Where DESIGN.md is one file to read whole, the server lets an agent ask for only what it needs: the overview with the philosophy, `get_design_brief` for the in-depth brief or one part of it, tokens as CSS, a Tailwind v4 theme or JSON, a section, one component's recipes, a reference screenshot as an image, the saved website text and rebuilt motion when they exist, and `check_css`, which lists colors, fonts, type sizes, radii and spacing in the CSS it wrote that are not part of the design. `check_css` and the measurements are deterministic.
+Every shared design also has an MCP server at its share link, with `mcp` in place of `DESIGN.md`. The design page copies the link and a ready `claude mcp add` command. Where DESIGN.md is one file to read whole, the server lets an agent ask for only what it needs: the overview with the philosophy, `get_design_brief` for the in-depth brief or one part of it, tokens as CSS, a Tailwind v4 theme or JSON, a section, one component's recipes, a reference screenshot as an image, the saved website text and rebuilt motion when they exist, and `check_css`, which lists colors, fonts, type sizes, radii and spacing in the CSS it wrote that are not part of the design. `check_css` and the measurements are deterministic.
 
-With a model configured, `ask_design` and `plan_screen` also let the agent ask the model about the design; they receive the whole design file, brief included. Like the other links, the random address is the only permission, and requests from a web page of another origin are refused.
+With a model configured, `ask_design` and `plan_screen` also let the agent ask the model about the design; they receive the whole design file, brief included. Like the rest of the share link, the random address is the only permission, and requests from a web page of another origin are refused.
 
 <table>
   <tr>
@@ -208,12 +208,12 @@ With a model configured, `ask_design` and `plan_screen` also let the agent ask t
   </tr>
 </table>
 
-**Who can reach it.** The MCP link needs no login: the random id in the address is the permission, so a coding agent can use it without a browser session. The API listens on `127.0.0.1` only, so in local mode just programs on your computer can connect, such as Claude Code or Cursor, which pass the results to their model. A hosted chat that runs in the cloud cannot reach it. Anyone who has the link can read that design, so do not share it, and do not expose the API to a network without adding real authorization first. The server also refuses requests from other web origins and, through the `Host` check, DNS-rebinding attempts, and it allows 20 AI tool calls a minute across all designs.
+**Who can reach it.** The MCP link needs no login: the random token in the address is the permission, so a coding agent can use it without a browser session. It exists only after you create a share link, and stops working when you revoke it. The API listens on `127.0.0.1` only, so in local mode just programs on your computer can connect, such as Claude Code or Cursor, which pass the results to their model. A hosted chat that runs in the cloud cannot reach it. Anyone who has the link can read that design, so do not share it, and do not expose the API to a network without adding real authorization first. The server also refuses requests from other web origins and, through the `Host` check, DNS-rebinding attempts, and it allows 20 AI tool calls a minute across all designs.
 
 **Try it.**
 
 1. Run `bun run dev:local`, log in and scan a site.
-2. Copy the design's MCP link from its page. It looks like `http://127.0.0.1:4000/api/v1/dna/<id>/mcp`.
+2. Create a share link on the design page and copy its MCP link. It looks like `http://127.0.0.1:4000/api/v1/share/<token>/mcp`.
 3. Connect an agent: `claude mcp add --transport http stylenome <link>`, then ask it to call `get_design_overview` and `get_tokens`.
 4. Or inspect the tools without a model: `npx @modelcontextprotocol/inspector`, choose "Streamable HTTP" and paste the link.
 5. `bun run test` runs `tests/security/mcp.test.ts`, which connects a real MCP client.
@@ -231,6 +231,12 @@ Open **Dashboard → Mashup** with two finished designs. The editor asks for fiv
 The model receives the current draft with numeric source indices and compact design summaries for up to 20 designs (current choices first, then library order). Requests with a prompt also include the instruction and candidate names. No screenshots, page text or account IDs are needed. Use a local provider for private inference. With AI disabled or unavailable, all source menus, overrides, preview and saving remain available.
 
 Screens behind a login are not read. Only GET requests leave the scanned page, so sites that load content another way may be incomplete. Scan sites you are allowed to analyze, and give your own product its own name, copy, logo and imagery.
+
+### Compare scans
+
+Open a finished website scan and choose an earlier one under **Token drift**. A rescan keeps the result it replaces, so **Before the last rescan** shows what changed on the website since then. You can also choose any other scan in your library.
+
+Each changed token is listed with its value before and after, how many elements used it, and the components and CSS variables that carry it. Screenshots of the same page and width are shown side by side. A token counts as drifted when its role was added or removed, or when it moved past a fixed limit: a color distance of 2 on a scale where black to white is 100, 1 px for sizes, 50 for font weight, 0.05 for line height and 0.2 px for letter spacing. Values without a role, such as an extra color or an unnamed spacing step, and changes below the limit are listed as smaller differences. The comparison uses no AI and gives the same result every time. It says so when the two scans read different websites or a different number of pages. Only the last replaced result is kept.
 
 ## Brand kit, design tokens and component variants
 
