@@ -1,6 +1,6 @@
 import {
-  collectPage,
   colorRolesFrom,
+  contrast,
   themeEvidence,
   themeTargets,
 } from "@stylenome/dna";
@@ -10,6 +10,7 @@ import type {
   ThemePage,
   ThemeTarget,
 } from "@stylenome/dna";
+import { capturePage } from "./visit.js";
 import type { Page } from "./visit.js";
 
 async function switchTarget(
@@ -101,11 +102,12 @@ export async function readThemes(
   let dark: PageCapture | null = null;
   if (targets.length > 12)
     result.notes.push("Only the first 12 named switches were tested.");
+  let base: number | undefined;
   async function sample(name: string, trigger: string) {
     signal.throwIfAborted();
     const transitions = await settle(page);
     const evidence = await page.evaluate(themeEvidence, false);
-    const capture = await page.evaluate(collectPage, limit);
+    const capture = await capturePage(page, limit);
     let reduced;
     try {
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -123,29 +125,39 @@ export async function readThemes(
       transitions: result.variants.length ? transitions : {},
       truncated: evidence.truncated || reduced.truncated,
     };
-    const base = result.variants[0];
-    if (
-      base &&
-      JSON.stringify([base.styles, base.colors, base.motion, base.reduced]) ===
-        JSON.stringify([
-          theme.styles,
-          theme.colors,
-          theme.motion,
-          theme.reduced,
-        ])
-    )
+    const look = ({ styles, colors, motion, reduced }: Theme) =>
+      JSON.stringify([
+        // A variable that changes nothing on the page is not a theme.
+        Object.entries(styles).filter(([key]) => !key.includes(" · --")),
+        colors.map(({ role, hex }) => [role, hex]),
+        motion,
+        reduced,
+      ]);
+    const same = result.variants.find((known) => look(known) === look(theme));
+    if (same) {
+      // Two switches with one result are one theme.
+      const both = `${same.trigger}, ${trigger}`;
+      if (same !== result.variants[0] && both.length <= 120)
+        same.trigger = both;
       return null;
+    }
+    base ??= capture.elements.length;
+    // A name that hides the page belongs to a component, not to a theme.
+    if (capture.elements.length < base * 0.6) return null;
+    if (result.variants.some((known) => known.name === name))
+      theme.name = trigger.slice(0, 80);
     result.variants.push(theme);
     return capture;
   }
+  const background = ({ colors }: Theme) => colors[0]!.hex;
   await sample("Default", "System light preference");
   try {
     await page.emulateMedia({ colorScheme: "dark" });
     const capture = await sample("System dark", "prefers-color-scheme: dark");
+    // Some sites only shift a detail, such as the color of a logo.
     if (
       capture &&
-      JSON.stringify(result.variants[0]!.colors.map((c) => c.hex)) !==
-        JSON.stringify(result.variants[1]!.colors.map((c) => c.hex))
+      background(result.variants[0]!) !== background(result.variants[1]!)
     )
       dark = capture;
   } finally {
@@ -157,13 +169,22 @@ export async function readThemes(
     const previous = await switchTarget(page, target, targets);
     const { element, attribute, value } = target;
     try {
-      await sample(
+      const capture = await sample(
         value,
         element +
           (attribute === "class"
             ? "." + value
             : "[" + attribute + '="' + value + '"]'),
       );
+      // Many sites switch to dark with a class and ignore the system setting.
+      if (
+        capture &&
+        !dark &&
+        /dark|night/i.test(value) &&
+        contrast(background(result.variants.at(-1)!), "#ffffff") >
+          contrast(background(result.variants[0]!), "#ffffff") * 2
+      )
+        dark = capture;
     } finally {
       await page.evaluate(
         ({ element, attribute, previous }) => {

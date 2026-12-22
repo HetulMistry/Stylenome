@@ -4,7 +4,6 @@ import {
   allowedByRobots,
   analyzeSite,
   choosePages,
-  collectPage,
   commonPaths,
   readCss,
   contentPage,
@@ -18,7 +17,7 @@ import { BrandCapture } from "./brand.js";
 import { internStrings } from "./intern.js";
 import { readInOrder } from "./lanes.js";
 import { readThemes } from "./themes.js";
-import { discover, visit } from "./visit.js";
+import { capturePage, discover, visit } from "./visit.js";
 import type { Page } from "./visit.js";
 
 export { maxSitePages };
@@ -73,22 +72,35 @@ async function settled(work: Promise<void>[], ms: number) {
   clearTimeout(timer);
 }
 
-const screenshot = async (page: Page) => {
+// AI models shrink a tall picture until its text is lost, and refuse one over
+// 8,000 pixels. They get the page in parts of this height instead.
+const tileHeight = 2_000;
+
+/** The whole page in one picture, then the parts of a tall one. */
+async function takeShots(page: Page, name: string) {
   const { width, height } = page.viewportSize()!;
   const full = await page.evaluate(() => document.documentElement.scrollHeight);
-  return page.screenshot({
-    type: "jpeg",
-    quality: 70,
-    fullPage: true,
-    clip: {
-      x: 0,
-      y: 0,
-      width,
-      height: Math.max(height, Math.min(full, 12_000)),
-    },
-    timeout: 10_000,
-  });
-};
+  const total = Math.max(height, Math.min(full, 12_000));
+  const take = (y: number, height: number) =>
+    page.screenshot({
+      type: "jpeg",
+      quality: 70,
+      fullPage: true,
+      clip: { x: 0, y, width, height },
+      timeout: 10_000,
+    });
+  const files = [{ file: `${name}.jpg`, bytes: await take(0, total) }];
+  if (total > tileHeight)
+    for (let y = 0; y < total; y += tileHeight) {
+      const bytes = await take(y, Math.min(tileHeight, total - y)).catch(
+        () => null,
+      );
+      // Parts are numbered from the top, so none may be missing in between.
+      if (!bytes) break;
+      files.push({ file: `${name}-p${files.length}.jpg`, bytes });
+    }
+  return files;
+}
 
 /**
  * Reads a public website and returns its design DNA. Pages come from the
@@ -256,11 +268,9 @@ export async function scanSite({
           if (viewport !== desktop) await page.waitForTimeout(500);
           // Keep the original detail for 30 pages, then taper memory use.
           const count = Math.ceil((elementLimit * 30) / Math.max(30, ordinal));
-          const capture = await page.evaluate(
-            collectPage,
-            detailed ? { limit: count } : count,
-          );
+          const capture = await capturePage(page, count, detailed);
           intern(capture.elements);
+          intern(capture.variables);
           captures.push(capture);
           if (detailed && viewport === desktop)
             await brand
@@ -268,11 +278,21 @@ export async function scanSite({
               .catch(() => cancellation.throwIfAborted());
           // Desktop shots of the first pages, every width of the first one.
           if (detailed && (samples.length === 0 || viewport.width !== 768)) {
-            const file = `${screenshots.length + 1}-${viewport.width}.jpg`;
-            const bytes = await screenshot(page).catch(() => null);
-            if (bytes) {
-              shots.push({ file, bytes });
-              screenshots.push({ file, path, width: viewport.width });
+            const files = await takeShots(
+              page,
+              `${screenshots.length + 1}-${viewport.width}`,
+            ).catch(() => []);
+            const [whole, ...parts] = files;
+            if (whole) {
+              shots.push(...files);
+              screenshots.push({
+                file: whole.file,
+                path,
+                width: viewport.width,
+                ...(parts.length
+                  ? { tiles: parts.map(({ file }) => file) }
+                  : {}),
+              });
             }
           }
         }
