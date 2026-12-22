@@ -18,6 +18,8 @@ export function themeTargets(css: string) {
       const element = match[1]?.toLowerCase() === "body" ? "body" : "html";
       const attribute = match[2] ?? "class";
       const value = (match[3] ?? match[4])!;
+      // Utilities such as show-on-dark-theme react to a theme.
+      if (/(^|-)(show|hide|hidden|only|on)-/i.test(value)) continue;
       found.set([element, attribute, value].join(" "), {
         element,
         attribute,

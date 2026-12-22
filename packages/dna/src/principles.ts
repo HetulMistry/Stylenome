@@ -108,7 +108,7 @@ export function principles(dna: SiteDna) {
         "borders-and-shadows":
           "Outline containers with thin borders and add shadow only where something floats.",
       }[shape.depth],
-      evidence: `${shape.shadows.length} shadow recipes, control radius ${shape.controlRadius}px.`,
+      evidence: `${shape.shadows.length} shadow ${shape.shadows.length === 1 ? "recipe" : "recipes"}, ${shape.pill ? "pill-shaped controls" : `control radius ${shape.controlRadius}px`}.`,
     },
   ];
 
