@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
 import {
+  cssTokens,
   groupComponents,
   semanticTokens,
+  tailwindTokens,
   type CapturedElement,
   type SiteDna,
 } from "../../packages/dna/src/index.js";
@@ -9,7 +11,10 @@ import { brandKit } from "../../apps/api/src/brand-kit.js";
 
 const dna = {
   sourceUrl: "https://fixture.example/",
-  color: { colors: [{ role: "accent", hex: "#ff0080" }] },
+  color: {
+    colors: [{ role: "accent", hex: "#ff0080" }],
+    dark: [{ role: "accent", hex: "#ff66b3" }],
+  },
   typography: {
     families: [{ role: "body", stack: "'Work Sans', sans-serif" }],
     scale: [
@@ -29,6 +34,17 @@ const dna = {
     sectionPadding: 64,
     containerWidth: null,
   },
+  shape: {
+    pill: true,
+    controlRadius: 999,
+    cardRadius: 12,
+    shadows: [
+      "rgba(0, 0, 0, 0.5) 0px 8px 24px 0px",
+      // Cut in half by an older scan.
+      "rgba(0, 0, 0, 0.1) 0px 1px 2px 0px, rgba(0, 0",
+    ],
+  },
+  motion: { durations: [150, 300], easings: ["ease", "steps(3)"] },
 } as SiteDna;
 
 it("exports DTCG values and matching safe CSS", () => {
@@ -50,9 +66,41 @@ it("exports DTCG values and matching safe CSS", () => {
     '--font-body: "Work Sans", sans-serif',
   ])
     expect(css).toContain(declaration);
+  expect(tokens.radius.control.$value.value).toBe(9999);
+  expect(tokens.shadow["1"].$value).toMatchObject({
+    color: { alpha: 0.5, hex: "#000000" },
+    offsetY: { value: 8, unit: "px" },
+    blur: { value: 24, unit: "px" },
+  });
+  expect(css).toContain("--shadow-2: rgba(0, 0, 0, 0.1) 0px 1px 2px 0px;");
+  expect(tokens.duration["1"].$value).toEqual({ value: 150, unit: "ms" });
+  expect(tokens.easing["1"].$value).toEqual([0.25, 0.1, 0.25, 1]);
+  // The format has no steps(). The CSS keeps it.
+  expect(tokens.easing["2"]).toBeUndefined();
+  expect(css).toContain("--easing-2: steps(3);");
+  expect(tokens["color-dark"].accent.$value.hex).toBe("#ff66b3");
   const unsafe = structuredClone(dna);
   unsafe.typography.families[0]!.stack = "a; } body { display:none";
   expect(semanticTokens(unsafe).css).not.toContain("display");
+});
+
+it("gives every format the same values under valid names", () => {
+  const lines = cssTokens(dna).split("\n");
+  for (const line of lines) expect(semanticTokens(dna).css).toContain(line);
+  const theme = tailwindTokens(dna);
+  for (const declaration of [
+    "--text-body--line-height: 1.5;",
+    "--text-body--font-weight: 400;",
+    "--text-body--letter-spacing: -0.5px;",
+    "--spacing-step-1: 4px;",
+    "--spacing-section-padding: 64px;",
+    "--default-transition-duration: 150ms;",
+    "--radius-control: 9999px;",
+    "--color-accent: #ff66b3;",
+  ])
+    expect(theme).toContain(declaration);
+  // Tailwind's own p-1 must keep working.
+  expect(theme).not.toMatch(/--spacing-\d/);
 });
 
 it("groups identical buttons but keeps padding and state differences", () => {

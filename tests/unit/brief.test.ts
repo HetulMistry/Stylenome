@@ -5,6 +5,7 @@ import { Library } from "../../apps/api/src/library.js";
 import { describe, expect, it } from "vitest";
 import {
   constructDna,
+  constructOrKeep,
   disabledAI,
   briefParts,
   chatProvider,
@@ -349,4 +350,20 @@ describe("AI DNA construction", () => {
       expect(calls).toHaveLength(2);
     },
   );
+
+  it("keeps the measured design when the model fails", async () => {
+    const { ai } = model(() => "invalid");
+    const errors: unknown[] = [];
+    const kept = await constructOrKeep(ai, scan, signal, (error) =>
+      errors.push(error),
+    );
+    expect(errors).toHaveLength(1);
+    expect(kept.construction).toBeUndefined();
+    expect(kept.color).toEqual(scan.dna.color);
+    expect(renderDna(kept)).toContain("measurements only");
+    // Cancelling a scan is not a failed model.
+    await expect(
+      constructOrKeep(ai, scan, AbortSignal.abort(), () => {}),
+    ).rejects.toThrow();
+  });
 });

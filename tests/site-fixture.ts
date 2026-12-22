@@ -12,6 +12,7 @@ export function siteFixture(screenshots: SiteDna["screenshots"] = []) {
     width: 1440,
     scrollWidth: 1440,
     elements: [],
+    variables: {},
     navLinks: 0,
     menuButton: false,
     sections: ["hero"],

@@ -17,14 +17,7 @@ vi.mock("@stylenome/browser", () => ({
           },
           setViewportSize: vi.fn(),
           waitForTimeout: vi.fn(),
-          evaluate(_fn: unknown, count?: number) {
-            if (!count) return [];
-            const n = Number(new URL(this.href).searchParams.get("page") ?? 1);
-            return {
-              css: "",
-              links: n < 42 ? ["/?page=" + (n + 1), "/private", "/"] : [],
-            };
-          },
+          evaluate: () => [],
         }),
       },
       () => false,
@@ -35,6 +28,13 @@ vi.mock("../../packages/core/src/visit.js", () => ({
     robots: { disallow: ["/private"], allow: [] },
     listed: [],
   }),
+  capturePage(page: { href: string }) {
+    const n = Number(new URL(page.href).searchParams.get("page") ?? 1);
+    return {
+      css: "",
+      links: n < 42 ? ["/?page=" + (n + 1), "/private", "/"] : [],
+    };
+  },
   async visit(page: { href: string }, href: string) {
     page.href = href;
     return { status: new URL(href).pathname === "/" ? 200 : 404 };
