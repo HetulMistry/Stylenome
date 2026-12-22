@@ -235,6 +235,7 @@ export function libraryRoutes(
           await user(request),
           mashupSuggestionInput.parse(request.body),
           ai,
+          (err) => request.log.warn({ err }, "AI mashup suggestions failed"),
         ),
     );
     app.post(
