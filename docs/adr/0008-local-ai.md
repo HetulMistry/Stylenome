@@ -27,7 +27,7 @@ OpenRouter is called through its official TypeScript SDK (`@openrouter/sdk`). Th
 
 With `openrouter` the design file, the text excerpt, the screenshots and the questions go to OpenRouter and the free model's provider, who may keep or use prompts under their own terms. Prefer `ollama` for designs of private work.
 
-`omniroute` runs on this computer but is a router, not a model. It passes each prompt on to whichever services you connected in its dashboard, under their terms. Some of its routes can reach paid models, so choose the route and its budget there. Stylenome does not check prices for it. Stylenome asks OmniRoute not to compress, cache, remember or log its prompts.
+`omniroute` is self-hosted on this computer but is a router, not a model. It listens on every network interface and requires no key by default, so start it with `OMNIROUTE_SERVER_HOST=127.0.0.1`, as the [OmniRoute guide](../omniroute.md) shows. It passes each prompt on to whichever services you connected in its dashboard, under their terms. Some of its routes can reach paid models, so choose the route and its budget there. Stylenome does not check prices for it. Stylenome asks OmniRoute not to compress, cache, remember or log its prompts.
 
 The key is read from the environment, sent only to the address of the chosen provider, and never logged.
 

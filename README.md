@@ -189,11 +189,11 @@ STYLENOME_AI_MODEL=openrouter/free
 
 `openrouter/free` lets OpenRouter pick whichever free model is available, and quality varies with that choice. For more consistent depth, name one free model that fits, such as `google/gemma-4-31b-it:free` (reads screenshots) or `nvidia/nemotron-3-ultra-550b-a55b:free`. Free model names change often; the [OpenRouter model list](https://openrouter.ai/models?q=free) shows the current ones. Only free models are accepted. Stylenome calls OpenRouter through its [official SDK](https://openrouter.ai/docs/sdks/typescript).
 
-To route between several services, use [OmniRoute](https://github.com/cheaper-inference/OmniRoute). Install it with `npm install -g omniroute`, start it with `omniroute`, connect your services in its dashboard, and create a key there under **API Keys**:
+To route between several services, use [OmniRoute](https://github.com/cheaper-inference/OmniRoute), a self-hosted router that needs no cloud account. The [OmniRoute guide](docs/omniroute.md) covers starting it safely, opening its dashboard, and changing or resetting its password. Once a service is connected there, set:
 
 ```sh
 STYLENOME_AI_PROVIDER=omniroute
-STYLENOME_AI_API_KEY=<your OmniRoute key>
+STYLENOME_AI_API_KEY=
 STYLENOME_AI_MODEL=auto
 ```
 
