@@ -17,7 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "cheerio": "^1.1.0",
+    "htmlparser2": "^10.1.0",
     "@stylenome/contracts": "workspace:*",
     "@stylenome/security": "workspace:*",
     "@stylenome/errors": "workspace:*"
