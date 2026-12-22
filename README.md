@@ -132,7 +132,7 @@ Open [Scan a website](http://127.0.0.1:3000/scan), enter a public page, and read
 
 For existing local accounts, run only `bun run dev:local` and open [Log in](http://127.0.0.1:3000/login). The default development server redirects `localhost:3000` to this origin for cookie and origin checks. Stop `bun run dev` first because it uses the same ports and a separate operator account directory.
 
-Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes, and saved designs in `STORAGE_ROOT/library`. JWT sessions survive restarts for up to seven days. Logout revokes the current token. Protect `STORAGE_ROOT/sessions.json` like a password because it contains the signing key. Outside `NODE_ENV=production`, local mode creates the test account `test@stylenome.local` and shows it on the login page. Set `STYLENOME_DEV_LOGIN=false` to turn that off.
+Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes, and saved designs in `STORAGE_ROOT/library` (see [storage](docs/adr/0011-storage.md)). JWT sessions survive restarts for up to seven days. Logout revokes the current token. Protect `STORAGE_ROOT/sessions.json` like a password because it contains the signing key. Outside `NODE_ENV=production`, local mode creates the test account `test@stylenome.local` and shows it on the login page. Set `STYLENOME_DEV_LOGIN=false` to turn that off.
 
 Both scans run page scripts and scroll through each page, so content that appears on scroll is read. Reveal effects are not allowed to play backwards, and anything still hidden below the first screen is shown before reading.
 
@@ -163,7 +163,7 @@ Only the account that made a design can open it, its screenshots and its downloa
 
 With a provider configured below, run `bun run dev:local` and start a website scan or rescan an existing design. Before saving, Stylenome sends sampled browser observations and up to three screenshots to the provider. The model constructs the identity, principles and usage rules across color, typography, spacing, shape, components, motion, responsive behavior, voice, accessibility, themes, variables and page structure. It selects primary component variants and motion defaults from measured alternatives and names semantic CSS aliases (`--dna-*`). The versioned `construction` field in `dna.json` includes the provider configuration ID, vision usage, decisions, evidence keys and model-reported confidence.
 
-Invalid decisions are retried once. If construction fails the scan reports an error and a rescan keeps the prior result. With AI disabled, scans use measured values and rule-based principles. Existing results stay unchanged until rescanned. Run `bun run test:unit` to verify construction with a fixture model.
+Invalid decisions are retried once. If the model fails or cannot be reached, the scan still finishes with the measured design, and **Limits of this file** in DESIGN.md says that the AI step was skipped. With AI disabled, scans use measured values and rule-based principles. Existing results stay unchanged until rescanned. Run `bun run test:unit` to verify construction with a fixture model.
 
 ### In-depth design brief
 
@@ -187,11 +187,23 @@ STYLENOME_AI_API_KEY=<your OpenRouter key>
 STYLENOME_AI_MODEL=openrouter/free
 ```
 
-`openrouter/free` lets OpenRouter pick whichever free model is available, and quality varies with that choice. For more consistent depth, name one free model that fits, such as `google/gemma-4-31b-it:free` (reads screenshots) or `nvidia/nemotron-3-ultra-550b-a55b:free`. Free model names change often; the [OpenRouter model list](https://openrouter.ai/models?q=free) shows the current ones. Only free models are accepted. Use Ollama to keep everything on this computer. What each provider receives is in [optional local AI](docs/adr/0008-local-ai.md). Without a provider, no scan data is sent to an AI service. The brief is a model's interpretation: the measured tokens win wherever they differ.
+`openrouter/free` lets OpenRouter pick whichever free model is available, and quality varies with that choice. For more consistent depth, name one free model that fits, such as `google/gemma-4-31b-it:free` (reads screenshots) or `nvidia/nemotron-3-ultra-550b-a55b:free`. Free model names change often; the [OpenRouter model list](https://openrouter.ai/models?q=free) shows the current ones. Only free models are accepted. Stylenome calls OpenRouter through its [official SDK](https://openrouter.ai/docs/sdks/typescript).
+
+To route between several services, use [OmniRoute](https://github.com/cheaper-inference/OmniRoute). Install it with `npm install -g omniroute`, start it with `omniroute`, connect your services in its dashboard, and create a key there under **API Keys**:
+
+```sh
+STYLENOME_AI_PROVIDER=omniroute
+STYLENOME_AI_API_KEY=<your OmniRoute key>
+STYLENOME_AI_MODEL=auto
+```
+
+OmniRoute runs on this computer but passes prompts on to the services you connected. The free-model rule does not apply to it, so set its route and budget in its dashboard.
+
+Use Ollama to keep everything on this computer. What each provider receives is in [optional local AI](docs/adr/0008-local-ai.md). Without a provider, no scan data is sent to an AI service. The brief is a model's interpretation: the measured tokens win wherever they differ.
 
 ### MCP server
 
-Every shared design also has an MCP server at its share link, with `mcp` in place of `DESIGN.md`. The design page copies the link and a ready `claude mcp add` command. Where DESIGN.md is one file to read whole, the server lets an agent ask for only what it needs: the overview with the philosophy, `get_design_brief` for the in-depth brief or one part of it, tokens as CSS, a Tailwind v4 theme or JSON, a section, one component's recipes, a reference screenshot as an image, the saved website text and rebuilt motion when they exist, and `check_css`, which lists colors, fonts, type sizes, radii and spacing in the CSS it wrote that are not part of the design. `check_css` and the measurements are deterministic.
+Every shared design also has an MCP server at its share link, with `mcp` in place of `DESIGN.md`. The design page copies the link and a ready `claude mcp add` command. Where DESIGN.md is one file to read whole, the server lets an agent ask for only what it needs: the overview with the philosophy, `get_design_brief` for the in-depth brief or one part of it, tokens as CSS, a Tailwind v4 theme or JSON, a section, one component's recipes and states as CSS, a reference screenshot as an image (a tall page comes in parts that a model can read), the saved website text and rebuilt motion when they exist, and `check_css`, which lists colors, fonts, type sizes, radii and spacing in the CSS it wrote that are not part of the design, with the closest token. `check_css` and the measurements are deterministic.
 
 With a model configured, `ask_design` and `plan_screen` also let the agent ask the model about the design; they receive the whole design file, brief included. Like the rest of the share link, the random address is the only permission, and requests from a web page of another origin are refused.
 
