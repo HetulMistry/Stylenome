@@ -10,6 +10,13 @@ const scenes = [
   "A meteor shower over the headland.",
 ];
 
+/** Scanned fonts are rarely installed here, so keep the browser off its serif default. */
+export function fontStack(stack: string) {
+  return /\b(serif|sans-serif|monospace|system-ui|cursive)\b/i.test(stack)
+    ? stack
+    : `${stack}, system-ui, sans-serif`;
+}
+
 export const Coast = memo(function Coast({
   accent,
   text,
@@ -44,15 +51,14 @@ export const Coast = memo(function Coast({
           <path d="M158 20h6m-3-3v6M286 32h5m-2.5-2.5v5M60 38h4m-2-2v4" />
         </g>
       )}
-      {Array.from({ length: 20 }, (_, i) => (
-        <path
-          key={i}
-          fill="none"
-          stroke={text}
-          strokeWidth="1.5"
-          d={`M-10 ${52 + i * 4} Q90 ${-25 + i * 5} 197 ${55 + i * 3} T420 ${36 + i * 5}`}
-        />
-      ))}
+      <g fill="none" stroke={text} strokeWidth="1" strokeOpacity="0.35">
+        {Array.from({ length: 12 }, (_, i) => (
+          <path
+            key={i}
+            d={`M-10 ${56 + i * 6} Q90 ${-20 + i * 8} 197 ${58 + i * 5} T420 ${40 + i * 7}`}
+          />
+        ))}
+      </g>
     </svg>
   );
 });
@@ -119,7 +125,7 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
         style={{
           background,
           color: text,
-          fontFamily: data.body,
+          fontFamily: fontStack(data.body),
           maxWidth: mobile ? 320 : "100%",
           gap,
         }}
@@ -161,7 +167,7 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
           <div>
             <div
               style={{
-                fontFamily: data.heading,
+                fontFamily: fontStack(data.heading),
                 fontWeight: data.weight,
                 fontSize: Math.min(
                   60,
@@ -201,9 +207,13 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
         </div>
       </div>
       <div className="mix-swatches">
-        {Object.entries(palette).map(([role, hex]) => (
-          <ColorSwatch key={role + hex} role={role} hex={hex} />
-        ))}
+        {Object.entries(palette)
+          .filter(
+            ([, hex], i, all) => all.findIndex(([, h]) => h === hex) === i,
+          )
+          .map(([role, hex]) => (
+            <ColorSwatch key={role + hex} role={role} hex={hex} />
+          ))}
       </div>
       <div className="mix-spec">
         <dl>

@@ -60,41 +60,69 @@ const spectrum = [
 
 type Preview = (palette: string[]) => void;
 
+const shapes = ["wave", "soundwave", "heart"];
+
 function PaletteRibbon({ ref }: { ref: Ref<Preview> }) {
   const [ink, setInk] = useState(spectrum);
+  const [shape, setShape] = useState(0);
   useImperativeHandle(
     ref,
     () => (colors) => setInk(colors.length ? colors : spectrum),
     [],
   );
   return (
-    <svg className="palette-ribbon" viewBox="0 0 320 100" aria-hidden="true">
-      {Array.from({ length: 56 }, (_, i) => {
-        const t = i / 55;
-        const phase = t * Math.PI * 2;
-        const stop = (ink.length - 1) * t;
-        const index = Math.floor(stop);
-        const color = ink[index]!;
-        const x = 22 + 276 * t;
-        const y = 50 + 17 * Math.sin(phase);
-        const height = 49 + 19 * Math.cos(phase * 2);
-        return (
-          <rect
-            key={i}
-            x={x - 5}
-            y={y - height / 2}
-            width="10"
-            height={height}
-            rx="3"
-            fill={`color-mix(in srgb, ${color}, ${ink[index + 1] ?? color} ${(stop - index) * 100}%)`}
-            style={{
-              rotate: `${30 * Math.cos(phase)}deg`,
-              transitionDelay: `${i * 2}ms`,
-            }}
-          />
-        );
-      })}
-    </svg>
+    <button
+      type="button"
+      className="palette-ribbon"
+      aria-label={`Change palette shape, currently ${shapes[shape]}`}
+      title="Reshape the palette"
+      onClick={() => setShape((current) => (current + 1) % shapes.length)}
+    >
+      <svg viewBox="0 0 320 100" aria-hidden="true">
+        {Array.from({ length: 56 }, (_, i) => {
+          const t = i / 55;
+          const phase = t * Math.PI * 2;
+          const stop = (ink.length - 1) * t;
+          const index = Math.floor(stop);
+          const color = ink[index]!;
+          let x = 22 + 276 * t;
+          let y = 50 + 17 * Math.sin(phase);
+          let height = 49 + 19 * Math.cos(phase * 2);
+          let width = 10;
+          if (shapes[shape] === "soundwave") {
+            width = 4;
+            y = 50;
+            height =
+              8 + 72 * Math.sin(phase / 2) * Math.abs(Math.cos(phase * 3));
+          } else if (shapes[shape] === "heart") {
+            width = 2;
+            const distance = Math.abs(2 * t - 1);
+            const top = 32 - 22 * Math.sqrt(1 - (2 * distance - 1) ** 2);
+            const bottom = 92 - 56 * distance;
+            x = 108 + 104 * t;
+            y = (top + bottom) / 2;
+            height = bottom - top;
+          }
+          return (
+            <rect
+              key={i}
+              x="155"
+              y="25"
+              width="10"
+              height="50"
+              rx="3"
+              fill={`color-mix(in srgb, ${color}, ${ink[index + 1] ?? color} ${(stop - index) * 100}%)`}
+              style={{
+                translate: `${x - 160}px ${y - 50}px`,
+                rotate: `${shape === 0 ? 30 * Math.cos(phase) : 0}deg`,
+                scale: `${width / 10} ${height / 50}`,
+                transitionDelay: `${i * 2}ms`,
+              }}
+            />
+          );
+        })}
+      </svg>
+    </button>
   );
 }
 

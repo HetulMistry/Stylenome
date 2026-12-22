@@ -1,4 +1,4 @@
-import { Coast } from "./mashup-preview";
+import { Coast, fontStack } from "./mashup-preview";
 import { memo } from "react";
 import {
   accentText,
@@ -119,7 +119,7 @@ export const Directions = memo(function Directions({
               <span className="mix-mini">
                 <span
                   style={{
-                    fontFamily: data.heading,
+                    fontFamily: fontStack(data.heading),
                     fontWeight: data.weight,
                     fontSize: Math.min(19, Math.max(14, data.size * 0.4)),
                     textTransform:
@@ -137,7 +137,7 @@ export const Directions = memo(function Directions({
                     background: accent,
                     color: data.colors["accent-text"] ?? accentText(accent),
                     borderRadius: data.radius,
-                    fontFamily: data.body,
+                    fontFamily: fontStack(data.body),
                   }}
                 >
                   Save
