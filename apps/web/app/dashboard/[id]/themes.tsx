@@ -88,7 +88,7 @@ function Variants({ page }: { page: Pages[number] }) {
               ? undefined
               : previous?.colors.find((c) => c.role === role)?.hex;
           return (
-            <li key={hex}>
+            <li key={role + hex}>
               <ColorSwatch role={role} hex={hex} original={original} />
               <b>{role}</b>
               <code>

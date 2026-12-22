@@ -387,7 +387,7 @@ function Result({ item }: { item: LibraryDetail }) {
         <h2 id="colors">Colors</h2>
         <ul className="swatches">
           {item.colors.map(({ hex, role }) => (
-            <li key={hex}>
+            <li key={role + hex}>
               <ColorSwatch role={role} hex={hex} />
               <b>{role}</b>
               <code>{hex}</code>
