@@ -115,6 +115,29 @@ test("offers manual copying when clipboard access is denied", async ({
   await expect(page.getByRole("status")).toBeEmpty();
 });
 
+test("the header and feature grid fit narrow screens", async ({ page }) => {
+  await page.route("**/auth/session", (route) =>
+    route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      },
+      json: { email: "a@example.test", name: "A" },
+    }),
+  );
+  await page.goto("/");
+  await expect(page.locator(".account")).toHaveText("Dashboard");
+  for (const width of [320, 440, 560, 800]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(
+      page.getByRole("button", { name: "Open navigation" }),
+    ).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  }
+});
+
 test("mobile menu closes on Escape and follows section links", async ({
   page,
 }) => {
@@ -226,6 +249,19 @@ test("a library card opens actions for its design", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
   const card = page.getByRole("link", { name: /example\.com/ });
   const menu = page.getByRole("menu", { name: "Actions for example.com" });
+  const actions = page.getByRole("button", {
+    name: "More actions for example.com",
+  });
+  await actions.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
+  const search = page.getByRole("searchbox", { name: "Filter the library" });
+  await search.fill("no-such-design");
+  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
+  await expect(card).toBeVisible();
 
   // Scrolling closes the menu, so let the page settle before opening it.
   const openMenu = async () => {
@@ -333,6 +369,9 @@ for (const width of [375, 1280]) {
     await input.press("Enter");
     const link = page.getByRole("link", { name: /example.test/ });
     await expect(link).toHaveAttribute("href", saved.url);
+    await page.getByRole("button", { name: `Scan ${saved.url}` }).click();
+    await expect(page.getByLabel("Website address")).toHaveValue(saved.url);
+    await page.keyboard.press("Escape");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
