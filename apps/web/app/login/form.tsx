@@ -92,8 +92,18 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
           </button>
         </div>
         {creating && <p id="password-hint">At least 8 characters</p>}
-        <Button type="submit" aria-disabled={submit.isPending}>
-          {creating ? "Create account" : "Log in"}
+        <Button
+          type="submit"
+          disabled={submit.isPending}
+          aria-busy={submit.isPending}
+        >
+          {submit.isPending
+            ? creating
+              ? "Creating account…"
+              : "Logging in…"
+            : creating
+              ? "Create account"
+              : "Log in"}
         </Button>
         <p role="alert" data-failed={Boolean(error)}>
           {error && explain(error)}
@@ -114,7 +124,7 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
           <Button
             variant="outline"
             size="sm"
-            aria-disabled={submit.isPending}
+            disabled={submit.isPending}
             onClick={() => submit.mutate({ name: "", ...devLogin })}
           >
             Use test account

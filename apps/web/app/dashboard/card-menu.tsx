@@ -7,6 +7,7 @@ import {
   BookmarkMinus,
   BookmarkPlus,
   Download,
+  Ellipsis,
   ExternalLink,
   Globe,
   Link2,
@@ -25,7 +26,6 @@ import { Button } from "../ui/button";
 import { CopyItem, Menu, type MenuHandle } from "../ui/menu";
 import { buildPrompt, running, useRescan } from "./shared";
 
-/** Right-click actions for the designs in a list: one menu for all of them. */
 export function useCardMenu() {
   const menu = useRef<MenuHandle>(null);
   const [target, setTarget] = useState<LibraryItem>();
@@ -34,12 +34,29 @@ export function useCardMenu() {
     if (event.shiftKey && event.button === 2) return;
     event.preventDefault();
     flushSync(() => setTarget(item));
-    menu.current?.open(event.clientX, event.clientY);
+    if (event.type === "click") {
+      const rect = event.currentTarget.getBoundingClientRect();
+      menu.current?.open(rect.left, rect.bottom + 4);
+    } else {
+      menu.current?.open(event.clientX, event.clientY);
+    }
   }
+  const actionsFor = (item: LibraryItem) => (
+    <Button
+      variant="outline"
+      size="sm"
+      className="design-actions"
+      aria-label={`More actions for ${item.name}`}
+      aria-haspopup="menu"
+      onClick={(event) => openMenu(event, item)}
+    >
+      <Ellipsis aria-hidden />
+    </Button>
+  );
   const cardMenu = (
     <CardMenu ref={menu} item={target} onClose={() => menu.current?.close()} />
   );
-  return { openMenu, cardMenu };
+  return { openMenu, cardMenu, actionsFor };
 }
 
 function CardMenu({

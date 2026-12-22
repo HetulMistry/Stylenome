@@ -18,7 +18,7 @@ export default function ScanPage({
           <AccountButton />
         </div>
       </header>
-      <main className="wrap scan">
+      <main className="wrap scan scan-studio">
         <ScanWorkspace key={savedId} savedId={savedId} />
       </main>
     </Providers>

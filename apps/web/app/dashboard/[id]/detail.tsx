@@ -334,6 +334,16 @@ function Result({ item }: { item: LibraryDetail }) {
   const link = item.link!;
   return (
     <>
+      <nav className="report-links" aria-label="Jump to section">
+        <a href="#use-title">Files</a>
+        {item.brief && <a href="#brief">Brief</a>}
+        <a href="#exports">Exports</a>
+        <a href="#colors">Colors</a>
+        <a href="#type">Type scale</a>
+        {item.screenshots.length > 0 && <a href="#shots">Screenshots</a>}
+        {item.provenance && <a href="#origin">Sources</a>}
+        {item.pages.length > 0 && <a href="#pages">Page patterns</a>}
+      </nav>
       <section className="use" aria-labelledby="use-title">
         <h2 id="use-title">Use this design</h2>
         <div className="row">

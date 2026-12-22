@@ -1168,6 +1168,10 @@
     grid-template-columns: 1fr;
   }
 
+  .bento::after {
+    inset-inline: -20px;
+  }
+
   .cell-dna {
     grid-column: auto;
   }
