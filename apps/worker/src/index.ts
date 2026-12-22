@@ -32,7 +32,7 @@ process.once("SIGTERM", shutdown);
 try {
   await db.ready();
   await queue.start();
-  await queue.work(config.WORKER_CONCURRENCY, async (id, signal) => {
+  const execute = async (id: string, signal: AbortSignal) => {
     await db.processScan(id, async (job) => {
       let outcome: Awaited<ReturnType<typeof scanFixture>>;
       try {
@@ -54,7 +54,14 @@ try {
       await job.finish(outcome.system.snapshot, outcome.artifacts);
       logger.info({ scanId: id }, "Fixture scan completed");
     });
-  });
+  };
+  // A worker that crashed or timed out on every attempt never closed the scan.
+  const abandon = (id: string) =>
+    db.processScan(id, async (job) => {
+      logger.error({ scanId: id }, "Fixture scan abandoned");
+      await job.fail("The scan stopped on every attempt.");
+    });
+  await queue.work(config.WORKER_CONCURRENCY, execute, abandon);
   logger.info("Worker ready");
 } catch (error) {
   logger.error({ err: error }, "Worker startup failed");

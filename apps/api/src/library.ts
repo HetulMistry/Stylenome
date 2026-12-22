@@ -6,7 +6,6 @@ import {
   mkdir,
   readdir,
   readFile,
-  rename,
   rm,
   writeFile,
 } from "node:fs/promises";
@@ -44,7 +43,12 @@ import {
 } from "@stylenome/dna";
 import type { Brief, SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
+import { writeFileAtomic } from "@stylenome/storage";
 
+/** Older scans keep their files next to item.json, and in `previous`. */
+const resultFolder = z
+  .string()
+  .regex(/^(\.|previous|results\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/);
 const storedSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
@@ -62,6 +66,10 @@ const storedSchema = z.object({
   rescannedAt: z.string().optional(),
   /** When the result that the last rescan replaced was captured. */
   previousAt: z.string().nullable().default(null),
+  /** The folder with the files of the current result. */
+  result: resultFolder.default("."),
+  /** The one that the last rescan replaced, the "before" of a comparison. */
+  previous: resultFolder.default("previous"),
   /** Lets anyone who has the token read this design. Null once revoked. */
   share: z
     .object({ token: shareToken, createdAt: z.string() })
@@ -121,14 +129,14 @@ type Motion = (
 
 const contentFile = "content.md";
 const briefFile = "brief.json";
-/** The result a rescan replaced, kept as the "before" of a comparison. */
-const previousFolder = "previous";
-const shotPattern = /^\d{1,2}-\d{3,4}\.jpg$/;
+const shotPattern = /^\d{1,2}-\d{3,4}(-p\d{1,2})?\.jpg$/;
 const activePerUser = 3;
 
 /**
- * Saved site scans and mashups, one folder each. Scans run one at a time in
- * this process.
+ * Saved site scans and mashups, one folder each. Every scan writes its files to
+ * a new folder in `results`, and saving item.json is what makes them current. A
+ * crash at any moment leaves the earlier result or the new one, both complete.
+ * Scans run one at a time in this process.
  */
 export class Library {
   private readonly entries = new Map<string, Entry>();
@@ -152,38 +160,61 @@ export class Library {
     await mkdir(options.root, { recursive: true, mode: 0o700 });
     for (const folder of await readdir(options.root, { withFileTypes: true })) {
       if (!folder.isDirectory()) continue;
-      const read = async (name: string) =>
-        JSON.parse(
-          await readFile(join(options.root, folder.name, name), "utf8"),
-        ) as unknown;
+      const at = (...names: string[]) =>
+        join(options.root, folder.name, ...names);
+      const read = async (...names: string[]) =>
+        JSON.parse(await readFile(at(...names), "utf8")) as unknown;
       try {
         const item = storedSchema.parse(await read("item.json"));
-        const dna =
-          item.status === "completed" || item.rescanning
-            ? siteDnaSchema.parse(await read("dna.json"))
-            : null;
-        const brief = dna
-          ? await read(briefFile)
-              .then((value) => briefSchema.parse(value))
-              .catch(() => null)
-          : null;
         const entry: Entry = {
           item,
-          dna,
-          brief,
+          dna: null,
+          brief: null,
           briefing: null,
           briefFailure: null,
           progress: null,
         };
         library.entries.set(item.id, entry);
-        if (item.status === "queued" || item.status === "scanning") {
+        const interrupted =
+          item.status === "queued" || item.status === "scanning";
+        if (interrupted) {
           item.status = item.rescanning ? "completed" : "failed";
           item.failure = item.rescanning
             ? "Stylenome stopped before the rescan finished. The earlier result is kept."
             : "Stylenome stopped before this scan finished.";
           item.rescanning = false;
-          await library.save(item);
         }
+        let damaged = false;
+        if (item.status === "completed") {
+          const load = async (result: string) =>
+            siteDnaSchema.parse(await read(result, "dna.json"));
+          try {
+            entry.dna = await load(item.result);
+          } catch (error) {
+            damaged = true;
+            options.onError(error, item.id);
+            entry.dna = item.previousAt
+              ? await load(item.previous).catch(() => null)
+              : null;
+            if (entry.dna) {
+              item.result = item.previous;
+              item.previousAt = null;
+              item.failure =
+                "The latest result could not be read. The earlier one is shown.";
+            } else {
+              item.status = "failed";
+              item.failure = "The saved result could not be read.";
+            }
+          }
+        }
+        if (entry.dna)
+          entry.brief = await read(item.result, briefFile)
+            .then((value) => briefSchema.parse(value))
+            .catch(() => null);
+        // Files that could not be read stay as they are, for a repair.
+        if (damaged) continue;
+        if (interrupted) await library.save(item);
+        await library.clean(item);
       } catch (error) {
         // One damaged folder must not hide the rest of the library.
         options.onError(error, folder.name);
@@ -240,13 +271,7 @@ export class Library {
         entry = entries.splice(index, 1)[0]!;
       }
       const file = this.bookmarkPath(userId);
-      const temp = file + "." + randomUUID() + ".tmp";
-      try {
-        await writeFile(temp, JSON.stringify(entries), { mode: 0o600 });
-        await rename(temp, file);
-      } finally {
-        await rm(temp, { force: true });
-      }
+      await writeFileAtomic(file, JSON.stringify(entries));
       return entry;
     });
     this.bookmarkWrites = operation.then(
@@ -399,7 +424,7 @@ export class Library {
       : null;
     return brandKit(
       dna,
-      (file) => readFile(join(this.options.root, id, file)).catch(() => null),
+      (file) => readFile(this.file(id, file)).catch(() => null),
       preview,
     );
   }
@@ -430,18 +455,20 @@ export class Library {
 
   async createMashup(userId: string, input: z.infer<typeof mashupInput>) {
     const dna = this.composeMashup(userId, input);
-    const entry = await this.create(userId, {
-      kind: "mashup",
-      name: input.name,
-      url: null,
-      status: "completed",
-      saved: true,
-      content: false,
-      motion: false,
-      maxPages: 1,
-    });
-    entry.dna = dna;
-    await this.write(entry.item.id, "dna.json", JSON.stringify(dna));
+    const entry = await this.create(
+      userId,
+      {
+        kind: "mashup",
+        name: input.name,
+        url: null,
+        status: "completed",
+        saved: true,
+        content: false,
+        motion: false,
+        maxPages: 1,
+      },
+      dna,
+    );
     return this.summary(entry);
   }
 
@@ -559,15 +586,17 @@ export class Library {
   }
 
   private async previous(id: string) {
-    const file = join(this.options.root, id, previousFolder, "dna.json");
-    const text = await readFile(file, "utf8").catch(() => {
+    try {
+      if (!this.entries.get(id)?.item.previousAt) throw new Error("None");
+      const text = await readFile(this.file(id, "dna.json", true), "utf8");
+      return siteDnaSchema.parse(JSON.parse(text));
+    } catch {
       throw new DomainError(
         "NOT_FOUND",
         "This scan has no earlier result.",
         404,
       );
-    });
-    return siteDnaSchema.parse(JSON.parse(text));
+    }
   }
 
   /** The design file. Its screenshot links open for whoever `base` is for. */
@@ -608,11 +637,9 @@ export class Library {
     const missing = () =>
       new DomainError("NOT_FOUND", "Website text not found.", 404);
     if (!entry?.item.content || !entry.dna) throw missing();
-    return readFile(join(this.options.root, entry.item.id, contentFile)).catch(
-      () => {
-        throw missing();
-      },
-    );
+    return readFile(this.file(id, contentFile)).catch(() => {
+      throw missing();
+    });
   }
 
   async screenshot(id: string, file: string, previous = false) {
@@ -620,14 +647,13 @@ export class Library {
     if (!entry || !shotPattern.test(file))
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
     const dna = previous ? await this.previous(id) : entry.dna;
-    if (!dna?.screenshots.some((shot) => shot.file === file))
+    if (
+      !dna?.screenshots.some(
+        (shot) => shot.file === file || shot.tiles?.includes(file),
+      )
+    )
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
-    const folder = join(
-      this.options.root,
-      entry.item.id,
-      previous ? previousFolder : "",
-    );
-    return readFile(join(folder, file)).catch(() => {
+    return readFile(this.file(id, file, previous)).catch(() => {
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
     });
   }
@@ -637,7 +663,7 @@ export class Library {
     const missing = () =>
       new DomainError("NOT_FOUND", "Motion file not found.", 404);
     if (!entry?.item.motionSummary || !entry.dna) throw missing();
-    return readFile(join(this.options.root, entry.item.id, file)).catch(() => {
+    return readFile(this.file(id, file)).catch(() => {
       throw missing();
     });
   }
@@ -725,9 +751,12 @@ export class Library {
       saved,
       createdAt,
       progress,
-      palette:
-        dna?.color.colors.filter((c) => c.role !== "other").map((c) => c.hex) ??
-        [],
+      // One color can have several roles.
+      palette: [
+        ...new Set(
+          dna?.color.colors.filter((c) => c.role !== "other").map((c) => c.hex),
+        ),
+      ],
       font: dna?.typography.families[0]?.name ?? null,
       link: dna ? `${this.base(item.id)}/DESIGN.md` : null,
       share: dna ? this.shareOf(item) : null,
@@ -748,6 +777,7 @@ export class Library {
       | "motion"
       | "maxPages"
     >,
+    dna: SiteDna | null = null,
   ) {
     const entry: Entry = {
       brief: null,
@@ -760,15 +790,31 @@ export class Library {
         failure: null,
         rescanning: false,
         previousAt: null,
+        result: `results/${randomUUID()}`,
+        previous: "previous",
         share: null,
         motionSummary: null,
         createdAt: new Date().toISOString(),
       },
-      dna: null,
+      dna,
       progress: null,
     };
-    this.entries.set(entry.item.id, entry);
-    await this.save(entry.item);
+    const { id, result } = entry.item;
+    try {
+      if (dna) {
+        await this.makeFolder(id, result);
+        await writeFileAtomic(
+          this.at(id, result, "dna.json"),
+          JSON.stringify(dna),
+        );
+      }
+      this.entries.set(id, entry);
+      await this.save(entry.item);
+    } catch (error) {
+      this.entries.delete(id);
+      await this.discard(id).catch(() => {});
+      throw error;
+    }
     return entry;
   }
 
@@ -776,6 +822,7 @@ export class Library {
     const { item } = entry;
     const live = () => this.entries.has(item.id);
     if (!live()) return;
+    const result = `results/${randomUUID()}`;
     try {
       item.status = "scanning";
       await this.save(item);
@@ -792,13 +839,6 @@ export class Library {
         },
       });
       if (!live()) return;
-      const replaced = item.rescanning ? entry.dna : null;
-      if (replaced) await this.stagePrevious(item.id, replaced);
-      for (const { file, bytes } of brandFiles)
-        if (brandFile.test(file)) await this.write(item.id, file, bytes);
-      for (const { file, bytes } of shots)
-        if (shotPattern.test(file)) await this.write(item.id, file, bytes);
-      await this.write(item.id, "dna.json", JSON.stringify(dna));
       entry.progress = {
         ...entry.progress,
         scanned: dna.coverage.scanned,
@@ -806,45 +846,81 @@ export class Library {
         total: item.maxPages,
         step: "Saving the design",
       };
-      if (item.content) await this.saveContent(entry, signal);
-      if (item.motion) await this.saveMotion(entry, signal);
-      if (!live()) return await this.discard(item.id);
-      if (item.rescanning) {
-        item.rescannedAt = new Date().toISOString();
-        await this.removeStaleShots(
-          item.id,
-          [...shots, ...brandFiles].map(({ file }) => file),
+      const folder = await this.makeFolder(item.id, result);
+      for (const { file, bytes } of [...brandFiles, ...shots])
+        if (brandFile.test(file) || shotPattern.test(file))
+          await writeFileAtomic(join(folder, file), bytes);
+      await writeFileAtomic(join(folder, "dna.json"), JSON.stringify(dna));
+      // The earlier brief stays until a new one is written.
+      if (entry.brief)
+        await writeFileAtomic(
+          join(folder, briefFile),
+          JSON.stringify(entry.brief),
         );
-      }
-      if (replaced) {
-        await this.keepPrevious(item.id);
-        item.previousAt = replaced.capturedAt;
-      }
-      entry.dna = dna;
-      item.status = "completed";
+      const problems = [
+        item.content && (await this.saveContent(entry, folder, signal)),
+      ].filter((problem) => typeof problem === "string");
+      const motion = item.motion
+        ? await this.saveMotion(entry, folder, signal)
+        : { summary: null };
+      if (motion.problem) problems.push(motion.problem);
+      if (!live()) return await this.discard(item.id);
+      await this.commit(entry, dna, {
+        result,
+        status: "completed",
+        failure: problems.join(" ") || null,
+        motionSummary: motion.summary,
+        ...(entry.dna
+          ? {
+              rescannedAt: new Date().toISOString(),
+              previous: item.result,
+              previousAt: entry.dna.capturedAt,
+            }
+          : {}),
+      });
     } catch (error) {
-      if (!live()) return;
+      if (!live()) return await this.discard(item.id);
       this.options.onError(error, item.id);
       const reason =
         error instanceof DomainError
           ? error.message
           : "The scan failed. The API log has the details.";
       item.status = item.rescanning ? "completed" : "failed";
-      await rm(this.staged(item.id), { recursive: true, force: true }).catch(
-        () => {},
-      );
       item.failure = item.rescanning
         ? `${reason} The earlier result is kept.`
         : reason;
+      item.rescanning = false;
+      await this.save(item).catch((error: unknown) =>
+        this.options.onError(error, item.id),
+      );
     }
-    const finished = item.status === "completed" && !item.failure;
-    item.rescanning = false;
     entry.progress = null;
     // Deleted while files were being written: clean up what was left behind.
-    if (live()) await this.save(item).catch(() => {});
-    else await this.discard(item.id);
+    if (!live()) return await this.discard(item.id);
+    await this.clean(item);
     // The design is usable now; the brief arrives when the model is done.
-    if (live() && finished && this.options.brief) this.enqueueBrief(entry);
+    if (item.result === result && !item.failure && this.options.brief)
+      this.enqueueBrief(entry);
+  }
+
+  /** Makes a finished scan current. When that cannot be saved, nothing changes. */
+  private async commit(entry: Entry, dna: SiteDna, change: Partial<Stored>) {
+    const { item } = entry;
+    const before = { ...item };
+    const earlier = entry.dna;
+    Object.assign(item, change, { rescanning: false });
+    entry.dna = dna;
+    try {
+      await this.save(item);
+    } catch (error) {
+      for (const key of [
+        ...(Object.keys(change) as (keyof Stored)[]),
+        "rescanning" as const,
+      ])
+        Object.assign(item, { [key]: before[key] });
+      entry.dna = earlier;
+      throw error;
+    }
   }
 
   private enqueueBrief(entry: Entry) {
@@ -861,21 +937,18 @@ export class Library {
     const live = () => this.entries.get(item.id) === entry;
     try {
       if (!dna || !live()) return;
-      const folder = join(this.options.root, item.id);
       const shots = (
         await Promise.all(
-          dna.screenshots.map(async ({ file, path, width }) =>
-            shotPattern.test(file)
-              ? readFile(join(folder, file)).then(
-                  (bytes) => ({ path, width, bytes }),
-                  () => null,
-                )
-              : null,
+          dna.screenshots.map(({ file, path, width, tiles }) =>
+            this.screenshot(item.id, tiles?.[0] ?? file).then(
+              (bytes) => ({ path, width, bytes }),
+              () => null,
+            ),
           ),
         )
       ).filter((shot) => shot !== null);
       const text = item.content
-        ? (await readFile(join(folder, contentFile)).catch(() => null))
+        ? (await readFile(this.file(item.id, contentFile)).catch(() => null))
             ?.toString("utf8")
             .slice(0, 20_000)
         : undefined;
@@ -894,7 +967,10 @@ export class Library {
           ),
       });
       if (!live()) return;
-      await this.write(item.id, briefFile, JSON.stringify(brief));
+      await writeFileAtomic(
+        this.file(item.id, briefFile),
+        JSON.stringify(brief),
+      );
       entry.brief = brief;
     } catch (error) {
       if (!live() || signal.aborted) return;
@@ -908,57 +984,64 @@ export class Library {
     }
   }
 
-  private discard(id: string) {
-    return rm(join(this.options.root, id), { recursive: true, force: true });
+  private at(id: string, ...names: string[]) {
+    return join(this.options.root, id, ...names);
   }
 
-  private staged(id: string) {
-    return join(this.options.root, id, `${previousFolder}.new`);
+  /** A file of the current result, or of the one before it. */
+  private file(id: string, name: string, previous = false) {
+    const { item } = this.entries.get(id)!;
+    return this.at(id, previous ? item.previous : item.result, name);
   }
 
-  private async stagePrevious(id: string, dna: SiteDna) {
-    const folder = this.staged(id);
-    await rm(folder, { recursive: true, force: true });
+  private async makeFolder(id: string, result: string) {
+    const folder = this.at(id, result);
     await mkdir(folder, { recursive: true, mode: 0o700 });
-    await writeFile(join(folder, "dna.json"), JSON.stringify(dna), {
-      mode: 0o600,
-    });
-    for (const { file } of dna.screenshots)
-      if (shotPattern.test(file))
-        await copyFile(
-          join(this.options.root, id, file),
-          join(folder, file),
-        ).catch((error: NodeJS.ErrnoException) => {
-          // A comparison is still useful without one of its images.
-          if (error.code !== "ENOENT") throw error;
-        });
+    return folder;
   }
 
-  /** Only a rescan that worked replaces the earlier "before". */
-  private async keepPrevious(id: string) {
-    const folder = join(this.options.root, id, previousFolder);
-    await rm(folder, { recursive: true, force: true });
-    await rename(this.staged(id), folder);
+  private discard(id: string) {
+    return this.erase(this.at(id));
   }
 
-  private async removeStaleShots(id: string, current: string[]) {
-    const folder = join(this.options.root, id);
-    for (const file of await readdir(folder))
-      if (
-        (shotPattern.test(file) || brandFile.test(file)) &&
-        !current.includes(file)
-      )
-        await rm(join(folder, file), { force: true });
+  private erase(path: string) {
+    // On Windows a file that is being read cannot be deleted at that moment.
+    return rm(path, { recursive: true, force: true, maxRetries: 4 });
+  }
+
+  /** Deletes the files of results that nothing points to any more. */
+  private async clean(item: Stored) {
+    const kept = new Set([
+      item.result,
+      ...(item.previousAt ? [item.previous] : []),
+    ]);
+    const names = (folder: string) => readdir(folder).catch(() => []);
+    const unused = [
+      ...(await names(this.at(item.id)))
+        .filter((name) => !["item.json", "results"].includes(name))
+        // The files of an older scan are next to item.json.
+        .filter((name) =>
+          name === "previous" || name.startsWith("previous.")
+            ? !kept.has(name)
+            : !kept.has("."),
+        ),
+      ...(await names(this.at(item.id, "results")))
+        .map((name) => `results/${name}`)
+        .filter((name) => !kept.has(name)),
+    ];
+    for (const name of unused)
+      await this.erase(this.at(item.id, name)).catch((error: unknown) =>
+        this.options.onError(error, item.id),
+      );
   }
 
   /**
    * A crawl that stops early still leaves what it read, and says so. A rescan
-   * keeps the earlier, complete text instead.
+   * keeps the earlier, complete text instead. Returns what went wrong.
    */
-  private async saveContent(entry: Entry, signal: AbortSignal) {
+  private async saveContent(entry: Entry, folder: string, signal: AbortSignal) {
     const { item } = entry;
-    const target = join(this.options.root, item.id, contentFile);
-    const file = `${target}.new`;
+    const file = join(folder, contentFile);
     await writeFile(file, `# ${item.url}\n\n${contentNotice}\n\n`, {
       mode: 0o600,
     });
@@ -982,23 +1065,32 @@ export class Library {
     } catch (error) {
       if (!this.entries.has(item.id)) return;
       this.options.onError(error, item.id);
-      if (item.rescanning) {
-        item.failure = "The website text could not be read again.";
-        return rm(file, { force: true });
-      }
+      if (entry.dna && (await this.keepFile(entry, folder, contentFile)))
+        return "The website text could not be read again.";
       await appendFile(
         file,
         "## Incomplete\n\nReading the website stopped early. Pages may be missing.\n",
       );
     }
-    if (this.entries.has(item.id)) await rename(file, target);
+  }
+
+  /** Carries a file over from the current result to a new one. */
+  private keepFile({ item }: Entry, folder: string, name: string) {
+    return copyFile(this.file(item.id, name), join(folder, name)).then(
+      () => true,
+      () => false,
+    );
   }
 
   /**
    * The design is worth keeping when its motion cannot be read. A failed rescan
    * of the motion keeps the earlier files.
    */
-  private async saveMotion(entry: Entry, signal: AbortSignal) {
+  private async saveMotion(
+    entry: Entry,
+    folder: string,
+    signal: AbortSignal,
+  ): Promise<{ summary: Stored["motionSummary"]; problem?: string }> {
     const { item } = entry;
     try {
       const report = await this.options.motion!({
@@ -1008,23 +1100,33 @@ export class Library {
           entry.progress = { ...entry.progress!, phase: "motion", step };
         },
       });
-      if (!this.entries.has(item.id)) return;
       for (const [name, body] of Object.entries(motionFiles(report)))
-        await this.write(item.id, name, body);
-      item.motionSummary = {
-        counts: Object.fromEntries(
-          triggers.map((trigger) => [
-            trigger,
-            report.tracks.filter((track) => track.trigger === trigger).length,
-          ]),
-        ),
-        libraries: report.libraries,
-        notes: report.notes,
+        await writeFileAtomic(join(folder, name), body);
+      return {
+        summary: {
+          counts: Object.fromEntries(
+            triggers.map((trigger) => [
+              trigger,
+              report.tracks.filter((track) => track.trigger === trigger).length,
+            ]),
+          ),
+          libraries: report.libraries,
+          notes: report.notes,
+        },
       };
     } catch (error) {
-      if (!this.entries.has(item.id)) return;
+      if (!this.entries.has(item.id)) return { summary: null };
       this.options.onError(error, item.id);
-      if (item.rescanning) item.failure = "The motion could not be read again.";
+      if (!entry.dna) return { summary: null };
+      const kept = item.motionSummary
+        ? await Promise.all(
+            motionFileNames.map((name) => this.keepFile(entry, folder, name)),
+          )
+        : [];
+      return {
+        summary: kept.includes(true) ? item.motionSummary : null,
+        problem: "The motion could not be read again.",
+      };
     }
   }
 
@@ -1034,8 +1136,13 @@ export class Library {
    */
   private save(item: Stored) {
     return this.inOrder(async () => {
-      if (this.entries.has(item.id))
-        await this.write(item.id, "item.json", JSON.stringify(item));
+      if (this.entries.has(item.id)) {
+        await this.makeFolder(item.id, ".");
+        await writeFileAtomic(
+          this.at(item.id, "item.json"),
+          JSON.stringify(item),
+        );
+      }
     });
   }
 
@@ -1043,13 +1150,5 @@ export class Library {
     const pending = this.saves.then(change);
     this.saves = pending.catch(() => {});
     return pending;
-  }
-
-  private async write(id: string, name: string, data: string | Buffer) {
-    const folder = join(this.options.root, id);
-    await mkdir(folder, { recursive: true, mode: 0o700 });
-    const temporary = join(folder, `.${randomUUID()}.tmp`);
-    await writeFile(temporary, data, { mode: 0o600 });
-    await rename(temporary, join(folder, name));
   }
 }

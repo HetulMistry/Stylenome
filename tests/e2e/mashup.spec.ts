@@ -285,7 +285,8 @@ test("selects indexed websites and restricts the draft to those designs", async 
           }),
         );
         for (const [offset, difference] of rows) {
-          expect(offset).toBeLessThan(48);
+          // Account for row padding, checkbox, and thumbnail columns.
+          expect(offset).toBeLessThanOrEqual(width <= 760 ? 96 : 120);
           expect(difference).toBe(0);
         }
       }

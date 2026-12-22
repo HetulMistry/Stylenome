@@ -181,7 +181,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
 
   return (
     <section className="mashup" aria-label="Mashup editor">
-      <div className="mix-gallery">
+      <div className="mix-gallery" hidden={!choices.length && !ai.isPending}>
         <div className="mix-row">
           <strong>Design directions</strong>
           <span role="status">
@@ -454,7 +454,6 @@ const Sources = memo(function Sources({
   const options = items.map((item) => ({ value: item.id, label: item.name }));
   return (
     <>
-      {" "}
       {aspects.map(([key, label]) => {
         const source = items.find((item) => item.id === sources[key]);
         return (

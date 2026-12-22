@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@openrouter/sdk": "1.5.276",
     "@stylenome/dna": "workspace:*",
     "@stylenome/errors": "workspace:*"
   }

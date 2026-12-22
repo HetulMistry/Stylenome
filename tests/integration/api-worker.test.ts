@@ -74,3 +74,37 @@ it("creates a real API scan, delivers it to the worker and persists its results"
     await rm(storage, { recursive: true, force: true });
   }
 });
+
+it("closes a scan whose worker stopped on every attempt", async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url)
+    throw new Error("Set DATABASE_URL to a migrated integration database.");
+  const db = new Database(url);
+  const queue = openQueue(url, console.error);
+  try {
+    await queue.start();
+    const project = await db.addProject({ name: "Crash", url: fixtureUrl });
+    const { id } = await db.createScan(project.id, queue.send);
+    let attempts = 0;
+    await queue.work(
+      1,
+      (scan) =>
+        db.processScan(scan, async (job) => {
+          attempts++;
+          await job.stage("rendering");
+          throw new Error("Worker crashed");
+        }),
+      (scan) => db.processScan(scan, (job) => job.fail("Abandoned")),
+    );
+    await expect
+      .poll(async () => (await db.getScan(id))?.status, {
+        timeout: 80_000,
+        interval: 500,
+      })
+      .toBe("failed");
+    expect(attempts).toBe(3);
+  } finally {
+    await queue.close();
+    await db.close();
+  }
+}, 100_000);

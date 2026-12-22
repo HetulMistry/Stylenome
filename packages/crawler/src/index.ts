@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import { DomUtils, parseDocument } from "htmlparser2";
 import { fixtureUrl } from "@stylenome/contracts";
 import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
@@ -37,7 +37,14 @@ export function resolveFixture(input: string) {
 }
 
 export function readMetadata(html: string, sourceUrl: string) {
-  const $ = load(html);
+  const { children } = parseDocument(html);
+  const title = DomUtils.findOne((node) => node.name === "title", children);
+  const first = (tag: string, attribute: string, value: string) =>
+    DomUtils.findOne(
+      (node) =>
+        node.name === tag && node.attribs[attribute]?.toLowerCase() === value,
+      children,
+    )?.attribs;
   const reference = (value: string | undefined) => {
     if (!value) return null;
     try {
@@ -47,14 +54,13 @@ export function readMetadata(html: string, sourceUrl: string) {
     }
   };
   return {
-    title: $("title").first().text().trim().slice(0, 300),
+    title: title ? DomUtils.textContent(title).trim().slice(0, 300) : "",
     description:
-      $('meta[name="description"]').first().attr("content")?.slice(0, 1000) ??
-      null,
-    canonical: reference($('link[rel="canonical"]').first().attr("href")),
+      first("meta", "name", "description")?.content?.slice(0, 1000) ?? null,
+    canonical: reference(first("link", "rel", "canonical")?.href),
     assets: [
-      reference($('link[rel="icon"]').first().attr("href")),
-      reference($('meta[property="og:image"]').first().attr("content")),
+      reference(first("link", "rel", "icon")?.href),
+      reference(first("meta", "property", "og:image")?.content),
     ].filter((asset): asset is string => asset !== null),
   };
 }

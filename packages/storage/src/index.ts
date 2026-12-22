@@ -1,14 +1,41 @@
 import { randomUUID } from "node:crypto";
-import {
-  lstat,
-  mkdir,
-  readFile,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { resolve } from "node:path";
+import { lstat, mkdir, open, readFile, rename, rm } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { sha256 } from "@stylenome/utils";
+
+/**
+ * Replaces a file in one step. A crash or a power cut leaves the old file or
+ * the new one, never a part of either.
+ */
+export async function writeFileAtomic(
+  target: string,
+  data: string | Uint8Array,
+) {
+  const temporary = join(dirname(target), `.${randomUUID()}.tmp`);
+  try {
+    const file = await open(temporary, "wx", 0o600);
+    try {
+      await file.writeFile(data);
+      await file.sync();
+    } finally {
+      await file.close();
+    }
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await rename(temporary, target);
+      } catch (error) {
+        // On Windows a reader or a virus scanner can hold the target briefly.
+        const { code = "" } = error as NodeJS.ErrnoException;
+        if (attempt === 6 || !["EPERM", "EACCES", "EBUSY"].includes(code))
+          throw error;
+        await setTimeout(attempt * 25);
+      }
+    }
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
 
 export interface StoredArtifact {
   key: string;
@@ -40,13 +67,7 @@ export class LocalStorage implements StorageProvider {
     if (bytes.length > maxBytes)
       throw new Error("Artifact exceeds the storage limit.");
     await mkdir(this.root, { recursive: true, mode: 0o700 });
-    const temporary = resolve(this.root, `.${randomUUID()}.tmp`);
-    try {
-      await writeFile(temporary, bytes, { flag: "wx", mode: 0o600 });
-      await rename(temporary, target);
-    } finally {
-      await rm(temporary, { force: true });
-    }
+    await writeFileAtomic(target, bytes);
     return { key, bytes: bytes.length, sha256: sha256(bytes) };
   }
 

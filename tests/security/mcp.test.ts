@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   Client,
+  InMemoryTransport,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, it } from "vitest";
@@ -11,6 +12,7 @@ import { LocalAccounts } from "../../apps/api/src/auth.js";
 import { Library } from "../../apps/api/src/library.js";
 import { MemoryStore } from "../../apps/api/src/memory.js";
 import type { AIProvider } from "../../packages/ai/src/index.js";
+import { createDesignServer } from "../../packages/mcp/src/index.js";
 import { siteFixture } from "../site-fixture.js";
 
 const dna = siteFixture();
@@ -142,6 +144,93 @@ it("serves a design to an MCP client, without AI by default", async () => {
   } finally {
     await server.close();
   }
+});
+
+/** The start of a JPEG file, up to its height. */
+const jpeg = (height: number) =>
+  Buffer.from([
+    0xff,
+    0xd8,
+    0xff,
+    0xe0,
+    0,
+    4,
+    0,
+    0,
+    0xff,
+    0xc0,
+    0,
+    17,
+    8,
+    height >> 8,
+    height & 255,
+    5,
+    160,
+    3,
+    0,
+    0,
+    0,
+    0,
+  ]);
+
+it("gives tall screenshots in parts and components as CSS", async () => {
+  const design = siteFixture([
+    {
+      file: "1-1440.jpg",
+      path: "/",
+      width: 1440,
+      tiles: ["1-1440-p1.jpg", "1-1440-p2.jpg"],
+    },
+    { file: "2-1440.jpg", path: "/old", width: 1440 },
+  ]);
+  design.components.components = [
+    {
+      kind: "nav link",
+      count: 2,
+      variants: [
+        {
+          count: 2,
+          style: { color: "#112233" },
+          states: [
+            {
+              state: "hover",
+              selector: "a:hover",
+              declarations: "color: #445566",
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const mcp = createDesignServer({
+    name: "Tall",
+    dna: design,
+    markdown: "## Color\n\nRed.",
+    screenshot: async (file) => jpeg(file === "2-1440.jpg" ? 12_000 : 2_000),
+  });
+  const client = new Client({ name: "test", version: "1.0.0" });
+  const [left, right] = InMemoryTransport.createLinkedPair();
+  await Promise.all([mcp.connect(right), client.connect(left)]);
+  const use = (name: string, args: Record<string, unknown>) =>
+    client.callTool({ name, arguments: args });
+  const second = await use("get_screenshot", { file: "1-1440.jpg", part: 2 });
+  expect(second.content).toMatchObject([
+    { type: "text", text: "Part 2 of 2, from the top." },
+    { type: "image", mimeType: "image/jpeg" },
+  ]);
+  const beyond = await use("get_screenshot", { file: "1-1440.jpg", part: 3 });
+  expect(beyond.isError).toBe(true);
+  // An older scan has no parts, and models refuse a picture this tall.
+  const old = await use("get_screenshot", { file: "2-1440.jpg" });
+  expect(old.isError).toBe(true);
+  expect(text(old)).toContain("Scan the website again");
+
+  const component = text(await use("get_component", { kind: "Nav Link" }));
+  expect(component).toContain("color: #445566;");
+  expect(text(await use("get_section", { section: "Color" }))).toContain(
+    "Red.",
+  );
+  await client.close();
 });
 
 it("serves the AI brief as part of the design", async () => {

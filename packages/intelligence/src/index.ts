@@ -9,7 +9,8 @@ export {
   rotateHue,
   shiftedColor,
 } from "@stylenome/design-schema";
-export { normalizeColor } from "./color.js";
+export { composite, normalizeColor, parseColor, tidyColors } from "./color.js";
+export type { Color } from "./color.js";
 
 export interface Analyzer<TInput, TOutput> {
   readonly id: string;

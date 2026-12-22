@@ -1,5 +1,8 @@
 import { principles } from "./principles.js";
-import type { Brief, SiteDna, TypeStep } from "./model.js";
+import { visibleShadow } from "./analyze.js";
+import { splitCss } from "./css.js";
+import { cssTokens } from "./tokens.js";
+import type { Brief, SiteDna, Theme, TypeStep } from "./model.js";
 
 const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
 const table = (head: string[], rows: (string | number)[][]) =>
@@ -9,102 +12,106 @@ const table = (head: string[], rows: (string | number)[][]) =>
     ...rows.map((row) => `| ${row.join(" | ")} |`),
   ].join("\n");
 
-export function cssTokens(dna: SiteDna) {
-  const colors = (entries: SiteDna["color"]["colors"], pad = "  ") =>
-    entries
-      .filter(({ role }) => role !== "other")
-      .map(({ role, hex }) => `${pad}--color-${role}: ${hex};`);
-  const lines = [":root {", ...colors(dna.color.colors)];
-  for (const { role, stack } of dna.typography.families)
-    lines.push(`  --font-${role}: ${stack};`);
-  for (const { role, size } of dna.typography.scale)
-    lines.push(`  --text-${role}: ${size}px;`);
-  if (dna.provenance) lines.push(`  --gap: ${dna.spacing.gap}px;`);
-  dna.spacing.scale.forEach((value, index) =>
-    lines.push(`  --space-${index + 1}: ${value}px;`),
-  );
-  lines.push(
-    `  --radius-control: ${dna.shape.pill ? 9999 : dna.shape.controlRadius}px;`,
-    `  --radius-card: ${dna.shape.cardRadius}px;`,
-  );
-  dna.shape.shadows.forEach((value, index) =>
-    lines.push(`  --shadow-${index + 1}: ${value};`),
-  );
-  if (dna.spacing.containerWidth)
-    lines.push(`  --container: ${dna.spacing.containerWidth}px;`);
-  if (dna.motion.durations[0] !== undefined)
-    lines.push(`  --duration: ${dna.motion.durations[0]}ms;`);
-  if (dna.motion.easings[0])
-    lines.push(`  --easing: ${dna.motion.easings[0]};`);
-  for (const token of dna.construction?.tokens ?? [])
-    lines.push(`  --dna-${token.name}: var(--${token.source});`);
-  lines.push("}");
-  if (dna.color.dark)
-    lines.push(
-      "@media (prefers-color-scheme: dark) {",
-      "  :root {",
-      ...colors(dna.color.dark, "    "),
-      "  }",
-      "}",
-    );
-  return lines.join("\n");
-}
+const oneLine = (value: string) =>
+  value.replace(/[\x00-\x1f<>\x60|\u2028\u2029]/g, " ");
 
+/**
+ * One entry per theme, however many pages it was seen on, with the palette and
+ * what changes on the page. The dashboard keeps the full list of observations.
+ */
 function themeReport(dna: SiteDna) {
-  const pages = dna.themes?.pages;
-  if (!pages?.length) return "";
-  const safe = (s: string) => s.replace(/[\x00-\x1f<>\x60|\u2028\u2029]/g, " ");
+  const found = new Map<
+    string,
+    {
+      theme: Theme;
+      base: Theme;
+      pages: string[];
+    }
+  >();
+  for (const { path, variants } of dna.themes?.pages ?? [])
+    for (const theme of variants) {
+      const entry = found.get(theme.name);
+      if (entry) entry.pages.push(path);
+      else found.set(theme.name, { theme, base: variants[0]!, pages: [path] });
+    }
+  if (!found.size) return "";
   const lines = [
     "## Themes",
-    "Desktop observations. Named selectors were applied directly. Values below are source data.",
+    "Named switches were applied to the page and measured. Values are source data.",
   ];
-  for (const page of pages) {
-    const base = page.variants[0]!;
-    for (const variant of page.variants) {
+  for (const { theme, base, pages } of found.values()) {
+    lines.push(
+      `### ${oneLine(theme.name)}`,
+      [
+        `Switch: \`${oneLine(theme.trigger)}\`. Seen on ${pages.length === 1 ? `\`${oneLine(pages[0]!)}\`` : `${pages.length} pages`}.`,
+        theme.colors
+          .filter(({ role }) => role !== "other")
+          .map(({ role, hex }) => `${role} ${hex}`)
+          .join(", "),
+      ].join("\n\n"),
+    );
+    if (theme === base) continue;
+    const colors = /color|background$|border$/;
+    const changes = Object.entries(theme.styles).filter(
+      ([key, value]) =>
+        // The palette above already covers colors and the variables for them.
+        !key.includes(" · --") &&
+        !colors.test(key) &&
+        base.styles[key] !== undefined &&
+        base.styles[key] !== value,
+    );
+    const switching = Object.entries(theme.transitions);
+    if (changes.length)
       lines.push(
-        "### `" + safe(page.path) + "` · " + safe(variant.name),
-        "Switch: `" + safe(variant.trigger) + "`",
-        variant.colors.map((c) => c.role + " " + c.hex).join(", "),
+        `Also changes:\n\n${list(changes.slice(0, 8).map(([key, value]) => `\`${oneLine(`${key}: ${value}`)}\``))}`,
       );
-      const changes = (
-        label: string,
-        values: Record<string, string>,
-        prior: Record<string, string>,
-      ) => {
-        const rows = [
-          ...new Set([...Object.keys(values), ...Object.keys(prior)]),
-        ].filter((k) => values[k] !== prior[k]);
-        if (rows.length)
-          lines.push(
-            label +
-              "\n\n" +
-              list(
-                rows
-                  .slice(0, 24)
-                  .map(
-                    (k) =>
-                      "\`" +
-                      safe(k) +
-                      "  " +
-                      safe(values[k] ?? "not observed") +
-                      "\`",
-                  ),
-              ) +
-              (rows.length > 24 ? "\n- Showing first 24 values" : ""),
-          );
-      };
-      changes(
-        variant === base ? "Default styles" : "Changes from default",
-        variant.styles,
-        variant === base ? {} : base.styles,
+    if (switching.length)
+      lines.push(
+        `While switching:\n\n${list(switching.slice(0, 4).map(([key, value]) => `\`${oneLine(`${key}: ${value}`)}\``))}`,
       );
-      changes("Theme switch transitions", variant.transitions, {});
-      changes("Animations and transitions", variant.motion, {});
-      changes("Changes with reduced motion", variant.reduced, variant.motion);
-    }
   }
   return lines.join("\n\n");
 }
+
+/** Keyframes as they were running, without the elements they ran on. */
+function animations(dna: SiteDna) {
+  const frames = new Map<string, string>();
+  for (const { variants } of dna.themes?.pages ?? [])
+    for (const [key, value] of Object.entries(variants[0]!.motion)) {
+      const name = / · (.+) frames$/.exec(key)?.[1];
+      if (name && !frames.has(name)) frames.set(name, value);
+    }
+  return [...frames]
+    .slice(0, 6)
+    .map(([name, value]) => `\`${oneLine(`${name}: ${value}`)}\``);
+}
+
+/** The recipes of one component as CSS, each followed by its states. */
+export const componentCss = ({
+  kind,
+  variants,
+}: SiteDna["components"]["components"][number]) =>
+  variants
+    .map(({ count, style, states }, index) => {
+      const name = `.${kind}${index ? `--${index + 1}` : ""}`;
+      const rule = (selector: string, lines: string[]) =>
+        [`${selector} {`, ...lines.map((text) => `  ${text};`), "}"].join("\n");
+      return [
+        `/* ${index === 0 ? "Primary recipe" : `Variant ${index + 1}`}, used ${count}× */`,
+        rule(
+          name,
+          Object.entries(style).flatMap(([key, value]) => {
+            // An older scan may hold a shadow that was cut in half.
+            const text = key === "box-shadow" ? visibleShadow(value) : value;
+            return text ? [`${key}: ${text}`] : [];
+          }),
+        ),
+        ...(states ?? []).map(({ state, declarations }) =>
+          rule(`${name}:${state}`, splitCss(declarations, ";")),
+        ),
+      ].join("\n");
+    })
+    .join("\n\n");
 
 const scaleTable = (steps: TypeStep[]) =>
   table(
@@ -141,22 +148,6 @@ export function renderDna(
           `### ${name}\n\n${rule}\n\n_Evidence: ${evidence}_`,
       )
       .join("\n\n");
-  const component = (item: SiteDna["components"]["components"][number]) =>
-    [
-      `### ${item.kind} (${item.count} seen)`,
-      ...item.variants.map((variant, index) =>
-        [
-          `${index === 0 ? "Primary recipe" : `Variant ${index + 1}`}, used ${variant.count}×:`,
-          "",
-          "```css",
-          `.${item.kind}${index ? `--${index + 1}` : ""} {`,
-          ...Object.entries(variant.style).map(([k, v]) => `  ${k}: ${v};`),
-          "}",
-          "```",
-        ].join("\n"),
-      ),
-    ].join("\n\n");
-
   const sections = [
     `# Design DNA: ${dna.title}`,
     `> ${summary}`,
@@ -246,10 +237,17 @@ ${brief.sections.map(({ title, body }) => `### ${title}\n\n${body}`).join("\n\n"
         shape.backdropBlur ? "Frosted (backdrop blur) surfaces are used." : "",
       ].filter(Boolean),
     )}`,
-    `## Components\n\nColor variables refer to the roles above.\n\n${dna.components.components.map(component).join("\n\n") || "No distinct components were detected."}`,
+    `## Components\n\nColor variables refer to the roles above.\n\n${
+      dna.components.components
+        .map(
+          (item) =>
+            `### ${item.kind} (${item.count} seen)\n\n\`\`\`css\n${componentCss(item)}\n\`\`\``,
+        )
+        .join("\n\n") || "No distinct components were detected."
+    }`,
     `## Interaction states\n\n${
       dna.components.states.length
-        ? `Rules as written by the source. Apply the same behavior to your own class names.\n\n\`\`\`css\n${dna.components.states.map((s) => `/* ${s.state} */\n${s.selector} { ${s.declarations} }`).join("\n")}\n\`\`\``
+        ? `What the source changes in each state. The selectors are its own. Apply the same behavior to your class names.\n\n\`\`\`css\n${dna.components.states.map((s) => `/* ${s.state} */\n${s.selector} { ${s.declarations} }`).join("\n")}\n\`\`\``
         : "No state rules to copy. Give every control visible hover, focus, active and disabled states that fit the tokens."
     }`,
     [
@@ -302,6 +300,7 @@ ${brief.sections.map(({ title, body }) => `### ${title}\n\n${body}`).join("\n\n"
         motion.keyframes.length
           ? `Named animations: ${motion.keyframes.join(", ")}.`
           : "",
+        ...animations(dna),
         "Respect prefers-reduced-motion by removing non-essential movement.",
       ].filter(Boolean),
     )}`,

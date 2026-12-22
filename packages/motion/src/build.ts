@@ -62,11 +62,14 @@ const directions = [
 ] as const;
 
 function frames(record: RawRecord): Keyframe[] {
-  const all = record.keyframes.map(({ offset, easing, style }) => ({
-    offset: round(offset),
-    ...(easing && easing !== "linear" ? { easing: cleanCss(easing) } : {}),
-    style: cleanStyle(style),
-  }));
+  const all = record.keyframes
+    .map(({ offset, easing, style }) => ({
+      offset: round(offset),
+      ...(easing && easing !== "linear" ? { easing: cleanCss(easing) } : {}),
+      style: cleanStyle(style) as Style,
+    }))
+    // An element that the script removed has no style from then on.
+    .filter(({ style }) => Object.keys(style).length);
   if (record.source !== "script") return all;
   // Keep only the properties the script actually changed.
   const changed = Object.keys(all[0]?.style ?? {}).filter((name) =>
@@ -77,7 +80,9 @@ function frames(record: RawRecord): Keyframe[] {
     all.map((frame) => ({
       ...frame,
       style: Object.fromEntries(
-        changed.map((name) => [name, frame.style[name]!]),
+        changed.flatMap((name) =>
+          frame.style[name] === undefined ? [] : [[name, frame.style[name]]],
+        ),
       ),
     })),
   );
@@ -160,9 +165,7 @@ export function buildMotion(input: {
           }
           const element = batch.elements[record.element];
           if (!element) continue;
-          const keyframes = frames(record).filter(
-            (frame) => Object.keys(frame.style).length,
-          );
+          const keyframes = frames(record);
           if (!keyframes.length) continue;
           const timing = {
             duration: Math.round(Math.min(record.duration, 600_000)),

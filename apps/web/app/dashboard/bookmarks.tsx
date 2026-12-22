@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { ArrowUpRight, Bookmark, ScanSearch } from "lucide-react";
 import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button } from "../ui/button";
 import { DeleteButton } from "./shared";
 
-export function Bookmarks({ email }: { email: string }) {
+export function Bookmarks({
+  email,
+  onScan,
+}: {
+  email: string;
+  onScan: (button: HTMLButtonElement, url: string) => void;
+}) {
   const client = useQueryClient();
   const queryKey = ["library", "bookmarks", email];
   const links = useQuery({
@@ -77,6 +84,7 @@ export function Bookmarks({ email }: { email: string }) {
             }}
           />
           <Button type="submit" disabled={busy}>
+            <Bookmark aria-hidden />
             {save.isPending ? "Saving…" : "Bookmark page"}
           </Button>
         </div>
@@ -103,11 +111,22 @@ export function Bookmarks({ email }: { email: string }) {
       <ul className="bookmark-list">
         {links.data?.map(({ id, url }) => (
           <li key={id}>
+            <Bookmark aria-hidden />
             <a href={url} target="_blank" rel="noopener noreferrer">
-              {new URL(url).hostname}
+              {new URL(url).hostname} <ArrowUpRight aria-hidden />
               <small>{url}</small>
             </a>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-haspopup="dialog"
+              aria-label={`Scan ${url}`}
+              onClick={(event) => onScan(event.currentTarget, url)}
+            >
+              <ScanSearch aria-hidden /> Scan
+            </Button>
             <DeleteButton
+              compact
               name={url}
               pending={busy}
               onDelete={() => remove.mutate(id)}

@@ -2,7 +2,12 @@
 import { DomainError } from "@stylenome/errors";
 import type { withPublicSite } from "@stylenome/browser";
 import { revealPage } from "@stylenome/browser";
-import { parseRobots, parseSitemap } from "@stylenome/dna";
+import {
+  collectPage,
+  parseRobots,
+  parseSitemap,
+  resolveCapture,
+} from "@stylenome/dna";
 
 type Context = Parameters<Parameters<typeof withPublicSite>[0]>[0];
 export type Page = Awaited<ReturnType<Context["newPage"]>>;
@@ -94,6 +99,10 @@ export async function visit(
   await revealPage(page, budget ? { budget } : {}).catch(() => {});
   return opened;
 }
+
+/** Measures the open page. Only a scan that asks for states gets them. */
+export const capturePage = async (page: Page, limit: number, states = false) =>
+  resolveCapture(await page.evaluate(collectPage, states ? { limit } : limit));
 
 /** Reads a text file such as robots.txt, or returns null when it is missing. */
 async function readText(page: Page, url: string) {

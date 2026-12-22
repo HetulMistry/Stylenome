@@ -260,7 +260,13 @@ export const siteDnaSchema = z.object({
     notes: z.array(z.string()),
   }),
   screenshots: z.array(
-    z.object({ file: z.string(), path: z.string(), width: z.number() }),
+    z.object({
+      file: z.string(),
+      path: z.string(),
+      width: z.number(),
+      /** The same page in parts, from the top, when it is a tall one. */
+      tiles: z.array(z.string()).optional(),
+    }),
   ),
   brand: z.object({ assets: z.array(brandAssetSchema).max(40) }).optional(),
   /** Set on mashups: which scan each part came from. */

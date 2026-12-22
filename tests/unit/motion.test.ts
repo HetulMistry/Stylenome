@@ -33,6 +33,56 @@ it("keeps only the frames that carry information", () => {
   ).toEqual([at(0, 0), at(0.5, 50), at(1, 50)]);
 });
 
+it("reads a scripted element that is removed while it moves", () => {
+  const { tracks } = buildMotion({
+    sourceUrl: "https://example.com/",
+    title: "",
+    libraries: [],
+    notes: [],
+    phases: [
+      {
+        page: "/",
+        trigger: "load",
+        control: null,
+        capture: {
+          scrollLinked: 0,
+          elements: {
+            0: {
+              selector: "div",
+              tag: "div",
+              text: "",
+              width: 1,
+              height: 1,
+              style: {},
+            },
+          },
+          records: [
+            {
+              source: "script",
+              name: null,
+              element: 0,
+              duration: 300,
+              delay: 0,
+              iterations: 1,
+              direction: "normal",
+              easing: "linear",
+              keyframes: [
+                { offset: 0, style: { opacity: "0", color: "red" } },
+                { offset: 0.5, style: { opacity: "1", color: "red" } },
+                { offset: 1, style: { opacity: "", color: "" } },
+              ],
+            },
+          ],
+        },
+      },
+    ],
+  });
+  expect(tracks[0]?.keyframes).toEqual([
+    { offset: 0, style: { opacity: "0" } },
+    { offset: 0.5, style: { opacity: "1" } },
+  ]);
+});
+
 const hostile = '</style><script>alert(1)</script>"} body { x:url(//evil) ';
 const capture: RawCapture = {
   scrollLinked: 0,

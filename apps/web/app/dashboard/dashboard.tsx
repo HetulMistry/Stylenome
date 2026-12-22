@@ -6,14 +6,23 @@ import {
   maxSitePages,
   type LibraryItem,
 } from "@stylenome/api-client";
-import { Plus, RefreshCw, Search, X } from "lucide-react";
-import { Suspense, useRef, useState, type FormEvent } from "react";
+import { Check, Globe, Layers, Plus, RefreshCw, Search, X } from "lucide-react";
+import {
+  Suspense,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+  type CSSProperties,
+  type FormEvent,
+} from "react";
 import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
 import { lazyPart } from "../ui/lazy";
 import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
+import { ColorSwatch } from "./color-swatch";
 import { Bookmarks } from "./bookmarks";
 import { useWebsiteSelection } from "./mashup-selection";
 import { useRequiredSession } from "./session";
@@ -39,7 +48,65 @@ const loadingDesigns = (
 );
 
 export type Tab = "bookmarks" | "history" | "library" | "mashup";
+
+const spectrum = [
+  "#3269f5",
+  "#6844ee",
+  "#a13eda",
+  "#e83f90",
+  "#fc6541",
+  "#ffad28",
+];
+
+type Preview = (palette: string[]) => void;
+
+function PaletteRibbon({ ref }: { ref: Ref<Preview> }) {
+  const [ink, setInk] = useState(spectrum);
+  useImperativeHandle(
+    ref,
+    () => (colors) => setInk(colors.length ? colors : spectrum),
+    [],
+  );
+  return (
+    <svg className="palette-ribbon" viewBox="0 0 320 100" aria-hidden="true">
+      {Array.from({ length: 56 }, (_, i) => {
+        const t = i / 55;
+        const phase = t * Math.PI * 2;
+        const stop = (ink.length - 1) * t;
+        const index = Math.floor(stop);
+        const color = ink[index]!;
+        const x = 22 + 276 * t;
+        const y = 50 + 17 * Math.sin(phase);
+        const height = 49 + 19 * Math.cos(phase * 2);
+        return (
+          <rect
+            key={i}
+            x={x - 5}
+            y={y - height / 2}
+            width="10"
+            height={height}
+            rx="3"
+            fill={`color-mix(in srgb, ${color}, ${ink[index + 1] ?? color} ${(stop - index) * 100}%)`}
+            style={{
+              rotate: `${30 * Math.cos(phase)}deg`,
+              transitionDelay: `${i * 2}ms`,
+            }}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+type DesignListProps = {
+  items: LibraryItem[];
+  preview: Preview;
+};
+
 export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
+  const ribbon = useRef<Preview>(null);
+  const preview: Preview = (colors) => ribbon.current?.(colors);
+  const scan = useRef<OpenScan>(null);
   const session = useRequiredSession();
   const email = session.data?.email;
   const library = useQuery({
@@ -60,17 +127,33 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   if (error && !library.data) return <p role="alert">{explain(error)}</p>;
   if (!email || (tab !== "bookmarks" && !library.data)) return loadingDesigns;
 
+  const items = library.data ?? [];
+  const saved = items.filter((item) => item.saved);
+  const scans = items.filter((item) => item.kind === "scan").length;
+  const description = {
+    history: `${scans} website scan${scans === 1 ? "" : "s"} · ${items.length - scans} mashup${items.length - scans === 1 ? "" : "s"}`,
+    library: `${saved.length} saved design${saved.length === 1 ? "" : "s"}`,
+    bookmarks: "Pages to explore on your next scan",
+    mashup: "Mix colors, type and motion from your designs",
+  };
   return (
     <>
-      <div className="dashboard-heading">
-        <h1>{title}</h1>
-        <NewScan />
+      <div className="dashboard-heading workspace-heading">
+        <div>
+          <h1>{title}</h1>
+          <p>{description[tab]}</p>
+        </div>
+        <PaletteRibbon ref={ribbon} />
+        <NewScan ref={scan} />
       </div>
-      {tab === "bookmarks" && <Bookmarks email={email} />}
-      {tab === "history" && library.data && <History items={library.data} />}
-      {tab === "library" && library.data && (
-        <Saved items={library.data.filter((item) => item.saved)} />
+      {tab === "bookmarks" && (
+        <Bookmarks
+          email={email}
+          onScan={(button, url) => scan.current?.(button, url)}
+        />
       )}
+      {tab === "history" && <History items={items} preview={preview} />}
+      {tab === "library" && <Saved items={saved} preview={preview} />}
       {tab === "mashup" && library.data && (
         // A design being rescanned still has its earlier result to combine.
         <Suspense fallback={loadingDesigns}>
@@ -81,7 +164,9 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   );
 }
 
-function NewScan() {
+type OpenScan = (button: HTMLButtonElement, url?: string) => void;
+
+function NewScan({ ref }: { ref: Ref<OpenScan> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const address = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState(false);
@@ -114,19 +199,24 @@ function NewScan() {
     if (!scan.isPending) scan.mutate();
   }
 
+  const open: OpenScan = (button, bookmark) => {
+    const trigger = button.getBoundingClientRect();
+    if (bookmark) setUrl(bookmark);
+    if (scan.isError) scan.reset();
+    setOpened(true);
+    const form = dialog.current!;
+    form.showModal();
+    form.style.transformOrigin = `${trigger.left + trigger.width / 2 - form.offsetLeft}px ${trigger.top + trigger.height / 2 - form.offsetTop}px`;
+    address.current?.focus();
+  };
+  useImperativeHandle(ref, () => open);
+
   return (
     <>
       <Button
         className="new-scan"
         aria-haspopup="dialog"
-        onClick={(event) => {
-          const trigger = event.currentTarget.getBoundingClientRect();
-          setOpened(true);
-          const form = dialog.current!;
-          form.showModal();
-          form.style.transformOrigin = `${trigger.left + trigger.width / 2 - form.offsetLeft}px ${trigger.top + trigger.height / 2 - form.offsetTop}px`;
-          address.current?.focus();
-        }}
+        onClick={(event) => open(event.currentTarget)}
       >
         <Plus aria-hidden />
         New scan
@@ -234,6 +324,7 @@ function statusText({ status, progress, failure }: LibraryItem) {
 
 function useDesignList(items: LibraryItem[], history: boolean) {
   const [filter, setFilter] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const shown = items.filter((item) =>
     `${item.name} ${item.url ?? ""} ${item.font ?? ""}`
       .toLowerCase()
@@ -246,6 +337,7 @@ function useDesignList(items: LibraryItem[], history: boolean) {
       <label className="design-filter">
         <Search aria-hidden />
         <input
+          ref={search}
           type="search"
           className="filter"
           aria-label={history ? "Filter scan history" : "Filter the library"}
@@ -259,23 +351,36 @@ function useDesignList(items: LibraryItem[], history: boolean) {
       {selection.actions}
     </div>
   );
-  return { shown, tools, selection };
+  const noResults = !shown.length && (
+    <div className="empty" role="status">
+      No matching designs
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setFilter("");
+          search.current?.focus();
+        }}
+      >
+        Clear search
+      </Button>
+    </div>
+  );
+  return { shown, tools, selection, noResults };
 }
-function History({ items }: { items: LibraryItem[] }) {
+function History({ items, preview }: DesignListProps) {
   const remove = useDelete();
   const rescan = useRescan();
   const error = remove.error ?? rescan.error;
-  const { shown, tools, selection } = useDesignList(items, true);
-  const { openMenu, cardMenu } = useCardMenu();
+  const { shown, tools, selection, noResults } = useDesignList(items, true);
+  const { openMenu, cardMenu, actionsFor } = useCardMenu();
   if (!items.length)
     return <p className="empty">Scan a website to start your history</p>;
   return (
     <>
       {error && <p role="alert">{explain(error)}</p>}
       {tools}
-      {!shown.length ? (
-        <p className="empty">No matching designs</p>
-      ) : (
+      {noResults || (
         <div className="history-heading" aria-hidden>
           <span>Design</span>
           <span>Palette</span>
@@ -283,24 +388,52 @@ function History({ items }: { items: LibraryItem[] }) {
           <span>Actions</span>
         </div>
       )}
-      <ul className="history">
+      <ul
+        className="history"
+        onPointerLeave={() => preview(spectrum)}
+        onBlur={() => preview(spectrum)}
+      >
         {shown.map((item) => (
-          <li key={item.id} onContextMenu={(event) => openMenu(event, item)}>
+          <li
+            key={item.id}
+            onContextMenu={(event) => openMenu(event, item)}
+            onPointerEnter={() => preview(item.palette)}
+            onFocus={() => preview(item.palette)}
+          >
             <div className="history-design">
               {selection.checkbox(item)}
+              <span className="design-thumb" aria-hidden>
+                {item.thumbnail ? (
+                  <img loading="lazy" src={item.thumbnail} alt="" />
+                ) : item.kind === "mashup" ? (
+                  <Layers />
+                ) : (
+                  <Globe />
+                )}
+              </span>
               <div>
                 <a href={`/dashboard/${item.id}`}>{item.name}</a>
                 <small data-failed={Boolean(item.failure)} role="status">
-                  {running(item) && <Helix />}
+                  {running(item) ? (
+                    <Helix />
+                  ) : (
+                    item.status === "completed" &&
+                    !item.failure && <Check aria-hidden />
+                  )}
                   {statusText(item)}
                 </small>
               </div>
             </div>
-            <Palette colors={item.palette} />
+            <div className="history-colors">
+              {item.palette.slice(0, 6).map((hex) => (
+                <ColorSwatch key={hex} hex={hex} role={item.name} />
+              ))}
+            </div>
             <time dateTime={item.createdAt}>
               {date.format(new Date(item.createdAt))}
             </time>
             <div className="row">
+              {actionsFor(item)}
               {item.url && !running(item) && (
                 <Button
                   variant="outline"
@@ -330,9 +463,9 @@ function History({ items }: { items: LibraryItem[] }) {
   );
 }
 
-function Saved({ items }: { items: LibraryItem[] }) {
-  const { shown, tools, selection } = useDesignList(items, false);
-  const { openMenu, cardMenu } = useCardMenu();
+function Saved({ items, preview }: DesignListProps) {
+  const { shown, tools, selection, noResults } = useDesignList(items, false);
+  const { openMenu, cardMenu, actionsFor } = useCardMenu();
   if (!items.length)
     return (
       <p className="empty">
@@ -342,17 +475,40 @@ function Saved({ items }: { items: LibraryItem[] }) {
   return (
     <>
       {tools}
-      {!shown.length && <p className="empty">No matching designs</p>}
-      <ul className="cards">
+      {noResults}
+      <ul
+        className="cards"
+        onPointerLeave={() => preview(spectrum)}
+        onBlur={() => preview(spectrum)}
+      >
         {shown.map((item) => (
-          <li key={item.id}>
+          <li
+            key={item.id}
+            onPointerEnter={() => preview(item.palette)}
+            onFocus={() => preview(item.palette)}
+          >
             {selection.checkbox(item)}
+            {actionsFor(item)}
             <a
               href={`/dashboard/${item.id}`}
               onContextMenu={(event) => openMenu(event, item)}
             >
               {item.thumbnail ? (
                 <img src={item.thumbnail} alt="" loading="lazy" />
+              ) : item.palette.length ? (
+                <span className="palette-print" aria-hidden>
+                  {item.palette.slice(0, 6).map((color, i, colors) => (
+                    <span
+                      key={i}
+                      style={
+                        {
+                          backgroundColor: color,
+                          "--layer": (colors.length - 1) / 2 - i,
+                        } as CSSProperties
+                      }
+                    />
+                  ))}
+                </span>
               ) : (
                 <span className="blank">
                   {item.kind === "mashup" ? "Mashup" : "No preview"}
@@ -361,13 +517,14 @@ function Saved({ items }: { items: LibraryItem[] }) {
               <Palette colors={item.palette} />
               <b>{item.name}</b>
               <small>
+                {item.kind === "mashup" && "Mashup · "}
                 {running(item) ? "Rescanning" : (item.font ?? "System font")}
               </small>
             </a>
           </li>
         ))}
       </ul>
-      {selection.count === 0 && (
+      {shown.length > 0 && selection.count === 0 && (
         <a
           href="/dashboard?tab=mashup"
           className={buttonVariants({ variant: "outline", size: "sm" })}

@@ -27,6 +27,20 @@ describe("foundation contracts", () => {
     });
   });
 
+  it("decodes metadata, keeps the first match and filters invalid assets", () => {
+    const html = `<title>A &amp; B</title>
+      <meta name="description" content="One &amp; two">
+      <meta name="description" content="Other">
+      <link rel="icon" href="data:,invalid">
+      <meta property="og:image" content="/cover.png">`;
+    expect(readMetadata(html, fixtureUrl)).toEqual({
+      title: "A & B",
+      description: "One & two",
+      canonical: null,
+      assets: ["https://stylenome.test/cover.png"],
+    });
+  });
+
   it.each([
     ["oklch(0.627955 0.257683 29.2339)", "#ff0000"],
     ["oklab(0.452014 -0.032457 -0.311528)", "#0000ff"],

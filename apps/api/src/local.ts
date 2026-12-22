@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { aiFromEnv, constructDna, writeBrief } from "@stylenome/ai";
+import { aiFromEnv, constructOrKeep, writeBrief } from "@stylenome/ai";
 import { loadConfig } from "@stylenome/config";
 import { fixtureUrl } from "@stylenome/contracts";
 import { captureMotion, scanPage, scanSite, scrapeSite } from "@stylenome/core";
@@ -55,7 +55,12 @@ const library = await Library.open({
       discovered: coverage.discovered,
       total: options.maxPages,
     });
-    return { ...result, dna: await constructDna(ai, result, signal) };
+    return {
+      ...result,
+      dna: await constructOrKeep(ai, result, signal, (err) =>
+        logger.error({ err, url: options.url }, "AI construction failed"),
+      ),
+    };
   },
   scrape: (options) =>
     scrapeSite({

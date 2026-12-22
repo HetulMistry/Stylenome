@@ -1,4 +1,5 @@
 import type { MashupPreview } from "@stylenome/api-client";
+import { Monitor, Moon, Smartphone, Sun } from "lucide-react";
 import { memo, useState } from "react";
 import { Button } from "../ui/button";
 import { ColorSwatch } from "./color-swatch";
@@ -79,23 +80,37 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
         : "Field notes";
   return (
     <>
-      <div className="mix-row">
+      <div className="mix-row preview-controls">
         <Button
           variant="outline"
           size="sm"
-          aria-pressed={mobile}
-          onClick={() => setMobile(!mobile)}
+          aria-label="Full width"
+          title="Full width"
+          aria-pressed={!mobile}
+          onClick={() => setMobile(false)}
         >
-          {mobile ? "Full width" : "Phone width"}
+          <Monitor aria-hidden />
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Phone width"
+          title="Phone width"
+          aria-pressed={mobile}
+          onClick={() => setMobile(true)}
+        >
+          <Smartphone aria-hidden />
         </Button>
         {data.dark && (
           <Button
             variant="outline"
             size="sm"
+            aria-label="Dark palette"
+            title={dark ? "Light palette" : "Dark palette"}
             aria-pressed={dark}
             onClick={() => setDark(!dark)}
           >
-            {dark ? "Light palette" : "Dark palette"}
+            {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
           </Button>
         )}
       </div>
