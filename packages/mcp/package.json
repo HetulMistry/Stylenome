@@ -21,6 +21,7 @@
     "zod": "^4.2.0",
     "@stylenome/ai": "workspace:*",
     "@stylenome/dna": "workspace:*",
-    "@stylenome/errors": "workspace:*"
+    "@stylenome/errors": "workspace:*",
+    "@stylenome/intelligence": "workspace:*"
   }
 }
