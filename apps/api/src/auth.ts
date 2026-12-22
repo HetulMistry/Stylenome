@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
@@ -8,6 +8,7 @@ import { accountInput, signupInput } from "@stylenome/contracts";
 import type { SessionState } from "@stylenome/contracts";
 import { Sessions } from "./sessions.js";
 import { DomainError } from "@stylenome/errors";
+import { writeFileAtomic } from "@stylenome/storage";
 
 const derive = promisify<string, string, number, Buffer>(scrypt);
 const accountSchema = z.object({
@@ -198,11 +199,10 @@ export class LocalAccounts {
       .catch(() => {})
       .then(async () => {
         await mkdir(this.root, { recursive: true, mode: 0o700 });
-        const temporary = join(this.root, `.${randomUUID()}.tmp`);
-        await writeFile(temporary, JSON.stringify(this.accounts), {
-          mode: 0o600,
-        });
-        await rename(temporary, join(this.root, "accounts.json"));
+        await writeFileAtomic(
+          join(this.root, "accounts.json"),
+          JSON.stringify(this.accounts),
+        );
       });
     return this.writing;
   }

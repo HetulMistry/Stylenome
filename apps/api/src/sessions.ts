@@ -1,8 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
+import { writeFileAtomic } from "@stylenome/storage";
 
 const issuer = "stylenome-api";
 const audience = "stylenome-web";
@@ -62,13 +63,10 @@ export class Sessions {
   private update(change: (active: Entry[]) => Entry[]) {
     const pending = this.writing.then(async () => {
       const sessions = change(this.entries.filter((e) => e.expires > now()));
-      const temporary = this.path + "." + randomUUID() + ".tmp";
-      await writeFile(
-        temporary,
+      await writeFileAtomic(
+        this.path,
         JSON.stringify({ version: 1, key: this.key.toString("hex"), sessions }),
-        { mode: 0o600, flag: "wx" },
       );
-      await rename(temporary, this.path);
       this.entries = sessions;
     });
     this.writing = pending.catch(() => {});
