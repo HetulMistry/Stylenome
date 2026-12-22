@@ -51,6 +51,9 @@ const plain = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 const family = (key: string) => key.split("-")[0]!;
+/** The families a design needs names for. Others are listed in the file only. */
+const families =
+  /^(color|font|text|space|gap|radius|shadow|container|duration|easing)(-|$)/;
 
 export async function constructDna(
   ai: AIProvider,
@@ -70,7 +73,9 @@ export async function constructDna(
     ...cssTokens(dna)
       .split("@media")[0]!
       .matchAll(/^  --([a-z][a-z0-9-]*):/gm),
-  ].map((match) => match[1]!);
+  ]
+    .map((match) => match[1]!)
+    .filter((name) => families.test(name));
   const choices: Record<string, unknown[]> = {};
   for (const [index, c] of dna.components.components.entries()) {
     if (c.variants.length > 1)
@@ -94,8 +99,8 @@ export async function constructDna(
   });
   const pictures = ai.capabilities.vision
     ? pickShots(
-        dna.screenshots.flatMap(({ file, path, width }) => {
-          const shot = shots.find((s) => s.file === file);
+        dna.screenshots.flatMap(({ file, path, width, tiles }) => {
+          const shot = shots.find((s) => s.file === (tiles?.[0] ?? file));
           return shot && shot.bytes.length <= 2_000_000
             ? [{ path, width, bytes: shot.bytes }]
             : [];
@@ -205,4 +210,34 @@ export async function constructDna(
     "The model could not construct valid design DNA. Retry the scan or choose a different model.",
     502,
   );
+}
+
+/**
+ * Constructs the design when the model can. The scan does not depend on it: a
+ * model that fails leaves the measured design, with a note that says so.
+ */
+export async function constructOrKeep(
+  ai: AIProvider,
+  scan: Parameters<typeof constructDna>[1],
+  signal: AbortSignal,
+  onError: (error: unknown) => void,
+): Promise<SiteDna> {
+  try {
+    return await constructDna(ai, scan, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    onError(error);
+    const { coverage } = scan.dna;
+    const reason = error instanceof DomainError ? ` ${error.message}` : "";
+    return {
+      ...scan.dna,
+      coverage: {
+        ...coverage,
+        notes: [
+          ...coverage.notes,
+          `The AI model could not construct the design, so it has measurements only.${reason}`,
+        ],
+      },
+    };
+  }
 }

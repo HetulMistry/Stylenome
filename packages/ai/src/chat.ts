@@ -1,15 +1,93 @@
 import { DomainError } from "@stylenome/errors";
+import { OpenRouterCore } from "@openrouter/sdk/core.js";
+import { chatSend } from "@openrouter/sdk/funcs/chatSend.js";
+import { HTTPClient } from "@openrouter/sdk/lib/http.js";
+import {
+  OpenRouterError,
+  ResponseValidationError,
+} from "@openrouter/sdk/models/errors";
 import { disabledAI } from "./provider.js";
 import type { AIProvider } from "./provider.js";
 
 export const openRouterUrl = "https://openrouter.ai/api/v1";
 export const ollamaUrl = "http://127.0.0.1:11434/v1";
+/** A gateway the user runs, which routes to the providers they connected. */
+export const omniRouteUrl = "http://127.0.0.1:20128/v1";
+/**
+ * Evidence keys must come back unchanged and a second try needs a new answer.
+ * Website text does not belong in the gateway's memory or call logs.
+ */
+const omniRouteHeaders = {
+  "x-omniroute-compression": "off",
+  "x-omniroute-no-cache": "true",
+  "x-omniroute-no-memory": "true",
+  "x-omniroute-no-log": "true",
+};
 /** OpenRouter picks a free model that is available right now. */
 export const freeRouter = "openrouter/free";
 
-interface Completion {
-  choices?: { message?: { content?: string | null } }[];
+const timeout = 120_000;
+type Input = Parameters<AIProvider["generate"]>[0];
+
+const fail = (message: string, status = 502) =>
+  new DomainError("AI_FAILED", message, status);
+const failStatus = (status: number) =>
+  status === 429
+    ? fail("The AI model is rate limited. Try again later.", 429)
+    : status === 401 || status === 403
+      ? fail("The AI server rejected the key. Check STYLENOME_AI_API_KEY.")
+      : fail(`The AI server answered with status ${status}.`);
+
+/** Shares deadlines and short, key-free errors between the chat clients. */
+function textProvider(
+  id: string,
+  timeoutMs: number,
+  ask: (input: Input, signal: AbortSignal) => Promise<unknown>,
+): AIProvider {
+  return {
+    id,
+    capabilities: {
+      text: true,
+      vision: true,
+      embeddings: false,
+      structuredOutput: false,
+    },
+    async generate(input) {
+      const deadline = AbortSignal.timeout(timeoutMs);
+      let body: unknown;
+      try {
+        body = await ask(
+          input,
+          input.signal ? AbortSignal.any([input.signal, deadline]) : deadline,
+        );
+      } catch (error) {
+        if (error instanceof DomainError) throw error;
+        throw fail("The AI server could not be reached or took too long.");
+      }
+      const text = answer(body);
+      if (!text) throw fail("The AI model returned no text.");
+      return { text };
+    },
+  };
 }
+
+/** Reads the first answer. Some servers send its text in parts. */
+function answer(body: unknown) {
+  const content = (
+    body as { choices?: { message?: { content?: unknown } }[] } | null
+  )?.choices?.[0]?.message?.content;
+  if (typeof content === "string") return content.trim();
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((part: { text?: unknown }) =>
+      typeof part?.text === "string" ? part.text : "",
+    )
+    .join("")
+    .trim();
+}
+
+const dataUrl = ({ mime, data }: NonNullable<Input["images"]>[number]) =>
+  `data:${mime};base64,${Buffer.from(data).toString("base64")}`;
 
 /** Any server that speaks the OpenAI chat completions format. */
 export function chatProvider({
@@ -17,81 +95,125 @@ export function chatProvider({
   baseUrl,
   model,
   apiKey,
-  timeoutMs = 120_000,
+  headers,
+  timeoutMs = timeout,
   fetch: send = fetch,
 }: {
   id: string;
   baseUrl: string;
   model: string;
   apiKey?: string | undefined;
+  headers?: Record<string, string>;
   timeoutMs?: number;
   fetch?: typeof fetch;
 }): AIProvider {
-  const fail = (message: string, status = 502) =>
-    new DomainError("AI_FAILED", message, status);
-  return {
-    id: `${id}:${model}`,
-    capabilities: {
-      text: true,
-      vision: true,
-      embeddings: false,
-      structuredOutput: false,
-    },
-    async generate({ prompt, system, images = [], maxTokens, signal }) {
-      const timeout = AbortSignal.timeout(timeoutMs);
-      let response: Response;
-      let body: Completion;
-      try {
-        response = await send(
-          `${baseUrl.replace(/\/$/, "")}/chat/completions`,
-          {
-            method: "POST",
-            redirect: "error",
-            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-            headers: {
-              "content-type": "application/json",
-              ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-            },
-            body: JSON.stringify({
-              model,
-              temperature: 0.3,
-              max_tokens: maxTokens ?? 3000,
-              messages: [
-                ...(system ? [{ role: "system", content: system }] : []),
-                {
-                  role: "user",
-                  content: images.length
-                    ? [
-                        { type: "text", text: prompt },
-                        ...images.map(({ mime, data }) => ({
-                          type: "image_url",
-                          image_url: {
-                            url: `data:${mime};base64,${Buffer.from(data).toString("base64")}`,
-                          },
-                        })),
-                      ]
-                    : prompt,
-                },
-              ],
-            }),
+  return textProvider(
+    `${id}:${model}`,
+    timeoutMs,
+    async ({ prompt, system, images = [], maxTokens = 3000 }, signal) => {
+      const response = await send(
+        `${baseUrl.replace(/\/$/, "")}/chat/completions`,
+        {
+          method: "POST",
+          redirect: "error",
+          signal,
+          headers: {
+            ...headers,
+            "content-type": "application/json",
+            ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
           },
-        );
-        if (!response.ok) {
-          await response.body?.cancel();
-          throw response.status === 429
-            ? fail("The AI model is rate limited. Try again later.", 429)
-            : fail(`The AI server answered with status ${response.status}.`);
-        }
-        body = (await response.json()) as Completion;
-      } catch (error) {
-        if (error instanceof DomainError) throw error;
-        throw fail("The AI server could not be reached or took too long.");
+          body: JSON.stringify({
+            model,
+            stream: false,
+            temperature: 0.3,
+            max_tokens: maxTokens,
+            messages: [
+              ...(system ? [{ role: "system", content: system }] : []),
+              {
+                role: "user",
+                content: images.length
+                  ? [
+                      { type: "text", text: prompt },
+                      ...images.map((image) => ({
+                        type: "image_url",
+                        image_url: { url: dataUrl(image) },
+                      })),
+                    ]
+                  : prompt,
+              },
+            ],
+          }),
+        },
+      );
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw failStatus(response.status);
       }
-      const text = body.choices?.[0]?.message?.content?.trim();
-      if (!text) throw fail("The AI model returned no text.");
-      return { text };
+      return response.json();
     },
-  };
+  );
+}
+
+/** OpenRouter through its official SDK. The key only goes to OpenRouter. */
+export function openRouterProvider({
+  model,
+  apiKey,
+  timeoutMs = timeout,
+  fetch: send = fetch,
+}: {
+  model: string;
+  apiKey: string;
+  timeoutMs?: number;
+  fetch?: typeof fetch;
+}): AIProvider {
+  const client = new OpenRouterCore({
+    apiKey,
+    serverURL: openRouterUrl,
+    httpClient: new HTTPClient({ fetcher: send }),
+    // Without a logger, OPENROUTER_DEBUG would print the key to the console.
+    debugLogger: { group() {}, groupEnd() {}, log() {} },
+  });
+  return textProvider(
+    `openrouter:${model}`,
+    timeoutMs,
+    async ({ prompt, system, images = [], maxTokens = 3000 }, signal) => {
+      const result = await chatSend(
+        client,
+        {
+          chatRequest: {
+            model,
+            stream: false,
+            temperature: 0.3,
+            maxTokens,
+            messages: [
+              ...(system ? [{ role: "system" as const, content: system }] : []),
+              {
+                role: "user",
+                content: images.length
+                  ? [
+                      { type: "text", text: prompt },
+                      ...images.map((image) => ({
+                        type: "image_url" as const,
+                        imageUrl: { url: dataUrl(image) },
+                      })),
+                    ]
+                  : prompt,
+              },
+            ],
+          },
+        },
+        // The callers retry, with a limit. The SDK would go on for an hour.
+        { signal, redirect: "error", retries: { strategy: "none" } },
+      );
+      if (result.ok) return result.value;
+      // A free model may add or omit a field the SDK checks. Keep its text.
+      if (result.error instanceof ResponseValidationError)
+        return result.error.rawValue;
+      throw result.error instanceof OpenRouterError
+        ? failStatus(result.error.statusCode)
+        : result.error;
+    },
+  );
 }
 
 /** AI stays off unless STYLENOME_AI_PROVIDER names one. */
@@ -109,14 +231,16 @@ export function aiFromEnv(env: NodeJS.ProcessEnv = process.env): AIProvider {
       );
     if (!apiKey)
       throw new Error("Set STYLENOME_AI_API_KEY to your OpenRouter key.");
-    // The base URL is fixed so that the key only goes to OpenRouter.
+    return openRouterProvider({ model: chosen, apiKey });
+  }
+  if (provider === "omniroute")
     return chatProvider({
       id: provider,
-      baseUrl: openRouterUrl,
-      model: chosen,
+      baseUrl: baseUrl || omniRouteUrl,
+      model: model || "auto",
       apiKey,
+      headers: omniRouteHeaders,
     });
-  }
   if (provider === "ollama" || provider === "openai-compatible") {
     const url = baseUrl || (provider === "ollama" ? ollamaUrl : "");
     if (!url) throw new Error("Set STYLENOME_AI_BASE_URL.");
@@ -124,6 +248,6 @@ export function aiFromEnv(env: NodeJS.ProcessEnv = process.env): AIProvider {
     return chatProvider({ id: provider, baseUrl: url, model, apiKey });
   }
   throw new Error(
-    "STYLENOME_AI_PROVIDER must be disabled, openrouter, ollama or openai-compatible.",
+    "STYLENOME_AI_PROVIDER must be disabled, openrouter, omniroute, ollama or openai-compatible.",
   );
 }
