@@ -11,3 +11,4 @@
 9. Exports and integrations for DTCG, Penpot, Figma, Storybook, and SDK. A per-design MCP server exists; a hosted multi-design service remains.
 10. Optional local AI for interpretation and recommendations.
 11. Scheduled scans, full version history, visual regression, and governed overrides. Token drift between two saved scans exists.
+12. Add optional GitHub Sponsors links to the public header and footer once the project can accept sponsorships.

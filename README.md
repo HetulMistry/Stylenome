@@ -118,13 +118,17 @@ Stylenome is an open-source, self-hostable foundation for deriving reusable bran
 
 Use Node.js 24 LTS and Bun 1.4.5. Bun manages the existing workspaces and runs the Astro web app. Node runs the API, worker and CLI. When switching from pnpm, start with a clean checkout or remove the old root and workspace `node_modules` directories before installing. Use the committed `bun.lock` for frozen CI and Docker installs.
 
-The web app reads `PUBLIC_STYLENOME_API_URL` at build time and defaults to `http://127.0.0.1:4000`. Local builds also accept the previous `NEXT_PUBLIC_STYLENOME_API_URL`.
+The web app reads `PUBLIC_STYLENOME_API_URL` at build time and defaults to `http://127.0.0.1:4000`. Local builds also accept the previous `NEXT_PUBLIC_STYLENOME_API_URL`. Builds stay out of search engines unless `PUBLIC_STYLENOME_SITE_URL` is set, as described in [search engines](docs/seo.md).
 
 ```sh
 bun install
 bun run playwright install chromium
 bun run dev:local
 ```
+
+After signing in, [Home](http://127.0.0.1:3000/app) shows your first steps and recent designs. Select the sidebar logo to return there. Open **Palettes** to copy a color from a scan or mashup.
+
+On desktop, drag the sidebar edge to resize it. Double-click to collapse or reopen it. Shift-double-click restores the default width. With the handle focused, use the arrow keys to resize, Enter to toggle and Home to reset. The browser remembers your layout.
 
 To save a page for later, open [Bookmarks](http://127.0.0.1:3000/dashboard?tab=bookmarks) in the local dashboard. Paste a URL and choose **Bookmark page**. Only the address and save metadata are stored. Stylenome never visits the page during bookmarking. Each account can keep up to 1,000 distinct links, including query strings and fragments. Select **Delete** twice to remove one.
 
@@ -151,7 +155,7 @@ Not included: screens behind a login, text drawn inside images or canvas, and co
 
 ## Design DNA of a whole website
 
-With `bun run dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign up, or use the development test login shown on that page. Choose **New scan** in the dashboard and enter a website address.
+With `bun run dev:local` running, open [Log in](http://127.0.0.1:3000/login) and sign in or create an account. Choose **New scan** in the dashboard and enter a website address.
 
 Stylenome reads robots.txt and the sitemap, follows the site's own links, and tries a few conventional paths such as `/pricing` and `/login`. New scans default to All pages, following public same-site links including pagination and hash routes. Chromium checks the first four pages at desktop, tablet and mobile widths, then samples desktop elements with a decreasing budget after page 30. Choosing **Scan website** opens a live indexing page. You can close the tab and reopen the job from **Scan history**. The local API processes one job at a time and must stay running. Restarting the API interrupts unfinished jobs. When indexing finishes, the same page shows the design.
 

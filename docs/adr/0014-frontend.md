@@ -1,6 +1,6 @@
 # Frontend implementation and interaction design
 
-Astro handles routing and HTML. The landing page is static HTML with a React island for each interactive part. Every other route hydrates its React screen with a shared TanStack Query provider. Theme effects, dropdowns and the mashup editor load when they are first needed, as described in [performance](../performance.md). Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
+Astro handles routing and HTML. The landing page is static HTML with a React island for each interactive part. Guides are Markdown pages with the same static shell. These pages are written at build time, with [search engine metadata](../seo.md). Every other route hydrates its React screen with a shared TanStack Query provider. Theme effects, dropdowns and the mashup editor load when they are first needed, as described in [performance](../performance.md). Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
 
 ## Interaction design
 
