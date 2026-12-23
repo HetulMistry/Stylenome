@@ -9,7 +9,7 @@ export default function DesignPage({ id }: { id: string }) {
     <Providers>
       <header>
         <div className="wrap masthead">
-          <Wordmark href="/" />
+          <Wordmark href="/app" />
           <ThemeToggle />
           <AccountBar />
         </div>

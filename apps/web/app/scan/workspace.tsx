@@ -76,6 +76,12 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
   return (
     <>
       <h1>{fixture ? "Scan the bundled fixture" : "Scan a website"}</h1>
+      {fixture && (
+        <p>
+          Run the sample scan, then select a color in the report to explore the
+          design.
+        </p>
+      )}
       <form onSubmit={submit} className="scan-form" noValidate>
         <label htmlFor="url">Page address</label>
         <div>

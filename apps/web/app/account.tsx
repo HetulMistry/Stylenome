@@ -32,7 +32,7 @@ export function AccountButton() {
   const loggedIn = Boolean(session.data?.email);
   return (
     <a
-      href={loggedIn ? "/dashboard" : "/login"}
+      href={loggedIn ? "/app" : "/login"}
       className={buttonVariants({ size: "sm", className: "account" })}
     >
       {loggedIn ? "Dashboard" : "Log in"}

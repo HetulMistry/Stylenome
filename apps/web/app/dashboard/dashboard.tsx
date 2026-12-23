@@ -47,7 +47,8 @@ const loadingDesigns = (
   </p>
 );
 
-export type Tab = "bookmarks" | "history" | "library" | "mashup";
+export type Tab =
+  "home" | "palettes" | "bookmarks" | "history" | "library" | "mashup";
 
 const spectrum = [
   "#3269f5",
@@ -159,6 +160,10 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   const saved = items.filter((item) => item.saved);
   const scans = items.filter((item) => item.kind === "scan").length;
   const description = {
+    home: items.length
+      ? "Continue a design or start a new scan"
+      : "Turn your first scan into a reusable design",
+    palettes: "Select a color to copy its hex value",
     history: `${scans} website scan${scans === 1 ? "" : "s"} · ${items.length - scans} mashup${items.length - scans === 1 ? "" : "s"}`,
     library: `${saved.length} saved design${saved.length === 1 ? "" : "s"}`,
     bookmarks: "Pages to explore on your next scan",
@@ -174,6 +179,8 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
         <PaletteRibbon ref={ribbon} />
         <NewScan ref={scan} />
       </div>
+      {tab === "home" && <Home items={items} />}
+      {tab === "palettes" && <Palettes items={items} preview={preview} />}
       {tab === "bookmarks" && (
         <Bookmarks
           email={email}
@@ -189,6 +196,122 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
         </Suspense>
       )}
     </>
+  );
+}
+
+function Home({ items }: { items: LibraryItem[] }) {
+  const ready = items.find((item) => item.kind === "scan" && item.link);
+  const current = ready ?? items.find(running);
+  const saved = items.some((item) => item.saved);
+  const mixed = items.some((item) => item.kind === "mashup" && item.link);
+  return (
+    <>
+      {(!ready || !saved || !mixed) && (
+        <details className="first-design" open={!saved}>
+          <summary>
+            <span>Getting started</span>
+            <small>{[ready, saved, mixed].filter(Boolean).length} of 3</small>
+          </summary>
+          <ol>
+            <li>
+              <span>{ready ? <Check aria-label="Done" /> : "1"}</span>
+              <div>
+                <strong>Scan a website</strong>
+                <p>Choose a page to extract its colors, type and motion.</p>
+              </div>
+              {current ? (
+                <a href={"/dashboard/" + current.id}>
+                  {ready ? "View report" : "View progress"}
+                </a>
+              ) : (
+                <a className="sample-link" href="/#sample">
+                  <Palette
+                    colors={["#18243a", "#294dc4", "#f4f6fb", "#ffffff"]}
+                  />
+                  View sample report
+                </a>
+              )}
+            </li>
+            <li>
+              <span>{saved ? <Check aria-label="Done" /> : "2"}</span>
+              <div>
+                <strong>Keep a design</strong>
+                <p>Choose Save to library in a finished report.</p>
+              </div>
+              {saved ? (
+                <a href="/dashboard?tab=library">Open library</a>
+              ) : ready ? (
+                <a href={"/dashboard/" + ready.id}>Open report</a>
+              ) : (
+                <a href="/guides/extract-design-tokens/">Read guide</a>
+              )}
+            </li>
+            <li>
+              <span>{mixed ? <Check aria-label="Done" /> : "3"}</span>
+              <div>
+                <strong>Make a mashup</strong>
+                <p>
+                  Combine the palette of one design with the type of another.
+                </p>
+              </div>
+              {items.filter((item) => item.link).length >= 2 ? (
+                <a href="/dashboard?tab=mashup">Open Mashup</a>
+              ) : (
+                ready && <a href="/dashboard?tab=bookmarks">Plan next scan</a>
+              )}
+            </li>
+          </ol>
+        </details>
+      )}
+      {items.length > 0 && (
+        <section className="recent-designs">
+          <h2>Recent designs</h2>
+          {items.slice(0, 5).map((item) => (
+            <a key={item.id} href={"/dashboard/" + item.id}>
+              <strong>{item.name}</strong>
+              <Palette colors={item.palette} />
+              <small>{statusText(item)}</small>
+            </a>
+          ))}
+          <a href="/dashboard?tab=history">All scan history</a>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Palettes({ items, preview }: DesignListProps) {
+  const designs = items.filter((item) => item.palette.length);
+  if (!designs.length)
+    return (
+      <p className="empty">
+        Colors from finished designs will appear here. Start with a new scan.
+      </p>
+    );
+  return (
+    <ul
+      className="palette-index"
+      onPointerLeave={() => preview(spectrum)}
+      onBlur={() => preview(spectrum)}
+    >
+      {designs.map((item) => (
+        <li
+          key={item.id}
+          onPointerEnter={() => preview(item.palette)}
+          onFocus={() => preview(item.palette)}
+        >
+          <a href={"/dashboard/" + item.id}>{item.name}</a>
+          <div>
+            {item.palette.map((hex) => (
+              <div key={hex}>
+                <ColorSwatch hex={hex} role={item.name} />
+                <code>{hex}</code>
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
