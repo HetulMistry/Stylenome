@@ -1,0 +1,362 @@
+/* The 404 page. A beam scans its numerals and leaves their CSS behind. */
+
+.reading:has(.artboard) {
+  padding-top: 48px;
+}
+
+.reading > :is(.missing-head, .artboard) {
+  max-width: none;
+}
+
+.missing-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px 48px;
+  margin-bottom: 32px;
+}
+
+.reading .missing-head .lede {
+  max-width: 32em;
+  margin: 12px 0 0;
+  font-size: 17px;
+}
+
+.missing-actions {
+  display: flex;
+  flex: none;
+  gap: 12px;
+}
+
+.artboard {
+  --ink: var(--color-foreground);
+  /* A middle lightness, so the beam reads on the numerals and the paper. */
+  --edge: oklch(from var(--color-accent) 0.58 max(c, 0.16) h);
+  --paper: var(--color-surface);
+  --quiet: var(--color-muted);
+  /* The beam's grip is 44px wide, so its center stops 22px from each side. */
+  --cut: calc(22px + (100% - 44px) * var(--scan, 0.06));
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.artboard[data-404] {
+  --ink: #f8e6f8;
+  --edge: #ff8ff5;
+  --quiet: #dcb8dc;
+}
+
+/* The color spreads from the swatch that applies it. */
+.artboard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #404;
+  clip-path: circle(0 at calc(100% - 60px) calc(100% - 28px));
+}
+
+.artboard[data-404]::before {
+  clip-path: circle(150% at calc(100% - 60px) calc(100% - 28px));
+}
+
+.artboard-name {
+  padding: 12px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  overflow: hidden;
+  color: var(--quiet);
+  font: 13px/20px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.art {
+  position: relative;
+  aspect-ratio: 1140 / 480;
+}
+
+.art svg {
+  width: 100%;
+  height: 100%;
+}
+
+.own-css,
+.rendered,
+.beam {
+  position: absolute;
+  inset: 0;
+}
+
+.four {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 64;
+  stroke-linejoin: bevel;
+}
+
+.zero {
+  fill: none;
+  stroke-width: 112;
+}
+
+mask :is(.four, .zero) {
+  stroke: #fff;
+}
+
+.own-css {
+  clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+  font: 15px var(--font-mono);
+  white-space: pre;
+}
+
+.source-page {
+  fill: var(--quiet);
+  opacity: 0.32;
+}
+
+.source-four {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.source-zero {
+  fill: var(--edge);
+  font-weight: 700;
+}
+
+.rendered {
+  clip-path: inset(0 0 0 var(--cut));
+  background: radial-gradient(
+      color-mix(in srgb, var(--ink) 16%, transparent) 0.85px,
+      transparent 0.95px
+    )
+    0 0 / 16px 16px;
+}
+
+/* Only the beam itself takes the pointer, so the wheel stays in reach. */
+.beam {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+
+.beam::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.beam::-webkit-slider-thumb {
+  appearance: none;
+  width: 44px;
+  height: 100%;
+  background: var(--beam);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.beam::-moz-range-thumb {
+  width: 44px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--beam);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+
+.beam {
+  --beam:
+    linear-gradient(var(--edge), var(--edge)) 50% 50% / var(--grip, 6px) 44px
+      no-repeat,
+    linear-gradient(var(--edge), var(--edge)) 50% 0 / var(--line, 2px) 100%
+      no-repeat,
+    linear-gradient(
+      to left,
+      transparent 50%,
+      color-mix(in srgb, var(--edge) 28%, transparent) 50%,
+      transparent
+    );
+}
+
+/* The beam thickens instead of outlining the whole artboard. */
+.beam:focus-visible {
+  --grip: 16px;
+  --line: 4px;
+  outline: none;
+}
+
+.artboard :focus-visible {
+  outline-color: var(--ink);
+}
+
+.wheel {
+  position: absolute;
+  top: 50%;
+  left: 51.32%;
+  width: 35.09%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+
+.wheel svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  rotate: var(--turn, 0deg);
+}
+
+.wheel rect {
+  stroke: #ffffff40;
+  stroke-width: 1.5;
+  transform: rotate(calc(var(--i) * 25.714deg));
+}
+
+/* Pressing the wheel gathers the swatches like a closing deck. */
+.wheel:active rect {
+  transform: rotate(calc(var(--i) * 23.5deg));
+}
+
+.wheel-ring {
+  fill: none;
+  stroke: #ffffffb3;
+  stroke-width: 3;
+}
+
+.artboard-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 12px 8px 20px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.artboard-note {
+  flex: 1;
+  min-width: 0;
+  color: var(--quiet);
+  font: 13px/20px var(--font-mono);
+}
+
+.artboard-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.artboard-bar button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.artboard-bar button:focus-visible {
+  outline-offset: -3px;
+}
+
+.artboard-bar .artboard-hex {
+  font: 13px/1 var(--font-mono);
+}
+
+.artboard-hex span {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: #404;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent);
+}
+
+@media (max-width: 760px) {
+  .reading:has(.artboard) {
+    padding-top: 32px;
+  }
+
+  .missing-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .missing-actions {
+    flex-wrap: wrap;
+  }
+
+  .artboard-bar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 12px 12px 8px 16px;
+  }
+
+  .artboard-note {
+    flex-basis: 100%;
+    min-height: 40px;
+  }
+
+  .artboard-name {
+    padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .artboard::before {
+    transition: clip-path 560ms var(--ease-out);
+  }
+
+  .rendered .four {
+    transition: stroke 240ms;
+  }
+
+  .wheel svg {
+    transition: rotate 640ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+
+  .rendered .four {
+    animation: draw 800ms cubic-bezier(0.6, 0, 0.2, 1) backwards;
+  }
+
+  .wheel rect {
+    transform: rotate(calc(var(--i) * 25.714deg))
+      translateY(calc(var(--lift, 0) * -1px));
+    animation: deal 900ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+    transition:
+      transform 320ms var(--ease-out),
+      fill 240ms ease calc(var(--i) * 24ms);
+  }
+
+  /* The beam appears once there is something to scan. */
+  .beam {
+    animation: appear 300ms 700ms backwards;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes deal {
+  from {
+    transform: rotate(0deg) translateY(0);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}

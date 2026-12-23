@@ -1,0 +1,68 @@
+---
+import Reading from "../Reading.astro";
+---
+
+<Reading
+  title="Privacy policy - Stylenome"
+  description="How Stylenome stores accounts and scans, what share links reveal and when data can leave your installation."
+>
+  <article>
+    <h1>Privacy policy</h1>
+    <p class="lede">
+      Stylenome is self-hosted. Whoever runs your installation controls its
+      storage, backups and connected services. The app has no built-in
+      advertising or analytics trackers.
+    </p>
+
+    <h2>Accounts and browser storage</h2>
+    <p>
+      Local accounts store an email address and a salted password hash.
+      A session cookie keeps you signed in for up to seven days. Logging out
+      revokes that session. Your browser also remembers preferences such as
+      your theme and sidebar layout in local storage.
+    </p>
+
+    <h2>Scans and bookmarks</h2>
+    <p>
+      A live scan sends requests to the target site, which can log the
+      scanner’s IP address and the requested URLs. Saved results can include
+      page text, screenshots, design tokens and source evidence.
+    </p>
+    <p>
+      Bookmarking saves the address without visiting it. The full URL can
+      include query strings and fragments, so avoid saving addresses with
+      passwords or access tokens.
+    </p>
+
+    <h2>Share links and coding assistants</h2>
+    <p>
+      Anyone who has a share link and can reach your installation can read
+      that design and its screenshots, including later rescans. Choose
+      <strong>Revoke links</strong> on the design page to stop future access
+      through those links. Recipients may keep copies they already downloaded.
+      A coding assistant can also pass the data to its model provider.
+    </p>
+
+    <h2>Optional AI and external sites</h2>
+    <p>
+      AI is off by default. When enabled, the configured provider may receive
+      prompts, design summaries, page text and screenshots. Ask the operator
+      which provider is configured before scanning sensitive material.
+    </p>
+    <p>
+      Following the repository link takes you to GitHub, where
+      <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>
+      applies.
+    </p>
+
+    <h2>Retention and deletion</h2>
+    <p>
+      Saved designs, accounts and bookmarks persist across restarts. You can
+      remove bookmarks from the dashboard and clear browser preferences in
+      your browser’s site settings. For access, corrections, deletion or
+      questions about server logs and backups, contact the person who runs
+      your installation. If you host it yourself, you manage those records.
+    </p>
+    <p class="updated">Updated <time datetime="2026-12-23">December 23, 2026</time></p>
+  </article>
+</Reading>

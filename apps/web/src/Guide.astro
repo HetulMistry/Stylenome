@@ -1,0 +1,71 @@
+---
+import type { MarkdownLayoutProps } from "astro";
+import Reading from "./Reading.astro";
+import { guides } from "./guides";
+import { canonicalUrl, repo, type GuideInfo } from "../lib/site";
+
+type Props = MarkdownLayoutProps<GuideInfo>;
+
+const { title, name, description, updated } = Astro.props.frontmatter;
+const { url } = Astro.props;
+const at = (path: string) => Astro.site && canonicalUrl(path, Astro.site);
+const image = `/social/${url!.split("/").at(-1)}.png`;
+const date = new Intl.DateTimeFormat("en", {
+  dateStyle: "long",
+  timeZone: "UTC",
+}).format(new Date(updated));
+---
+
+<Reading
+  title={`${title} - Stylenome`}
+  description={description}
+  index
+  type="article"
+  image={{
+    path: image,
+    alt: `${title}, beside a twisting ribbon of color swatches`,
+  }}
+  updated={updated}
+  schema={[
+    {
+      "@type": "TechArticle",
+      headline: title,
+      description,
+      dateModified: updated,
+      url: at(url!),
+      image: Astro.site && new URL(image, Astro.site).href,
+      isPartOf: { "@type": "CollectionPage", url: at("/guides/") },
+      publisher: { "@type": "Organization", name: "Stylenome", url: at("/"), sameAs: repo },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Guides", item: at("/guides/") },
+        { "@type": "ListItem", position: 2, name, item: at(url!) },
+      ],
+    },
+  ]}
+>
+  <article>
+    <a class="text-link" href="/guides/">Guides</a>
+    <h1>{title}</h1>
+    <p class="lede">{description}</p>
+    <slot />
+    <p class="updated">Updated <time datetime={updated}>{date}</time></p>
+  </article>
+  <section class="more" aria-labelledby="more-title">
+    <h2 id="more-title">More guides</h2>
+    <ul class="guide-list">
+      {
+        guides
+          .filter(({ path }) => path !== `${url}/`)
+          .map((guide) => (
+            <li>
+              <a href={guide.path}>{guide.title}</a>
+              <p>{guide.description}</p>
+            </li>
+          ))
+      }
+    </ul>
+  </section>
+</Reading>

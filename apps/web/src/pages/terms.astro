@@ -1,0 +1,53 @@
+---
+import Reading from "../Reading.astro";
+import { repo } from "../../lib/site";
+---
+
+<Reading
+  title="Terms and conditions - Stylenome"
+  description="Terms for using Stylenome, scanning websites and sharing design reports."
+>
+  <article>
+    <h1>Terms and conditions</h1>
+    <p class="lede">
+      These terms cover your use of the Stylenome web interface. If someone
+      else runs your installation, check their rules before you start a scan.
+    </p>
+
+    <h2>Scanning websites</h2>
+    <p>
+      Only scan pages you have permission to analyze. Respect site terms,
+      access controls and rate limits. Don’t use Stylenome to bypass a login,
+      collect private information without permission or disrupt a service.
+    </p>
+
+    <h2>Using reports and exports</h2>
+    <p>
+      A report can include screenshots, text, fonts and other material from
+      the original site. A scan gives you no additional rights to that material.
+      Check the relevant licenses and permissions before reusing or publishing it.
+    </p>
+    <p>
+      Reports reflect the pages and states the scanner observed. Review the
+      evidence and check any AI-generated suggestions before relying on them.
+    </p>
+
+    <h2>Accounts and sharing</h2>
+    <p>
+      Keep your credentials and share links private. Check what a report
+      contains before sending it to another person or a coding assistant.
+      The <a href="/privacy/">privacy policy</a> explains who can read a
+      shared design and how to revoke access.
+    </p>
+
+    <h2>Software license and warranties</h2>
+    <p>
+      The <a href={repo + "/blob/main/LICENSE"}>Apache License 2.0</a> governs
+      use, modification and distribution of the Stylenome software. It provides
+      the software as is and describes the applicable warranty exclusions and
+      limits on liability. These terms leave your rights under that license intact.
+    </p>
+
+    <p class="updated">Updated <time datetime="2026-12-23">December 23, 2026</time></p>
+  </article>
+</Reading>

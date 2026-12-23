@@ -2,6 +2,8 @@
 import Layout from "../Layout.astro";
 import Page from "../../app/scan/page";
 
+export const prerender = false;
+
 const ids = Astro.url.searchParams.getAll("id");
 ---
 

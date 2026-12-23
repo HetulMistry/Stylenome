@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const apiOriginSchema = z
+export const originSchema = z
   .url({
     protocol: /^https?$/,
     normalize: true,

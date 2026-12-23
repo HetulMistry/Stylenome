@@ -2,7 +2,7 @@ import { loadEnvFile } from "node:process";
 import node from "@astrojs/node";
 import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
-import { apiOriginSchema, defaultApiOrigin } from "./lib/env";
+import { originSchema, defaultApiOrigin } from "./lib/env";
 
 try {
   loadEnvFile("../../.env");
@@ -10,14 +10,21 @@ try {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
 
-const apiOrigin = apiOriginSchema.parse(
+const apiOrigin = originSchema.parse(
   process.env.PUBLIC_STYLENOME_API_URL ??
     process.env.NEXT_PUBLIC_STYLENOME_API_URL ??
     defaultApiOrigin,
 );
 
+// Unset, or passed on empty by Compose, on a private installation.
+const siteUrl = process.env.PUBLIC_STYLENOME_SITE_URL;
+
 export default defineConfig({
-  output: "server",
+  ...(siteUrl ? { site: originSchema.parse(siteUrl) } : {}),
+  // Pages are written at build time. The screens that read the address
+  // themselves are rendered on request.
+  output: "static",
+  markdown: { syntaxHighlight: false },
   adapter: node({ mode: "standalone" }),
   integrations: [react()],
   server: { host: "127.0.0.1", port: 3000 },

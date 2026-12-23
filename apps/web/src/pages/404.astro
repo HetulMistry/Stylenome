@@ -1,0 +1,264 @@
+---
+import Reading from "../Reading.astro";
+import { buttonVariants } from "../../app/ui/button";
+import "../../app/missing.css";
+import css from "../../app/missing.css?raw";
+
+const fours = [
+  "M292 302H58L216 40V400",
+  "M972 302H738L896 40V400",
+];
+
+// The page's own stylesheet, from the numerals on, wrapped to fill the artboard.
+const source = css.slice(css.indexOf(".four {")).replace(/\s+/g, " ").repeat(2);
+const lines = Array.from({ length: 25 }, (_, index) =>
+  source.slice(index * 130, (index + 1) * 130),
+);
+
+// The landing deck's seven colors, carried on around the full circle.
+const blades = [
+  "#2964ff",
+  "#5942ff",
+  "#913aff",
+  "#d833cf",
+  "#ff386d",
+  "#ff6034",
+  "#ffad28",
+  "#e3c92b",
+  "#a5c93a",
+  "#55b95a",
+  "#1fae86",
+  "#12a5ad",
+  "#1596d1",
+  "#1f7df0",
+];
+---
+
+<Reading title="Page not found - Stylenome">
+  <div class="missing-head">
+    <div>
+      <h1>Page not found</h1>
+      <p class="lede">
+        Nothing lives at this address. It may have moved, or the link may be
+        incomplete. You can also <a href="/guides/">read the guides</a>.
+      </p>
+    </div>
+    <div class="missing-actions">
+      <a href="/" class={buttonVariants()}>Go to the home page</a>
+      <a href="/scan" class={buttonVariants({ variant: "outline" })}>
+        Scan a website
+      </a>
+    </div>
+  </div>
+
+  <section class="artboard" aria-label="Scan of this 404 page">
+    <p class="artboard-name" aria-hidden="true">404</p>
+    <div class="art">
+      <svg class="own-css" viewBox="-70 -20 1140 480" aria-hidden="true">
+        <defs>
+          <mask id="fours" maskUnits="userSpaceOnUse" x="-70" y="-20" width="1140" height="480">
+            {fours.map((path) => <path class="four" d={path} />)}
+          </mask>
+          <mask id="zero" maskUnits="userSpaceOnUse" x="-70" y="-20" width="1140" height="480">
+            <circle class="zero" cx="515" cy="220" r="136" />
+          </mask>
+          <g id="source">
+            {
+              lines.map((line, index) => (
+                <text x="-48" y={-2 + index * 19}>
+                  {line}
+                </text>
+              ))
+            }
+          </g>
+        </defs>
+        <use href="#source" class="source-page" />
+        <g mask="url(#fours)"><use href="#source" class="source-four" /></g>
+        <g mask="url(#zero)"><use href="#source" class="source-zero" /></g>
+      </svg>
+      <div class="rendered">
+        <svg viewBox="-70 -20 1140 480" aria-hidden="true">
+          {fours.map((path) => <path class="four" d={path} pathLength="1" />)}
+        </svg>
+        <button type="button" class="wheel" aria-label="Turn the swatch wheel">
+          <svg viewBox="-200 -200 400 400" aria-hidden="true">
+            {
+              blades.map((color, index) => (
+                <rect
+                  x="-38"
+                  y="-192"
+                  width="76"
+                  height="112"
+                  rx="12"
+                  style={`--i: ${index}; fill: ${color}`}
+                />
+              ))
+            }
+            <circle class="wheel-ring" r="98"></circle>
+          </svg>
+        </button>
+      </div>
+      <input
+        type="range"
+        class="beam"
+        min="0"
+        max="100"
+        step="any"
+        value="6"
+        autocomplete="off"
+        aria-label="Scan position"
+      />
+    </div>
+    <div class="artboard-bar">
+      <p class="artboard-note" aria-live="polite">
+        Drag the beam to read this page’s own CSS
+      </p>
+      <button type="button" class="artboard-scan">Scan this page</button>
+      <button type="button" class="artboard-hex" aria-pressed="false">
+        <span></span>#404
+      </button>
+    </div>
+  </section>
+</Reading>
+
+<script>
+  const board = document.querySelector<HTMLElement>(".artboard")!;
+  const find = <T extends Element>(selector: string) =>
+    board.querySelector<T>(selector)!;
+  const note = find<HTMLElement>(".artboard-note");
+  const beam = find<HTMLInputElement>(".beam");
+  const wheel = find<HTMLButtonElement>(".wheel");
+  const hex = find<HTMLButtonElement>(".artboard-hex");
+  const rects = [...wheel.querySelectorAll("rect")];
+  const hint = note.textContent!;
+
+  find(".artboard-name").textContent = location.pathname;
+
+  // What the beam is passing, measured from the page like a real scan.
+  function finding(position: number) {
+    const measure = (selector: string, property: string) =>
+      `${selector} › ${property}: ${getComputedStyle(find(selector)).getPropertyValue(property)}`;
+    if (position >= 100) return "1 page scanned, 0 pages found";
+    if (position >= 69) return measure(".rendered .four", "stroke-width");
+    if (position >= 32) return measure(".wheel rect", "fill");
+    if (position >= 9) return measure(".rendered .four", "stroke");
+    return hint;
+  }
+
+  function scan(position: number) {
+    beam.value = String(position);
+    board.style.setProperty("--scan", String(position / 100));
+    // The wheel has turned to source by here, so it can't be pressed.
+    wheel.disabled = position >= 69;
+    const text = finding(position);
+    if (note.textContent !== text) note.textContent = text;
+    // Swatches slide out of the wheel as the beam crosses them.
+    rects.forEach((rect, i) => {
+      const angle = ((i + turns) / rects.length) * 2 * Math.PI;
+      const distance = Math.abs(515 + 136 * Math.sin(angle) + 70 - position * 11.4);
+      const lift = 16 * Math.max(0, 1 - distance / 90);
+      rect.style.setProperty("--lift", lift.toFixed(1));
+    });
+  }
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let frame = 0;
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    note.setAttribute("aria-live", "polite");
+  }
+
+  function sweep(from: number, to: number, length: number, done = stop) {
+    const start = performance.now();
+    const step = (now: number) => {
+      const time = Math.min(1, Math.max(0, now - start) / length);
+      scan(from + (to - from) * time * time * (3 - 2 * time));
+      if (time < 1) frame = requestAnimationFrame(step);
+      else done();
+    };
+    step(start);
+  }
+
+  beam.addEventListener("input", () => {
+    stop();
+    scan(beam.valueAsNumber);
+  });
+  // step="any" lets the pointer glide, but leaves arrow keys too fine to use.
+  beam.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const step = { ArrowLeft: -4, ArrowDown: -4, ArrowRight: 4, ArrowUp: 4 }[
+      event.key
+    ];
+    if (!step) return;
+    event.preventDefault();
+    stop();
+    scan(Math.min(100, Math.max(0, beam.valueAsNumber + step)));
+  });
+  beam.addEventListener("pointerdown", stop);
+
+  find(".artboard-scan").addEventListener("click", () => {
+    stop();
+    if (reduced.matches) scan(100);
+    else sweep(0, 100, 2400);
+  });
+
+  const spectrum = rects.map((rect) => rect.style.fill);
+  // Lightness climbs to the far side of the wheel and back, so no seam shows.
+  const tone = (index: number) => 1 - Math.abs(index - 7) / 7;
+  const palettes: [string, (index: number) => string][] = [
+    ["Spectrum", (i) => spectrum[i]!],
+    [
+      "Tide pool",
+      (i) => `oklch(${0.45 + tone(i) * 0.4} 0.12 ${250 - tone(i) * 75})`,
+    ],
+    [
+      "404 nanometers: violet, near the edge of what you can see",
+      (i) => `oklch(${0.28 + tone(i) * 0.4} ${0.17 + tone(i) * 0.06} 300)`,
+    ],
+    ["Printer out of ink", (i) => `oklch(${0.35 + tone(i) * 0.5} 0 0)`],
+  ];
+  let turns = 0;
+  wheel.addEventListener("click", () => {
+    stop();
+    turns++;
+    const [name, color] = palettes[turns % palettes.length]!;
+    rects.forEach((rect, i) => (rect.style.fill = color(i)));
+    wheel.style.setProperty("--turn", `${(turns * 360) / rects.length}deg`);
+    note.textContent = name;
+  });
+
+  // #404 is a valid color, so the page can wear its own error code.
+  function paint() {
+    stop();
+    const on = hex.getAttribute("aria-pressed") !== "true";
+    hex.setAttribute("aria-pressed", String(on));
+    board.toggleAttribute("data-404", on);
+    note.textContent = on ? "#404 is a real color: rgb(68 0 68)" : hint;
+  }
+  hex.addEventListener("click", paint);
+
+  let typed = "";
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    const field = "input:not([type=range]), textarea, select";
+    if ((event.target as Element).closest(field)) return;
+    typed = (typed + event.key).slice(-3);
+    if (typed !== "404") return;
+    typed = "";
+    paint();
+  });
+
+  // Once the numerals are drawn, a first pass shows what the beam does and
+  // parks it. Any use of the artboard takes over from there.
+  if (!reduced.matches) {
+    note.setAttribute("aria-live", "off");
+    scan(0);
+    const start = performance.now();
+    const wait = (now: number) => {
+      if (now - start < 900) frame = requestAnimationFrame(wait);
+      else sweep(0, 100, 1900, () => sweep(100, 6, 1200));
+    };
+    frame = requestAnimationFrame(wait);
+  }
+</script>

@@ -1,0 +1,95 @@
+/* Guides and other pages made of text. */
+
+.reading {
+  padding-block: 64px 32px;
+}
+
+.reading > *,
+.reading article > * {
+  max-width: 44rem;
+}
+
+.reading h1 {
+  margin-top: 8px;
+  font-size: clamp(34px, 4vw, 48px);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+.reading .lede {
+  margin: 20px 0 40px;
+  color: var(--color-soft-text);
+  font-size: 19px;
+}
+
+.reading h2 {
+  margin: 48px 0 12px;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.reading :is(p, li) {
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.reading article > :is(p, ul, ol) {
+  margin-block: 16px;
+}
+
+.reading article > :is(ul, ol) {
+  padding-left: 24px;
+  list-style: disc;
+}
+
+.reading article > ol {
+  list-style: decimal;
+}
+
+.reading article li + li {
+  margin-top: 8px;
+}
+
+.reading :is(p, li) a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.reading :is(p, li) a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.reading :not(pre) > code {
+  overflow-wrap: anywhere;
+  font-size: 0.875em;
+}
+
+.reading .updated {
+  margin-top: 40px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.reading .more {
+  margin-top: 64px;
+  border-top: 1px solid var(--color-line);
+}
+
+.guide-list {
+  display: grid;
+  gap: 24px;
+}
+
+.guide-list h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.guide-list p {
+  margin-top: 4px;
+  color: var(--color-muted);
+}

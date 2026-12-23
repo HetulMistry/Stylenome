@@ -1,0 +1,42 @@
+---
+import Reading from "../../Reading.astro";
+import { guides } from "../../guides";
+import { canonicalUrl } from "../../../lib/site";
+
+const description =
+  "Learn how to extract design tokens and CSS animations, save a website as Markdown and share a design system with a coding agent over MCP.";
+const site = Astro.site;
+---
+
+<Reading
+  title="Website design extraction guides - Stylenome"
+  description={description}
+  index
+  schema={site ? [{
+    "@type": "CollectionPage",
+    name: "Website design extraction guides",
+    description,
+    url: canonicalUrl("/guides/", site),
+    hasPart: guides.map(({ path, title, updated }) => ({
+      "@type": "TechArticle",
+      headline: title,
+      url: canonicalUrl(path, site),
+      dateModified: updated,
+    })),
+  }] : []}
+>
+  <h1>Guides</h1>
+  <p class="lede">
+    Get the design, text or motion of a website from a local clone.
+  </p>
+  <ul class="guide-list">
+    {
+      guides.map(({ path, title, description }) => (
+        <li>
+          <h2><a href={path}>{title}</a></h2>
+          <p>{description}</p>
+        </li>
+      ))
+    }
+  </ul>
+</Reading>

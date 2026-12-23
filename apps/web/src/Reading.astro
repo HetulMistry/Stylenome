@@ -1,0 +1,23 @@
+---
+import Layout from "./Layout.astro";
+import SiteFooter from "./SiteFooter.astro";
+import { ThemeToggle } from "../app/ui/theme-toggle";
+import { Wordmark } from "../app/wordmark";
+import "../app/reading.css";
+import type { ComponentProps } from "astro/types";
+
+type Props = ComponentProps<typeof Layout>;
+---
+
+<Layout {...Astro.props}>
+  <header>
+    <div class="wrap masthead">
+      <Wordmark href="/" />
+      <ThemeToggle client:load />
+    </div>
+  </header>
+  <main class="wrap reading">
+    <slot />
+  </main>
+  <SiteFooter />
+</Layout>

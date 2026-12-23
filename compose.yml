@@ -101,6 +101,7 @@ services:
       target: web
       args:
         PUBLIC_STYLENOME_API_URL: ${PUBLIC_STYLENOME_API_URL:-${NEXT_PUBLIC_STYLENOME_API_URL:-http://127.0.0.1:4000}}
+        PUBLIC_STYLENOME_SITE_URL: ${PUBLIC_STYLENOME_SITE_URL:-}
     ports:
       - "127.0.0.1:3000:3000"
     networks: [front]

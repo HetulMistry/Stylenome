@@ -1,0 +1,35 @@
+---
+import { Wordmark } from "../app/wordmark";
+import { repo } from "../lib/site";
+import { guides } from "./guides";
+import "../app/footer.css";
+---
+
+<footer class="wrap site-footer">
+  <div class="footer-brand">
+    <Wordmark href="/" />
+    <p>Website design extraction you can run and read yourself.</p>
+  </div>
+  <nav aria-label="Footer" class="footer-links">
+    <div>
+      <h2>Product</h2>
+      <a href="/scan">Scan a website</a>
+      <a href="/#sample">Sample report</a>
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#agents">MCP server</a>
+    </div>
+    <div>
+      <h2>Guides</h2>
+      {guides.map(({ path, name }) => <a href={path}>{name}</a>)}
+    </div>
+    <div>
+      <h2>Project</h2>
+      <a href={repo + "#readme"}>Docs</a>
+      <a href={repo + "/blob/main/ROADMAP.md"}>Roadmap</a>
+      <a href={repo + "/blob/main/LICENSE"}>Apache 2.0</a>
+      <a href={repo}>GitHub</a>
+      <a href="/terms/">Terms and conditions</a>
+      <a href="/privacy/">Privacy policy</a>
+    </div>
+  </nav>
+</footer>
