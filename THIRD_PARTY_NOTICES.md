@@ -8,6 +8,10 @@ Audit the resolved dependency graph after generating the lockfile. Use package l
 
 The web app uses the shadcn/ui button pattern (MIT), Class Variance Authority (Apache-2.0), Lucide React (ISC, with Feather-derived icons under MIT), and a locally served copy of Geist via Fontsource (SIL Open Font License 1.1). See the [Geist license](apps/web/public/geist-license.txt). The GitHub mark links to the project repository.
 
+## Design analysis and development
+
+Stylenome’s design analysis draws on Senlin’s work on design trade-offs. The development guides adapt Paul Bakaus’s design guidance (version 4.13.20, revision `3c761b60f7ef4c27c8254692b7138b63ff9a90df`) for Stylenome’s scan, report and export workflows. See the [Apache 2.0 license](apps/web/.agents/skills/stylenome/LICENSE) and [upstream notices](apps/web/.agents/skills/stylenome/NOTICE.md).
+
 ## Motion model and theme effects
 
 `packages/motion` rewrites the animation model of [Reanimate](https://github.com/reanimate/reanimate) (Unlicense) in TypeScript. No Reanimate code is included. The theme presets and switch effects in `apps/web/app/ui/themes` come from the project owner's portfolio, [hetulmistry.tech](https://hetulmistry.tech), and are included with their authorization.

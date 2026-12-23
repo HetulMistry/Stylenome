@@ -2,6 +2,12 @@
 import Layout from "../../Layout.astro";
 import Page from "../../../app/dashboard/page";
 
+export const prerender = false;
+
+interface Props {
+  home?: boolean;
+}
+
 const tabs = Astro.url.searchParams.getAll("tab");
 ---
 
@@ -9,6 +15,9 @@ const tabs = Astro.url.searchParams.getAll("tab");
   <script is:inline>
     // Set the rail width before the server-rendered sidebar can paint.
     try {
+      const width = Number(localStorage.getItem("stylenome.sidebar.width"));
+      if (width >= 232 && width <= 360)
+        document.documentElement.style.setProperty("--expanded-width", width + "px");
       if (localStorage.getItem("stylenome.sidebar") === "collapsed") {
         document.documentElement.setAttribute("data-sidebar-collapsed", "");
       }
@@ -16,5 +25,8 @@ const tabs = Astro.url.searchParams.getAll("tab");
       // Use the expanded layout if storage is blocked.
     }
   </script>
-  <Page client:load tab={tabs.length === 1 ? tabs[0] : undefined} />
+  <Page
+    client:load
+    tab={Astro.props.home ? "home" : tabs.length === 1 ? tabs[0] : undefined}
+  />
 </Layout>

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/HetulMistry/Stylenome/discussions/categories/q-a
+    about: Get help with setup, scans or exports.
+  - name: Report a security problem
+    url: https://github.com/HetulMistry/Stylenome/security/policy
+    about: Read the security policy. Do not open a public issue.

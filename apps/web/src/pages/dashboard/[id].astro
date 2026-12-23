@@ -2,6 +2,8 @@
 import Layout from "../../Layout.astro";
 import Page from "../../../app/dashboard/[id]/page";
 
+export const prerender = false;
+
 const { id } = Astro.params;
 if (!id) return new Response(null, { status: 404 });
 ---

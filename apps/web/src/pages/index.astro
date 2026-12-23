@@ -5,6 +5,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import Layout from "../Layout.astro";
+import SiteFooter from "../SiteFooter.astro";
 import { AccountLink } from "../../app/account-link";
 import { AgentTerminal } from "../../app/agent-terminal";
 import { Navigation } from "../../app/navigation";
@@ -13,11 +14,11 @@ import { buttonVariants } from "../../app/ui/button";
 import { ThemeToggle } from "../../app/ui/theme-toggle";
 import { Wordmark } from "../../app/wordmark";
 import { Workflows } from "../../app/workflows";
+import { repo } from "../../lib/site";
 import "../../app/landing.css";
 
 // Hydrated a screen ahead, so a part is ready before a visitor reaches it.
 const ahead = { rootMargin: "800px" };
-const repo = "https://github.com/HetulMistry/Stylenome";
 
 // Every figure below comes from the README's documented limits.
 const glance = [
@@ -148,9 +149,32 @@ const blades = [
   "#ff6034",
   "#ffad28",
 ];
+
+const home = Astro.site?.href;
+const description =
+  "Extract colors, typography, spacing and motion from a website. Export design tokens and DESIGN.md or share them over MCP with free, self-hosted Stylenome.";
 ---
 
-<Layout title="Stylenome - Website design extraction">
+<Layout
+  title="Open-source design system extractor for websites - Stylenome"
+  description={description}
+  index
+  schema={[
+    { "@type": "WebSite", name: "Stylenome", url: home },
+    {
+      "@type": "SoftwareApplication",
+      name: "Stylenome",
+      description,
+      url: home,
+      sameAs: repo,
+      image: Astro.site && new URL("/social.png", Astro.site).href,
+      applicationCategory: "DeveloperApplication",
+      license: "https://www.apache.org/licenses/LICENSE-2.0",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+    },
+  ]}
+>
   <header id="top">
     <div class="wrap masthead">
       <Wordmark />
@@ -549,28 +573,7 @@ const blades = [
       </div>
     </section>
   </main>
-  <footer class="wrap site-footer">
-    <div class="footer-brand">
-      <Wordmark />
-      <p>Website design extraction you can run and read yourself.</p>
-    </div>
-    <nav aria-label="Footer" class="footer-links">
-      <div>
-        <h2>Product</h2>
-        <a href="/scan">Scan a website</a>
-        <a href="#sample">Sample report</a>
-        <a href="#how-it-works">How it works</a>
-        <a href="#agents">MCP server</a>
-      </div>
-      <div>
-        <h2>Project</h2>
-        <a href={repo + "#readme"}>Docs</a>
-        <a href={repo + "/blob/main/ROADMAP.md"}>Roadmap</a>
-        <a href={repo + "/blob/main/LICENSE"}>Apache 2.0</a>
-        <a href={repo}>GitHub</a>
-      </div>
-    </nav>
-  </footer>
+  <SiteFooter />
   <script>
     const curve = document.querySelector<HTMLButtonElement>(".curve")!;
     const line = curve.querySelector(".curve-line")!;

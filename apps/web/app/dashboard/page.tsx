@@ -1,4 +1,7 @@
 import {
+  BookOpen,
+  House,
+  Palette,
   Bookmark,
   History,
   Layers,
@@ -8,18 +11,21 @@ import {
   PanelLeftOpen,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Providers } from "../providers";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { Button } from "../ui/button";
-import { BrandMark, Wordmark } from "../wordmark";
+import { Wordmark } from "../wordmark";
 import { Dashboard, type Tab } from "./dashboard";
+import { useSession } from "../account";
 import { AccountBar } from "./session";
 
 const tabs = [
+  ["home", "Home", House],
   ["history", "Scan history", History],
   ["library", "Library", Library],
   ["bookmarks", "Bookmarks", Bookmark],
+  ["palettes", "Palettes", Palette],
   ["mashup", "Mashup", Layers],
 ] as const satisfies readonly [Tab, string, typeof History][];
 
@@ -28,124 +34,256 @@ export default function DashboardPage({
 }: {
   tab: string | undefined;
 }) {
-  const [tab, title] = tabs.find(([key]) => key === requested) ?? tabs[0];
+  return (
+    <Providers>
+      <Workspace requested={requested} />
+    </Providers>
+  );
+}
+
+function Workspace({ requested }: { requested: string | undefined }) {
+  const fixture = useSession().data?.fixtureOnly;
+  const [route, setRoute] = useState({ requested, search: "" });
+  const [tab, title] = tabs.find(([key]) => key === route.requested) ?? tabs[1];
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
-  const settleFrame = useRef<number | null>(null);
+  const main = useRef<HTMLElement>(null);
+  const [width, setWidth] = useState(240);
+  const drag = useRef<{ x: number; width: number; collapsed: boolean } | null>(
+    null,
+  );
   useEffect(() => {
-    setCollapsed(
-      document.documentElement.hasAttribute("data-sidebar-collapsed"),
-    );
-    return () => {
-      if (settleFrame.current !== null) {
-        cancelAnimationFrame(settleFrame.current);
-      }
-      document.documentElement.removeAttribute("data-sidebar-settling");
-    };
-  }, []);
-  function toggleSidebar() {
     const root = document.documentElement;
-    if (settleFrame.current !== null) {
-      cancelAnimationFrame(settleFrame.current);
-      settleFrame.current = null;
-    }
-    const next = !root.hasAttribute("data-sidebar-collapsed");
-    if (next) {
-      // Ignore stale pointer hover while the button moves to the logo.
-      root.setAttribute("data-sidebar-settling", "");
-      root.setAttribute("data-sidebar-collapsed", "");
-      settleFrame.current = requestAnimationFrame(() => {
-        settleFrame.current = requestAnimationFrame(() => {
-          settleFrame.current = null;
-          root.removeAttribute("data-sidebar-settling");
-        });
-      });
-    } else {
-      root.removeAttribute("data-sidebar-settling");
-      root.removeAttribute("data-sidebar-collapsed");
-    }
-    setCollapsed(next);
-    try {
-      localStorage.setItem(
-        "stylenome.sidebar",
-        next ? "collapsed" : "expanded",
-      );
-    } catch {
-      // Keep the current layout even when preferences cannot be saved.
-    }
+    setCollapsed(root.hasAttribute("data-sidebar-collapsed"));
+    setWidth(parseInt(root.style.getPropertyValue("--expanded-width")) || 240);
+  }, []);
+
+  function showLocation() {
+    const params = new URLSearchParams(location.search).getAll("tab");
+    setRoute({
+      requested:
+        location.pathname === "/app"
+          ? "home"
+          : params.length === 1
+            ? params[0]
+            : undefined,
+      search: location.search,
+    });
+    setOpen(false);
+    main.current?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    window.addEventListener("popstate", showLocation);
+    return () => window.removeEventListener("popstate", showLocation);
+  }, []);
+
+  function navigate(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const link = (event.target as Element).closest("a");
+    if (
+      !link ||
+      link.target ||
+      link.hasAttribute("download") ||
+      link.origin !== location.origin ||
+      link.hash ||
+      !["/app", "/dashboard"].includes(link.pathname)
+    )
+      return;
+    event.preventDefault();
+    if (location.href !== link.href) history.pushState(null, "", link.href);
+    showLocation();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function resize(next: number, fold = false, save = true) {
+    const size = Math.max(232, Math.min(360, next));
+    const root = document.documentElement;
+    root.style.setProperty("--expanded-width", size + "px");
+    root.toggleAttribute("data-sidebar-collapsed", fold);
+    setWidth(size);
+    setCollapsed(fold);
+    if (save)
+      try {
+        localStorage.setItem("stylenome.sidebar.width", String(size));
+        localStorage.setItem(
+          "stylenome.sidebar",
+          fold ? "collapsed" : "expanded",
+        );
+      } catch {
+        // Layout still works when storage is blocked.
+      }
+  }
+  function toggleSidebar() {
+    resize(width, !collapsed);
   }
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
   return (
-    <Providers>
-      <div className="dashboard-shell">
-        <aside
-          className="dashboard-sidebar"
-          data-open={open}
-          onKeyDown={(event) => {
-            if (
-              event.key === "Escape" &&
-              open &&
-              !event.defaultPrevented &&
-              !event.currentTarget.querySelector(":popover-open")
-            ) {
-              setOpen(false);
-              menu.current?.focus();
-            }
-          }}
-        >
-          <div className="sidebar-brand">
-            <Wordmark href="/" />
-            <Button
-              size="sm"
-              variant="outline"
-              className="rail-toggle"
-              aria-label={toggleLabel}
-              title={toggleLabel}
-              aria-expanded={!collapsed}
-              aria-controls="workspace-nav"
-              onClick={toggleSidebar}
-            >
-              <BrandMark />
-              <PanelLeftOpen className="rail-expand" aria-hidden />
-              <PanelLeftClose className="rail-collapse" aria-hidden />
-            </Button>
-            <button
-              type="button"
-              ref={menu}
-              className="mobile-nav-toggle"
-              aria-label={open ? "Close navigation" : "Open navigation"}
-              aria-controls="workspace-nav"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-            >
-              {open ? <X aria-hidden /> : <Menu aria-hidden />}
-            </button>
-          </div>
-          <nav id="workspace-nav" aria-label="Dashboard">
-            {tabs.map(([key, label, Icon]) => (
+    <div className="dashboard-shell" onClick={navigate}>
+      <aside
+        className="dashboard-sidebar"
+        data-open={open}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            open &&
+            !event.defaultPrevented &&
+            !event.currentTarget.querySelector(":popover-open")
+          ) {
+            setOpen(false);
+            menu.current?.focus();
+          }
+        }}
+      >
+        <div className="sidebar-brand">
+          <Wordmark href="/app" />
+          <Button
+            size="sm"
+            variant="outline"
+            className="rail-toggle"
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            aria-expanded={!collapsed}
+            aria-controls="workspace-nav"
+            onClick={(event) => {
+              if (event.detail > 0) event.currentTarget.blur();
+              toggleSidebar();
+            }}
+          >
+            <PanelLeftOpen className="rail-expand" aria-hidden />
+            <PanelLeftClose className="rail-collapse" aria-hidden />
+          </Button>
+          <button
+            type="button"
+            ref={menu}
+            className="mobile-nav-toggle"
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            aria-controls="workspace-nav"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X aria-hidden /> : <Menu aria-hidden />}
+          </button>
+        </div>
+        <nav id="workspace-nav" aria-label="Dashboard">
+          {tabs
+            .filter(([key]) => !fixture || key === "home")
+            .map(([key, label, Icon]) => (
               <a
                 key={key}
-                href={`/dashboard?tab=${key}`}
+                href={key === "home" ? "/app" : `/dashboard?tab=${key}`}
                 aria-label={label}
                 title={label}
-                aria-current={tab === key ? "page" : undefined}
+                aria-current={
+                  (fixture ? "home" : tab) === key ? "page" : undefined
+                }
               >
                 <Icon aria-hidden />
                 <span>{label}</span>
               </a>
             ))}
-          </nav>
-          <div className="sidebar-tools masthead">
-            <span>Appearance</span>
-            <ThemeToggle />
-          </div>
-          <AccountBar sidebar />
-        </aside>
-        <main className="scan dashboard-content">
-          <Dashboard tab={tab} title={title} />
-        </main>
-      </div>
-    </Providers>
+          <a href="/guides/" title="Guides" aria-label="Guides">
+            <BookOpen aria-hidden />
+            <span>Guides</span>
+          </a>
+        </nav>
+        <div className="sidebar-tools masthead">
+          <span>Appearance</span>
+          <ThemeToggle />
+        </div>
+        <AccountBar sidebar />
+      </aside>
+      <div
+        className="rail-grip"
+        role="separator"
+        tabIndex={0}
+        aria-label="Sidebar width"
+        aria-orientation="vertical"
+        aria-valuemin={72}
+        aria-valuemax={360}
+        aria-valuenow={collapsed ? 72 : width}
+        aria-valuetext={collapsed ? "Collapsed" : width + " pixels"}
+        title="Drag to resize · Double-click or Enter to toggle · Shift + double-click or Home to reset"
+        onDoubleClick={(event) =>
+          event.shiftKey ? resize(240) : toggleSidebar()
+        }
+        onKeyDown={(event) => {
+          switch (event.key) {
+            case "Enter":
+              toggleSidebar();
+              break;
+            case "Home":
+              resize(240);
+              break;
+            case "End":
+              resize(360);
+              break;
+            case "ArrowLeft":
+              if (!collapsed)
+                resize(width <= 232 ? width : width - 8, width <= 232);
+              break;
+            case "ArrowRight":
+              resize(collapsed ? width : width + 8);
+              break;
+            default:
+              return;
+          }
+          event.preventDefault();
+        }}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { x: event.clientX, width, collapsed };
+        }}
+        onPointerMove={(event) => {
+          const start = drag.current;
+          if (!start || !event.currentTarget.hasPointerCapture(event.pointerId))
+            return;
+          const delta = event.clientX - start.x;
+          if (
+            Math.abs(delta) < 3 &&
+            !event.currentTarget.hasAttribute("data-dragging")
+          )
+            return;
+          event.currentTarget.setAttribute("data-dragging", "");
+          const next = (start.collapsed ? 72 : start.width) + delta;
+          resize(next < 152 ? start.width : next, next < 152, false);
+        }}
+        onLostPointerCapture={(event) => {
+          const start = drag.current;
+          drag.current = null;
+          if (start) event.currentTarget.blur();
+          if (start && event.currentTarget.hasAttribute("data-dragging")) {
+            event.currentTarget.removeAttribute("data-dragging");
+            resize(width, collapsed);
+          }
+        }}
+        onPointerCancel={() => {
+          if (drag.current)
+            resize(drag.current.width, drag.current.collapsed, false);
+        }}
+      />
+      <main
+        className="scan dashboard-content"
+        ref={main}
+        tabIndex={-1}
+        aria-label={title}
+      >
+        <Dashboard
+          key={tab === "mashup" ? route.search : tab}
+          tab={tab}
+          title={title}
+        />
+      </main>
+    </div>
   );
 }

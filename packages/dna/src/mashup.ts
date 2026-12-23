@@ -119,6 +119,7 @@ export function mashup({
   const layout = sources.spacing.dna;
   return siteDnaSchema.parse({
     ...layout,
+    decisions: undefined,
     construction: undefined,
     themes: undefined,
     title: name,

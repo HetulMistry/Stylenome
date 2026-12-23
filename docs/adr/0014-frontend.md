@@ -1,6 +1,6 @@
 # Frontend implementation and interaction design
 
-Astro handles routing and HTML. The landing page is static HTML with a React island for each interactive part. Every other route hydrates its React screen with a shared TanStack Query provider. Theme effects, dropdowns and the mashup editor load when they are first needed, as described in [performance](../performance.md). Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
+Astro handles routing and HTML. The landing page is static HTML with a React island for each interactive part. Guides are Markdown pages with the same static shell. These pages are written at build time, with [search engine metadata](../seo.md). Every other route hydrates its React screen with a shared TanStack Query provider. Theme effects, dropdowns and the mashup editor load when they are first needed, as described in [performance](../performance.md). Keep Tailwind CSS and the API client boundary. Use the project owner's design resources for new product UI.
 
 ## Interaction design
 
@@ -34,6 +34,8 @@ Use the owner's design resources to establish typography, spacing, color, and in
 1. Read the bundled [Unslop instructions](../../apps/web/.agents/skills/unslop/SKILL.md) before designing or changing a product screen. Set the visual direction and review hierarchy, typography, spacing, copy, and motion against the design resources. Use real scan output, such as token previews and source evidence, when it helps the user understand the product.
 2. Read the bundled [Unslop Anything instructions](../../apps/web/.agents/skills/unslop-anything/SKILL.md) for the final review. Exercise the affected flows in the running app at mobile and desktop widths. Check loading, empty and error states, keyboard interaction, focus visibility, and reduced-motion behavior. Use one active review workflow at a time. Record findings in the task or PR and report any checks you could not complete.
 
+During implementation, use the [Stylenome development guides](../../apps/web/.agents/skills/stylenome/SKILL.md) for the relevant development tasks. They supplement the two workflows above without adding a review stage.
+
 Run the optional static detector from the repository root. Use findings to guide the browser review.
 
 ```sh
@@ -48,7 +50,7 @@ The light and dark themes are color tokens in `apps/web/app/globals.css`. The fi
 
 ## Pinned review tools
 
-Both tool bundles are stored under `apps/web/.agents/skills`. Codex sessions started in `apps/web` discover them there. Root sessions can read the instructions linked above directly. The project-specific rules in `AGENTS.md` take precedence over the upstream workflows.
+The tool bundles are stored under `apps/web/.agents/skills`. Codex sessions started in `apps/web` discover them there. Root sessions can read the instructions linked above directly. The project-specific rules in `AGENTS.md` take precedence over the upstream workflows.
 
 | Tool            | Exact upstream revision                                                                                                                                        |
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,13 +59,6 @@ Both tool bundles are stored under `apps/web/.agents/skills`. Codex sessions sta
 
 Use the bundled versions for Stylenome. Changes to the pins or review policy require the project owner's explicit authorization. The bundles have no role in the deployed app.
 
-## Reference shortlist
+## Stylenome design references
 
-| Use                                 | References                                                                                                                                                                                                                                                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Component base and tokens           | [shadcn/ui](https://ui.shadcn.com), [tweakcn](https://tweakcn.com/)                                                                                                                                                                                                                                                 |
-| Components and layout ideas         | [21st.dev](https://21st.dev/community/components), [Skiper UI](https://skiper-ui.com/), [Origin UI for Angular](https://www.originui-ng.com/), [Kibo UI](https://www.kibo-ui.com/), [Obsidian UI](https://temp.obsidianui.dev/), [Cult UI](https://cult-ui.com), [affectUI](https://affectui.com)                   |
-| Motion and interaction ideas        | [Animate UI](https://animate-ui.com), [Magic UI](https://magicui.design), [Aceternity UI](https://ui.aceternity.com), [React Bits](https://reactbits.dev), [Motion Primitives](https://lnkd.in/dU7JqNW8), [Libraries.dev](https://libraries.dev), Motion, React Spring, Lottie React                                |
-| Screen references and design polish | [ThinkUI](https://thinkui.xyz), [Uizze](https://uizze.com), [Taste Skill](https://lnkd.in/dH8-iBKB), [Emil Design Engineering](https://lnkd.in/dwCFfJYN), [Vercel Web Design Guidelines](https://lnkd.in/dV_8NdUE), [Impeccable](https://impeccable.style), [Make Interfaces Feel Better](https://lnkd.in/dstKdHEk) |
-
-The shortlist is for development and review. Keep the deployed UI self-hostable without mandatory external services.
+Use the [workspace controls](../../apps/web/app/ui/) for component behavior, the [theme tokens](../../apps/web/app/globals.css) for color and the [landing page](../../apps/web/src/pages/index.astro) for interactive examples. Check report layouts against the [scan fixture](../../tests/integration/site-scan.test.ts) and its measured values. Keep the deployed UI self-hostable without mandatory external services.

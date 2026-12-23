@@ -243,20 +243,11 @@ test("selects indexed websites and restricts the draft to those designs", async 
             name: "Collapse sidebar",
           });
           const expand = page.getByRole("button", { name: "Expand sidebar" });
-          const top = (await nav.boundingBox())!.y;
           await collapse.click();
           await expect(expand).toHaveAttribute("aria-expanded", "false");
-          const logo = expand.locator("svg:not(.lucide)");
-          const icon = expand.locator(".rail-expand");
-          await start.hover();
-          await expect(logo).toHaveCSS("opacity", "1");
-          await expect(icon).toHaveCSS("opacity", "0");
+          await expect(page.locator(".sidebar-brand .wordmark")).toBeVisible();
+          await expect(expand.locator(".rail-expand")).toBeVisible();
           await expect(expand.locator(".rail-collapse")).toBeHidden();
-          await expand.hover();
-          await expect(logo).toHaveCSS("opacity", "0");
-          await expect(icon).toHaveCSS("opacity", "1");
-          await expect(expand.locator(".rail-collapse")).toBeHidden();
-          expect((await nav.boundingBox())!.y).toBe(top);
           await expand.click();
           await collapse.click();
           await expect(
@@ -337,7 +328,7 @@ test("selects indexed websites and restricts the draft to those designs", async 
   await expect(page.locator("#mashup-name")).toHaveCount(0);
 });
 
-test("collapses the sidebar without flashing the logo or expand icon", async ({
+test("resizes and resets the sidebar while keeping its logo linked to Home", async ({
   page,
   baseURL,
 }) => {
@@ -367,78 +358,50 @@ test("collapses the sidebar without flashing the logo or expand icon", async ({
   ).toBeVisible();
   const toggle = page.locator(".rail-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  const box = (await toggle.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  // Return the pending promise inside an object so evaluateHandle awaits only listener registration.
-  const capture = await page.evaluateHandle(() => {
-    const button = document.querySelector(".rail-toggle")!;
-    return {
-      frame: new Promise<{
-        morphing: boolean;
-        logoOpacity: string;
-        expandOpacity: string;
-        running: number;
-      }>((resolve) => {
-        button.addEventListener(
-          "click",
-          () => {
-            requestAnimationFrame(() => {
-              const logo = button.querySelector("svg:not(.lucide)")!;
-              const expand = button.querySelector(".rail-expand")!;
-              resolve({
-                morphing: document
-                  .querySelector(".dashboard-shell")!
-                  .getAnimations()
-                  .some(
-                    (animation) =>
-                      animation instanceof CSSTransition &&
-                      animation.transitionProperty === "grid-template-columns",
-                  ),
-                logoOpacity: getComputedStyle(logo).opacity,
-                expandOpacity: getComputedStyle(expand).opacity,
-                running:
-                  logo.getAnimations().length + expand.getAnimations().length,
-              });
-            });
-          },
-          { once: true },
-        );
-      }),
-    };
-  });
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  let firstFrame;
-  try {
-    firstFrame = await capture.evaluate(({ frame }) => frame);
-  } finally {
-    await capture.dispose();
-  }
-  expect(firstFrame).toEqual({
-    morphing: true,
-    logoOpacity: "1",
-    expandOpacity: "0",
-    running: 0,
-  });
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        document.documentElement.hasAttribute("data-sidebar-settling"),
-      ),
-    )
-    .toBe(false);
   const sidebar = page.locator(".dashboard-sidebar");
+  const handle = page.getByRole("separator", { name: "Sidebar width" });
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 7, 300);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 67, 300, { steps: 6 });
+  await page.mouse.up();
+  await expect(sidebar).toHaveCSS("width", "300px");
+  await expect(handle).not.toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/dashboard?tab=history");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.reload();
+  await expect(sidebar).toHaveCSS("width", "300px");
+  await handle.dblclick();
   await expect(sidebar).toHaveCSS("width", "72px");
-  await toggle.hover();
-  await expect(toggle.locator(".rail-expand")).toHaveCSS("opacity", "1");
-  await expect(toggle.locator("svg:not(.lucide)")).toHaveCSS("opacity", "0");
-  await toggle.click();
+  await expect(handle).not.toBeFocused();
+  await expect(toggle.locator(".rail-expand")).toBeVisible();
+  await page.locator(".sidebar-brand .wordmark").click();
+  await expect(page).toHaveURL("/app");
+  await expect(sidebar).toHaveCSS("width", "72px");
+  await handle.dblclick();
+  await expect(sidebar).toHaveCSS("width", "300px");
+  await handle.press("ArrowRight");
+  await expect(sidebar).toHaveCSS("width", "308px");
+  await handle.dblclick({ modifiers: ["Shift"] });
+  await expect(sidebar).toHaveCSS("width", "240px");
+  await handle.press("End");
+  await expect(sidebar).toHaveCSS("width", "360px");
+  await handle.press("Home");
+  await expect(sidebar).toHaveCSS("width", "240px");
+  await handle.press("Enter");
+  await expect(handle).toBeFocused();
+  await expect(sidebar).toHaveCSS("width", "72px");
+  await page.keyboard.press("Enter");
+  await expect(sidebar).toHaveCSS("width", "240px");
+  await toggle.press("Enter");
+  await expect(sidebar).toHaveCSS("width", "72px");
+  await toggle.press("Enter");
   await expect(sidebar).toHaveCSS("width", "240px");
   await toggle.click();
+  await expect(toggle).not.toBeFocused();
   await expect(sidebar).toHaveCSS("width", "72px");
-  await page.reload();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".dashboard-sidebar")).toHaveCSS("width", "72px");
-  await expect(toggle.locator("svg:not(.lucide)")).toHaveCSS("opacity", "1");
-  await expect(toggle.locator(".rail-expand")).toHaveCSS("opacity", "0");
-  await expect(toggle.locator(".rail-collapse")).toBeHidden();
+  await sidebar.getByRole("link", { name: "Guides" }).click();
+  await expect(page).toHaveURL("/guides/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Guides");
 });

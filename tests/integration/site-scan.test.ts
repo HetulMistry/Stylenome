@@ -166,7 +166,17 @@ it("maps a site from its sitemap and links and writes its DNA", async () => {
     expect(shots.length).toBeGreaterThanOrEqual(3);
 
     const markdown = renderDna(dna);
+    const reading = dna.decisions?.principles.find(
+      (p) => p.name === "Keep reading size steady",
+    );
+    expect(reading?.evidence).toEqual([
+      "responsive.viewports · 1440px · heading 56px, body 16px",
+      "responsive.viewports · 768px · heading 56px, body 16px",
+      "responsive.viewports · 390px · heading 32px, body 16px",
+    ]);
+    expect(markdown).toContain(reading!.tradeoff);
     for (const heading of [
+      "## Design decisions",
       "## Design philosophy",
       "## Themes",
       "## UX principles",

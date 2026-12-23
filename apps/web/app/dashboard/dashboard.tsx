@@ -6,7 +6,17 @@ import {
   maxSitePages,
   type LibraryItem,
 } from "@stylenome/api-client";
-import { Check, Globe, Layers, Plus, RefreshCw, Search, X } from "lucide-react";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Globe,
+  Layers,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import {
   Suspense,
   useImperativeHandle,
@@ -47,7 +57,8 @@ const loadingDesigns = (
   </p>
 );
 
-export type Tab = "bookmarks" | "history" | "library" | "mashup";
+export type Tab =
+  "home" | "palettes" | "bookmarks" | "history" | "library" | "mashup";
 
 const spectrum = [
   "#3269f5",
@@ -62,12 +73,19 @@ type Preview = (palette: string[]) => void;
 
 const shapes = ["wave", "soundwave", "heart"];
 
-function PaletteRibbon({ ref }: { ref: Ref<Preview> }) {
-  const [ink, setInk] = useState(spectrum);
+function PaletteRibbon({
+  ref,
+  palette = spectrum,
+}: {
+  ref?: Ref<Preview>;
+  palette?: string[];
+}) {
+  const [preview, setPreview] = useState<string[]>();
+  const ink = preview ?? palette;
   const [shape, setShape] = useState(0);
   useImperativeHandle(
     ref,
-    () => (colors) => setInk(colors.length ? colors : spectrum),
+    () => (colors) => setPreview(colors.length ? colors : undefined),
     [],
   );
   return (
@@ -159,6 +177,10 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   const saved = items.filter((item) => item.saved);
   const scans = items.filter((item) => item.kind === "scan").length;
   const description = {
+    home: items.length
+      ? "Continue a design or start a new scan"
+      : "Turn your first scan into a reusable design",
+    palettes: "Select a color to copy its hex value",
     history: `${scans} website scan${scans === 1 ? "" : "s"} · ${items.length - scans} mashup${items.length - scans === 1 ? "" : "s"}`,
     library: `${saved.length} saved design${saved.length === 1 ? "" : "s"}`,
     bookmarks: "Pages to explore on your next scan",
@@ -171,9 +193,18 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
           <h1>{title}</h1>
           <p>{description[tab]}</p>
         </div>
-        <PaletteRibbon ref={ribbon} />
+        {tab !== "home" && (
+          <PaletteRibbon
+            ref={ribbon}
+            palette={
+              items.find((item) => item.palette.length)?.palette ?? spectrum
+            }
+          />
+        )}
         <NewScan ref={scan} />
       </div>
+      {tab === "home" && <Home items={items} />}
+      {tab === "palettes" && <Palettes items={items} preview={preview} />}
       {tab === "bookmarks" && (
         <Bookmarks
           email={email}
@@ -192,6 +223,194 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   );
 }
 
+function HomePalette({ items }: { items: LibraryItem[] }) {
+  const designs = items.filter((item) => item.palette.length);
+  const choices = designs.length
+    ? designs
+    : [
+        { id: "spectrum", name: "Stylenome", palette: spectrum },
+        {
+          id: "fixture",
+          name: "Fixture Studio",
+          palette: ["#18243a", "#294dc4", "#f4f6fb", "#ffffff"],
+        },
+      ];
+  const [selected, setSelected] = useState<string>();
+  const index = Math.max(
+    0,
+    choices.findIndex((item) => item.id === selected),
+  );
+  const design = choices[index]!;
+  const colors = design.palette.slice(0, 6);
+  function step(direction: number) {
+    setSelected(
+      choices[(index + direction + choices.length) % choices.length]!.id,
+    );
+  }
+  return (
+    <section className="home-palette" aria-label="Palette preview">
+      <PaletteRibbon palette={colors} />
+      <div>
+        <div className="palette-controls">
+          <div aria-live="polite">
+            <p>
+              {designs.length ? "Design palette" : "Sample palette"} ·{" "}
+              {index + 1} of {choices.length}
+            </p>
+            <h2>{design.name}</h2>
+          </div>
+          {choices.length > 1 && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Previous palette"
+                onClick={() => step(-1)}
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Next palette"
+                onClick={() => step(1)}
+              >
+                <ChevronRight />
+              </Button>
+            </>
+          )}
+        </div>
+        <div className="palette-chips">
+          {colors.map((hex) => (
+            <div key={hex}>
+              <ColorSwatch role={design.name} hex={hex} />
+              <code>{hex}</code>
+            </div>
+          ))}
+        </div>
+        <p>
+          Select a color to copy
+          {designs.length > 0 && (
+            <a href={"/dashboard/" + design.id}>Open report</a>
+          )}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function Home({ items }: { items: LibraryItem[] }) {
+  const ready = items.find((item) => item.kind === "scan" && item.link);
+  const current = ready ?? items.find(running);
+  const saved = items.some((item) => item.saved);
+  const mixed = items.some((item) => item.kind === "mashup" && item.link);
+  return (
+    <>
+      <HomePalette items={items} />
+      {(!ready || !saved || !mixed) && (
+        <details className="first-design" open={!saved}>
+          <summary>
+            <span>Getting started</span>
+            <small>{[ready, saved, mixed].filter(Boolean).length} of 3</small>
+          </summary>
+          <ol>
+            <li>
+              <span>{ready ? <Check aria-label="Done" /> : "1"}</span>
+              <div>
+                <strong>Scan a website</strong>
+                <p>Choose a page to extract its colors, type and motion.</p>
+              </div>
+              {current ? (
+                <a href={"/dashboard/" + current.id}>
+                  {ready ? "View report" : "View progress"}
+                </a>
+              ) : (
+                <a href="/#sample">View sample report</a>
+              )}
+            </li>
+            <li>
+              <span>{saved ? <Check aria-label="Done" /> : "2"}</span>
+              <div>
+                <strong>Keep a design</strong>
+                <p>Choose Save to library in a finished report.</p>
+              </div>
+              {saved ? (
+                <a href="/dashboard?tab=library">Open library</a>
+              ) : ready ? (
+                <a href={"/dashboard/" + ready.id}>Open report</a>
+              ) : (
+                <a href="/guides/extract-design-tokens/">Read guide</a>
+              )}
+            </li>
+            <li>
+              <span>{mixed ? <Check aria-label="Done" /> : "3"}</span>
+              <div>
+                <strong>Make a mashup</strong>
+                <p>
+                  Combine the palette of one design with the type of another.
+                </p>
+              </div>
+              {items.filter((item) => item.link).length >= 2 ? (
+                <a href="/dashboard?tab=mashup">Open Mashup</a>
+              ) : (
+                ready && <a href="/dashboard?tab=bookmarks">Plan next scan</a>
+              )}
+            </li>
+          </ol>
+        </details>
+      )}
+      {items.length > 0 && (
+        <section className="recent-designs">
+          <h2>Recent designs</h2>
+          {items.slice(0, 5).map((item) => (
+            <a key={item.id} href={"/dashboard/" + item.id}>
+              <strong>{item.name}</strong>
+              <Palette colors={item.palette} />
+              <small>{statusText(item)}</small>
+            </a>
+          ))}
+          <a href="/dashboard?tab=history">All scan history</a>
+        </section>
+      )}
+    </>
+  );
+}
+
+function Palettes({ items, preview }: DesignListProps) {
+  const designs = items.filter((item) => item.palette.length);
+  if (!designs.length)
+    return (
+      <p className="empty">
+        Colors from finished designs will appear here. Start with a new scan.
+      </p>
+    );
+  return (
+    <ul
+      className="palette-index"
+      onPointerLeave={() => preview([])}
+      onBlur={() => preview([])}
+    >
+      {designs.map((item) => (
+        <li
+          key={item.id}
+          onPointerEnter={() => preview(item.palette)}
+          onFocus={() => preview(item.palette)}
+        >
+          <a href={"/dashboard/" + item.id}>{item.name}</a>
+          <div>
+            {item.palette.map((hex) => (
+              <div key={hex}>
+                <ColorSwatch hex={hex} role={item.name} />
+                <code>{hex}</code>
+              </div>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type OpenScan = (button: HTMLButtonElement, url?: string) => void;
 
 function NewScan({ ref }: { ref: Ref<OpenScan> }) {
@@ -202,6 +421,7 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
   const [pages, setPages] = useState(maxSitePages);
   const [fullText, setFullText] = useState(true);
   const [motion, setMotion] = useState(true);
+  const client = useQueryClient();
   const scan = useMutation({
     mutationFn: () => {
       const value = url.trim();
@@ -217,14 +437,18 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
         );
       return api.scanSite(target, pages, fullText, motion);
     },
-    onSuccess: (item) => {
-      window.location.assign(`/dashboard/${item.id}`);
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["library"] });
     },
   });
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!scan.isPending) scan.mutate();
+    if (scan.isPending) return;
+    // Callbacks passed here are skipped if the visitor has left this tab.
+    scan.mutate(undefined, {
+      onSuccess: (item) => window.location.assign(`/dashboard/${item.id}`),
+    });
   }
 
   const open: OpenScan = (button, bookmark) => {
@@ -418,8 +642,8 @@ function History({ items, preview }: DesignListProps) {
       )}
       <ul
         className="history"
-        onPointerLeave={() => preview(spectrum)}
-        onBlur={() => preview(spectrum)}
+        onPointerLeave={() => preview([])}
+        onBlur={() => preview([])}
       >
         {shown.map((item) => (
           <li
@@ -506,8 +730,8 @@ function Saved({ items, preview }: DesignListProps) {
       {noResults}
       <ul
         className="cards"
-        onPointerLeave={() => preview(spectrum)}
-        onBlur={() => preview(spectrum)}
+        onPointerLeave={() => preview([])}
+        onBlur={() => preview([])}
       >
         {shown.map((item) => (
           <li

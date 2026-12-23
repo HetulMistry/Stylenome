@@ -8,6 +8,7 @@ import {
 } from "@stylenome/intelligence";
 export { chroma, contrast } from "@stylenome/intelligence";
 import { median } from "./median.js";
+import { inferDecisions } from "./decisions.js";
 import type { CapturedElement, PageCapture } from "./collect.js";
 import { cssText, resolveVariables, splitCss } from "./css.js";
 import type { CssFacts } from "./css.js";
@@ -868,8 +869,12 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
   const colors = colorRolesFrom(elements);
   const variables = rootVariables(input.pages, input.css);
   const states = interactionStates(elements, input.css, variables.all);
+  const layout = spacing(elements, first.width);
+  const surfaces = shape(elements);
+  const viewports = viewportFacts(home.captures);
   return siteDnaSchema.parse({
     schemaVersion: "1",
+    decisions: inferDecisions(input.pages, colors, layout, surfaces, viewports),
     sourceUrl: input.sourceUrl,
     title: sanitize(first.title, 120) || new URL(input.sourceUrl).hostname,
     description: sanitize(first.description, 240),
@@ -898,8 +903,8 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
         .map(({ item }) => item.fontWeight)
         .sort((a, b) => a - b),
     },
-    spacing: spacing(elements, first.width),
-    shape: shape(elements),
+    spacing: layout,
+    shape: surfaces,
     components: {
       components: groupComponents(elements, colors),
       states,
@@ -925,7 +930,7 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
       breakpoints: input.css.breakpoints,
       fluidType: input.css.fluidType,
       containerQueries: input.css.containerQueries,
-      viewports: viewportFacts(home.captures),
+      viewports,
     },
     voice: voice(desktop),
     accessibility: accessibility(
