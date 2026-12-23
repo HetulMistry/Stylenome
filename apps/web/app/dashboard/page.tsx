@@ -106,7 +106,10 @@ function Workspace({ requested }: { requested: string | undefined }) {
             title={toggleLabel}
             aria-expanded={!collapsed}
             aria-controls="workspace-nav"
-            onClick={toggleSidebar}
+            onClick={(event) => {
+              if (event.detail > 0) event.currentTarget.blur();
+              toggleSidebar();
+            }}
           >
             <PanelLeftOpen className="rail-expand" aria-hidden />
             <PanelLeftClose className="rail-collapse" aria-hidden />
@@ -210,6 +213,7 @@ function Workspace({ requested }: { requested: string | undefined }) {
         onLostPointerCapture={(event) => {
           const start = drag.current;
           drag.current = null;
+          if (start) event.currentTarget.blur();
           if (start && event.currentTarget.hasAttribute("data-dragging")) {
             event.currentTarget.removeAttribute("data-dragging");
             resize(width, collapsed);
