@@ -12,3 +12,7 @@
 10. Optional local AI for interpretation and recommendations.
 11. Scheduled scans, full version history, visual regression, and governed overrides. Token drift between two saved scans exists.
 12. Add optional GitHub Sponsors links to the public header and footer once the project can accept sponsorships.
+
+## Advanced interactive capture
+
+Future work will explore Three.js, WebGL and canvas experiences driven by scrolling, pointer movement or gestures. Start with a controlled local fixture that combines HTML controls with a rendered scene. Verify that a bounded replay can reproduce the same interaction at several viewport sizes and distinguish frame observations from DOM measurements. Keep Chromium sandboxing, network isolation, time limits and local storage in place. Report partial coverage when a scene cannot be observed reliably.

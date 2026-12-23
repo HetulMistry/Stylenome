@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="A spectrum of bouncing balls traces a motion sequence above a keyframe timeline">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#0f1116"/><stop offset="1" stop-color="#141720"/>
+    </linearGradient>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1" fill="#383f52"/>
+    </pattern>
+    <linearGradient id="spectrum">
+      <stop offset="0%" stop-color="#7095ff"/>
+    <stop offset="17%" stop-color="#704bff"/>
+    <stop offset="33%" stop-color="#983afa"/>
+    <stop offset="50%" stop-color="#cd38da"/>
+    <stop offset="67%" stop-color="#ee397e"/>
+    <stop offset="83%" stop-color="#ff6034"/>
+    <stop offset="100%" stop-color="#ff9f30"/>
+    </linearGradient>
+    <radialGradient id="ball" cx=".32" cy=".24" r=".78">
+      <stop stop-color="white" stop-opacity=".7"/><stop offset=".45" stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="#170532" stop-opacity=".42"/>
+    </radialGradient>
+  </defs>
+  <rect x="1" y="1" width="1198" height="218" rx="16" fill="url(#bg)" stroke="#384057"/>
+  <rect x="1" y="1" width="1198" height="218" rx="16" fill="url(#grid)" stroke="none"/>
+  <rect opacity=".055" x="1" y="1" width="1198" height="218" rx="16" fill="url(#spectrum)" stroke="none"/>
+  <path d="M103 144Q268-62 433 144Q558-30 683 144Q778 14 873 144Q941 54 1009 144Q1054 89 1099 144" stroke="url(#spectrum)" stroke-width="3" stroke-dasharray="5 6" fill="none"/>
+    <g opacity="1"><circle cx="103" cy="144" r="17" fill="#7095ff"/><circle cx="103" cy="144" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="169" cy="78" r="17" fill="#7095ff"/><circle cx="169" cy="78" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="235" cy="45" r="17" fill="#7095ff"/><circle cx="235" cy="45" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="301" cy="45" r="17" fill="#704bff"/><circle cx="301" cy="45" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="367" cy="78" r="17" fill="#704bff"/><circle cx="367" cy="78" r="17" fill="url(#ball)"/></g>
+    <g opacity="1"><circle cx="433" cy="144" r="17" fill="#704bff"/><circle cx="433" cy="144" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="516" cy="67" r="17" fill="#704bff"/><circle cx="516" cy="67" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="600" cy="67" r="17" fill="#983afa"/><circle cx="600" cy="67" r="17" fill="url(#ball)"/></g>
+    <g opacity="1"><circle cx="683" cy="144" r="17" fill="#983afa"/><circle cx="683" cy="144" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="746" cy="86" r="17" fill="#983afa"/><circle cx="746" cy="86" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="810" cy="86" r="17" fill="#cd38da"/><circle cx="810" cy="86" r="17" fill="url(#ball)"/></g>
+    <g opacity="1"><circle cx="873" cy="144" r="17" fill="#cd38da"/><circle cx="873" cy="144" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="941" cy="99" r="17" fill="#ee397e"/><circle cx="941" cy="99" r="17" fill="url(#ball)"/></g>
+    <g opacity="1"><circle cx="1009" cy="144" r="17" fill="#ee397e"/><circle cx="1009" cy="144" r="17" fill="url(#ball)"/></g>
+    <g opacity="0.55"><circle cx="1054" cy="117" r="17" fill="#ff6034"/><circle cx="1054" cy="117" r="17" fill="url(#ball)"/></g>
+    <circle cx="1099" cy="144" r="17" fill="#ff9f30"/><circle cx="1099" cy="144" r="17" fill="url(#ball)"/>
+    <g transform="translate(957 137)">
+      <path fill="#f5f6fa" d="M0 0h3v3h3v3h9V3h3V0h3v15H0zM3 15h15v6h3v-3h3v-6h3v9h-3v3H3z"/>
+      <path fill="#202638" d="M4 8h3v4H4zm10 0h3v4h-3z"/>
+    </g>
+    <rect x="71" y="166" width="1058" height="36" rx="10" fill="#202638" stroke="#384057"/>
+    <path d="M120 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M140 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M160 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M180 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M200 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M220 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M240 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M260 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M280 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M300 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M320 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M340 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M360 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M380 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M400 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M420 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M440 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M460 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M480 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M500 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M520 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M540 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M560 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M580 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M600 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M620 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M640 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M660 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M680 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M700 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M720 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M740 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M760 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M780 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M800 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M820 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M840 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M860 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M880 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M900 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M920 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M940 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M960 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M980 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M1000 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M1020 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M1040 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M1060 180v7" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M1080 180v12" fill="none" stroke="#384057" stroke-width="2"/>
+    <path d="M86 176v16l13-8z" fill="#f5f6fa"/>
+    <rect x="120" y="183" width="979" height="3" rx="1" fill="url(#spectrum)" stroke="none"/>
+    <path d="M433 175l9 9-9 9-9-9z" fill="#983afa"/>
+    <path d="M683 175l9 9-9 9-9-9z" fill="#cd38da"/>
+    <path d="M873 175l9 9-9 9-9-9z" fill="#ee397e"/>
+    <path d="M1009 175l9 9-9 9-9-9z" fill="#ff6034"/>
+    <path d="M1099 175l9 9-9 9-9-9z" fill="#ff9f30"/>
+</svg>
