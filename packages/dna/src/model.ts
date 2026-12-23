@@ -220,8 +220,30 @@ export const constructionSchema = z
   })
   .strict();
 
-export const siteDnaSchema = z.object({
+const decisionsSchema = z
+  .object({
+    version: z.literal(1),
+    principles: z
+      .array(
+        z.object({
+          name: z.string(),
+          trigger: z.string(),
+          decision: z.string(),
+          reason: z.string(),
+          tradeoff: z.string(),
+          evidence: z.array(z.string()).min(1),
+        }),
+      )
+      .min(1)
+      .max(4),
+  })
+  .optional();
+
+const storedDnaSchema = z.object({
   schemaVersion: z.literal("1"),
+  decisions: decisionsSchema,
+  /** Earlier saved scans used this field for the same evidence. */
+  taste: decisionsSchema,
   construction: constructionSchema
     .extend({
       version: z.literal(1),
@@ -271,6 +293,10 @@ export const siteDnaSchema = z.object({
   brand: z.object({ assets: z.array(brandAssetSchema).max(40) }).optional(),
   /** Set on mashups: which scan each part came from. */
   provenance: record.nullable(),
+});
+export const siteDnaSchema = storedDnaSchema.transform(({ taste, ...dna }) => {
+  if (taste && !dna.decisions) dna.decisions = taste;
+  return dna;
 });
 export type SiteDna = z.infer<typeof siteDnaSchema>;
 
