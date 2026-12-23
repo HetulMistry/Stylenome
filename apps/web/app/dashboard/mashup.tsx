@@ -171,10 +171,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
   const create = useMutation({
     mutationFn: () =>
       api.createMashup({ ...draft, name: draft.name.trim() || "New mashup" }),
-    onSuccess: async (item) => {
-      await client.invalidateQueries({ queryKey: ["library"] });
-      window.location.assign(`/dashboard/${item.id}`);
-    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["library"] }),
   });
 
   const busy = ai.isPending || create.isPending;
@@ -424,7 +421,13 @@ function Editor({ items }: { items: LibraryItem[] }) {
               !!preview.error ||
               preview.isFetching
             }
-            onClick={() => create.mutate()}
+            onClick={() =>
+              // Callbacks passed here are skipped if the visitor has left this tab.
+              create.mutate(undefined, {
+                onSuccess: (item) =>
+                  window.location.assign(`/dashboard/${item.id}`),
+              })
+            }
           >
             {create.isPending ? "Saving…" : "Create mashup"}
           </Button>

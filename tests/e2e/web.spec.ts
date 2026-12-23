@@ -210,6 +210,17 @@ test("sign in, explore the first scan and revisit extracted colors", async ({
   await expect(page).toHaveURL("/app");
   const steps = page.getByText("Getting started");
   await expect(steps).toBeVisible();
+  const preview = page.getByRole("region", { name: "Palette preview" });
+  await preview.getByRole("button", { name: "Next palette" }).press("Enter");
+  await expect(preview.getByRole("heading")).toHaveText("Fixture Studio");
+  await preview
+    .getByRole("button", { name: /Change palette shape/ })
+    .press("Space");
+  await expect(
+    preview.getByRole("button", { name: /soundwave/ }),
+  ).toBeVisible();
+  await preview.getByRole("button", { name: "Previous palette" }).click();
+  await expect(preview.getByRole("heading")).toHaveText("Stylenome");
   await steps.click();
   await expect(page.getByText("View sample report")).toBeHidden();
   await steps.click();
@@ -220,12 +231,31 @@ test("sign in, explore the first scan and revisit extracted colors", async ({
   scanned = true;
   await page.reload();
   await expect(page.getByText("Recent designs")).toBeVisible();
+  await expect(preview.getByRole("heading")).toHaveText("Studio");
+  await expect(
+    preview.getByRole("link", { name: "Open report" }),
+  ).toHaveAttribute("href", "/dashboard/one");
+  const sidebar = await page.locator(".dashboard-sidebar").elementHandle();
   await page.getByRole("link", { name: "Palettes" }).click();
+  await expect(page).toHaveURL("/dashboard?tab=palettes");
+  await page.goBack();
+  await expect(preview).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Palettes" })).toBeVisible();
+  expect(await sidebar!.evaluate((node) => node.isConnected)).toBe(true);
   await context.grantPermissions(["clipboard-write", "clipboard-read"]);
   await page.getByRole("button", { name: "Copy Studio #294dc4" }).click();
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe("#294dc4");
+  await page.setViewportSize({ width: 375, height: 812 });
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  await menu.click();
+  await page.getByRole("link", { name: "Home", exact: true }).press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("main")).toBeFocused();
+  await preview.getByRole("button", { name: "Copy Studio #294dc4" }).click();
+  await expect(preview.getByRole("status")).toHaveText("Copied");
   fixtureOnly = true;
   await page.goto("/app");
   await expect(page.getByText("Scan the bundled fixture")).toBeVisible();
@@ -440,6 +470,103 @@ test("a library card opens actions for its design", async ({ page }) => {
   await expect
     .poll(() => changes)
     .toContainEqual(["/api/v1/library/one/delete", null]);
+});
+
+test("a late scan or mashup reply opens the design only on its own tab", async ({
+  page,
+}) => {
+  const design = (id: string) => ({
+    id,
+    kind: "scan",
+    name: id,
+    url: "https://example.com/",
+    status: "completed",
+    progress: null,
+    failure: null,
+    saved: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    palette: ["#294dc4"],
+    font: "Arial",
+    link: "fixture",
+    thumbnail: null,
+  });
+  const preview = {
+    version: 1,
+    colors: { text: "#111111", background: "#ffffff", accent: "#294dc4" },
+    dark: null,
+    heading: "Arial",
+    body: "Arial",
+    size: 48,
+    mobileSize: 32,
+    weight: 600,
+    gap: 16,
+    radius: 8,
+    cardRadius: 8,
+    depth: "flat",
+    duration: 200,
+    components: [],
+    breakpoints: [],
+    casing: "sentence",
+    person: "you",
+    warnings: [],
+  };
+  const items = [design("one"), design("two")];
+  let reply = () => {};
+  let held = Promise.resolve();
+  const hold = () => {
+    held = new Promise((resolve) => (reply = resolve));
+  };
+  await page.route("http://127.0.0.1:4000/api/v1/**", async (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const headers = {
+      "access-control-allow-origin": new URL(page.url()).origin,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": "content-type",
+    };
+    if (pathname.endsWith("/suggest"))
+      return route.fulfill({ headers, status: 500, json: {} });
+    let json: unknown = items;
+    if (pathname.endsWith("/session"))
+      json = { email: "a@example.test", name: "A", devLogin: null };
+    else if (pathname.endsWith("/sources"))
+      json = Object.fromEntries(items.map(({ id }) => [id, preview]));
+    else if (request.method() === "POST") {
+      await held;
+      json = design("new-" + items.length);
+      items.push(json as (typeof items)[number]);
+    }
+    await route.fulfill({ headers, json });
+  });
+  const startScan = async () => {
+    await page.getByRole("button", { name: "New scan" }).click();
+    await page.getByLabel("Website address").fill("example.com");
+    const sent = page.waitForRequest(/\/library\/scans$/);
+    await page.keyboard.press("Enter");
+    await sent;
+  };
+
+  await page.goto("/dashboard?tab=library");
+  hold();
+  await startScan();
+  await page.getByRole("button", { name: "Close scan form" }).click();
+  await page.getByRole("link", { name: "Scan history" }).click();
+  reply();
+  await expect(page.getByRole("link", { name: "new-2" })).toBeVisible();
+  await expect(page).toHaveURL("/dashboard?tab=history");
+
+  await page.getByRole("link", { name: "Mashup", exact: true }).click();
+  hold();
+  const sent = page.waitForRequest(/\/library\/mashups$/);
+  await page.getByRole("button", { name: "Create mashup" }).click();
+  await sent;
+  await page.getByRole("link", { name: "Scan history" }).click();
+  reply();
+  await expect(page.getByRole("link", { name: "new-3" })).toBeVisible();
+  await expect(page).toHaveURL("/dashboard?tab=history");
+
+  await startScan();
+  await expect(page).toHaveURL("/dashboard/new-4");
 });
 
 for (const width of [375, 1280]) {

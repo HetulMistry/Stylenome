@@ -3900,6 +3900,7 @@ input[type="range"] {
   min-width: 0;
 }
 
+.home-palette,
 .first-design,
 .recent-designs,
 .palette-index li {
@@ -3910,9 +3911,101 @@ input[type="range"] {
   margin-top: 24px;
   box-shadow: var(--desk-shadow);
 }
-.first-design .sample-link .strip {
-  margin-bottom: 8px;
-  height: 20px;
+.home-palette {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  padding: 0;
+  overflow: hidden;
+}
+.home-palette .palette-ribbon {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 0;
+  border-radius: 0;
+  outline-offset: -4px;
+  padding: 20px;
+  background: radial-gradient(var(--color-line) 1px, transparent 1px) center /
+    16px 16px var(--color-subtle);
+}
+.home-palette > div {
+  container-type: inline-size;
+  min-width: 0;
+  padding: clamp(20px, 2.4vw, 32px);
+}
+.palette-controls,
+.home-palette p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.palette-controls > div {
+  margin-right: auto;
+  min-width: 0;
+}
+.palette-controls button {
+  width: 36px;
+  padding: 0;
+}
+.palette-controls svg {
+  width: 16px;
+}
+.home-palette p {
+  font-size: 14px;
+  color: var(--color-muted);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.home-palette a {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+.home-palette a:hover {
+  text-decoration: underline;
+}
+.palette-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 12px 4px;
+  margin: 20px 0 16px;
+}
+.palette-chips .color-swatch {
+  width: 100%;
+  height: 64px;
+  border: 1px solid var(--color-hairline);
+  border-radius: 8px;
+}
+.palette-chips code {
+  display: block;
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.home-palette h2 {
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 550;
+  letter-spacing: -0.03em;
+}
+@media (max-width: 760px) {
+  .home-palette {
+    grid-template-columns: 1fr;
+  }
+  .home-palette .palette-ribbon svg {
+    max-width: 320px;
+  }
+}
+@container (max-width: 367px) {
+  .palette-chips:has(> :nth-child(5)) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@container (max-width: 243px) {
+  .palette-chips:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .first-design summary {
   cursor: pointer;

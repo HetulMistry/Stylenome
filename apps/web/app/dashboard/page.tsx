@@ -11,7 +11,7 @@ import {
   PanelLeftOpen,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Providers } from "../providers";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { Button } from "../ui/button";
@@ -43,10 +43,12 @@ export default function DashboardPage({
 
 function Workspace({ requested }: { requested: string | undefined }) {
   const fixture = useSession().data?.fixtureOnly;
-  const [tab, title] = tabs.find(([key]) => key === requested) ?? tabs[1];
+  const [route, setRoute] = useState({ requested, search: "" });
+  const [tab, title] = tabs.find(([key]) => key === route.requested) ?? tabs[1];
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
+  const main = useRef<HTMLElement>(null);
   const [width, setWidth] = useState(240);
   const drag = useRef<{ x: number; width: number; collapsed: boolean } | null>(
     null,
@@ -56,6 +58,52 @@ function Workspace({ requested }: { requested: string | undefined }) {
     setCollapsed(root.hasAttribute("data-sidebar-collapsed"));
     setWidth(parseInt(root.style.getPropertyValue("--expanded-width")) || 240);
   }, []);
+
+  function showLocation() {
+    const params = new URLSearchParams(location.search).getAll("tab");
+    setRoute({
+      requested:
+        location.pathname === "/app"
+          ? "home"
+          : params.length === 1
+            ? params[0]
+            : undefined,
+      search: location.search,
+    });
+    setOpen(false);
+    main.current?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    window.addEventListener("popstate", showLocation);
+    return () => window.removeEventListener("popstate", showLocation);
+  }, []);
+
+  function navigate(event: MouseEvent<HTMLDivElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const link = (event.target as Element).closest("a");
+    if (
+      !link ||
+      link.target ||
+      link.hasAttribute("download") ||
+      link.origin !== location.origin ||
+      link.hash ||
+      !["/app", "/dashboard"].includes(link.pathname)
+    )
+      return;
+    event.preventDefault();
+    if (location.href !== link.href) history.pushState(null, "", link.href);
+    showLocation();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   function resize(next: number, fold = false, save = true) {
     const size = Math.max(232, Math.min(360, next));
@@ -80,7 +128,7 @@ function Workspace({ requested }: { requested: string | undefined }) {
   }
   const toggleLabel = collapsed ? "Expand sidebar" : "Collapse sidebar";
   return (
-    <div className="dashboard-shell">
+    <div className="dashboard-shell" onClick={navigate}>
       <aside
         className="dashboard-sidebar"
         data-open={open}
@@ -224,8 +272,17 @@ function Workspace({ requested }: { requested: string | undefined }) {
             resize(drag.current.width, drag.current.collapsed, false);
         }}
       />
-      <main className="scan dashboard-content">
-        <Dashboard tab={tab} title={title} />
+      <main
+        className="scan dashboard-content"
+        ref={main}
+        tabIndex={-1}
+        aria-label={title}
+      >
+        <Dashboard
+          key={tab === "mashup" ? route.search : tab}
+          tab={tab}
+          title={title}
+        />
       </main>
     </div>
   );
