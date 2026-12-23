@@ -38,6 +38,10 @@ test("hero labels inspect their sample values and the export follows the palette
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  // A label only scrolls to the report until its island is ready.
+  await expect(page.locator("astro-island:has(.spectrum)")).not.toHaveAttribute(
+    "ssr",
+  );
   for (const [label, rule] of [
     ["Arial", "body { font-family: Arial, sans-serif; }"],
     ["16px", "body { font-size: 16px; }"],
@@ -113,6 +117,119 @@ test("offers manual copying when clipboard access is denied", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "#18243A" }).click();
   await expect(page.getByRole("status")).toBeEmpty();
+});
+
+test("signup requires acceptance and keeps form details while reading policies", async ({
+  page,
+}) => {
+  let registrations = 0;
+  await page.route("**/auth/*", (route) => {
+    const register = route.request().url().endsWith("/register");
+    if (register && route.request().method() === "POST") registrations++;
+    return route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      },
+      json: register ? { ok: true } : {},
+    });
+  });
+  await page.goto("/signup");
+  await page.getByLabel("Name", { exact: true }).fill("Test User");
+  await page.getByLabel("Email").fill("user@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("example-password");
+  const accept = page.getByRole("checkbox", { name: /I accept the Terms/ });
+  const create = page.getByRole("button", { name: "Create account" });
+  await expect(accept).not.toBeChecked();
+  await create.click();
+  await expect(accept).toBeFocused();
+  expect(registrations).toBe(0);
+
+  for (const name of ["Terms and conditions", "Privacy policy"]) {
+    const opened = page.waitForEvent("popup");
+    await page.getByRole("link", { name }).click();
+    const policy = await opened;
+    await expect(policy.getByRole("heading", { level: 1 })).toHaveText(name);
+    await policy.close();
+  }
+  await expect(accept).not.toBeChecked();
+  await accept.press("Space");
+  await create.click();
+  await expect.poll(() => registrations).toBe(1);
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("sign in, explore the first scan and revisit extracted colors", async ({
+  page,
+  baseURL,
+  context,
+}) => {
+  let loggedIn = false;
+  let scanned = false;
+  let fixtureOnly = false;
+  await page.route("**/api/v1/**", (route) => {
+    const req = route.request();
+    const headers = {
+      "Access-Control-Allow-Origin": baseURL!,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Headers": "content-type",
+    };
+    if (req.method() === "OPTIONS")
+      return route.fulfill({ headers, status: 204 });
+    if (req.url().endsWith("/login")) loggedIn = true;
+    const json = req.url().endsWith("/library")
+      ? scanned
+        ? [
+            {
+              name: "Studio",
+              id: "one",
+              kind: "scan",
+              link: "fixture",
+              palette: ["#294dc4"],
+              status: "completed",
+            },
+          ]
+        : []
+      : { email: loggedIn ? "test@example.test" : null, fixtureOnly };
+    return route.fulfill({ headers, json });
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/app");
+  await expect(page).toHaveURL("/login");
+  await page.getByLabel("Email").fill("test@example.test");
+  const shuffle = page.getByRole("button", { name: /Shuffle type/ });
+  for (const name of ["Persimmon", "Evergreen", "Out of ink", "Ultramarine"]) {
+    await shuffle.press("Enter");
+    await expect(shuffle).toContainText(name);
+  }
+  await expect(page.getByLabel("Email")).toHaveValue("test@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("fixture-user");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL("/app");
+  const steps = page.getByText("Getting started");
+  await expect(steps).toBeVisible();
+  await steps.click();
+  await expect(page.getByText("View sample report")).toBeHidden();
+  await steps.click();
+  await expect(page.getByText("View sample report")).toBeVisible();
+  await page.getByRole("button", { name: "New scan" }).click();
+  await expect(page.getByLabel("Website address")).toBeFocused();
+  await page.keyboard.press("Escape");
+  scanned = true;
+  await page.reload();
+  await expect(page.getByText("Recent designs")).toBeVisible();
+  await page.getByRole("link", { name: "Palettes" }).click();
+  await context.grantPermissions(["clipboard-write", "clipboard-read"]);
+  await page.getByRole("button", { name: "Copy Studio #294dc4" }).click();
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe("#294dc4");
+  fixtureOnly = true;
+  await page.goto("/app");
+  await expect(page.getByText("Scan the bundled fixture")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Palettes" })).toHaveCount(0);
 });
 
 test("the header and feature grid fit narrow screens", async ({ page }) => {
@@ -241,7 +358,7 @@ test("a library card opens actions for its design", async ({ page }) => {
     await route.fulfill({ headers, json });
   });
   await page.goto("/");
-  await expect(page.locator(".account")).toHaveAttribute("href", "/dashboard");
+  await expect(page.locator(".account")).toHaveAttribute("href", "/app");
   await page.goto("/dashboard?tab=library");
   await page.getByRole("button", { name: "New scan" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
