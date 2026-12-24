@@ -18,12 +18,14 @@ stack() {
 }
 activate() {
   stack "$1" up -d --build --wait --wait-timeout 240 &&
-    curl -fsS --max-time 10 http://127.0.0.1:8080/ready >/dev/null &&
-    curl -fsS --max-time 10 http://127.0.0.1:8080/ >/dev/null &&
-    curl -fsS --max-time 10 http://127.0.0.1:8080/api/v1/auth/session >/dev/null
+    bash "$release/infrastructure/deploy/check.sh"
 }
 stack "$release" config --quiet
-if ! activate "$release"; then
+if activate "$release" &&
+  ln -sfnT "$release" "$base/current.next" &&
+  mv -Tf "$base/current.next" "$base/current"; then
+  echo "Activated $release"
+else
   stack "$release" ps || true
   if [[ -f "$previous/compose.vps.yml" && "$previous" != "$release" ]]; then
     echo 'Rebuilding previous application release. Database migrations are retained.' >&2
@@ -31,5 +33,3 @@ if ! activate "$release"; then
   fi
   exit 1
 fi
-ln -sfn "$release" "$base/current.next"
-mv -Tf "$base/current.next" "$base/current"

@@ -1,6 +1,6 @@
 # Private VPS releases
 
-This setup runs one operator on a Linux VPS with Docker Compose v2, Bash, flock, curl and SSH. The worker accepts only the bundled fixture. [CI](../../.github/workflows/ci.yml) checks [worker network isolation](isolation.md). Choose a commit that passed CI for manual deployment. The API reads artifacts from a read-only volume. PostgreSQL and pg-boss own scan state and job delivery.
+This setup runs one operator on a Linux VPS with Docker Compose with [`!reset` support](https://docs.docker.com/reference/compose-file/merge/#reset-value), Bash, flock, curl and SSH. The worker accepts only the bundled fixture. [CI](../../.github/workflows/ci.yml) checks [worker network isolation](isolation.md). Choose a commit that passed CI for manual deployment. The API reads artifacts from a read-only volume. PostgreSQL and pg-boss own scan state and job delivery.
 
 ## Share a VPS with other projects
 
@@ -9,23 +9,22 @@ The [base stack](../../compose.yml) and [VPS override](../../compose.vps.yml) co
 | Service                      | Host access                                                     | State                                                                        |
 | ---------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Nginx gateway                | Loopback 8080 for the operator and 8081 for the limited preview | Read-only [routing configuration](../../infrastructure/nginx/stylenome.conf) |
-| Astro web and Fastify API    | Loopback 3000 and 4000 respectively                             | API writes the auth volume and reads artifacts                               |
+| Astro web and Fastify API    | Internal ports 3000 and 4000 via Nginx                          | API writes the auth volume and reads artifacts                               |
 | Worker                       | Internal backend network only                                   | Writes artifacts with sandboxed Chromium                                     |
 | PostgreSQL and migration job | Internal backend network only                                   | PostgreSQL volume holds scan records and pg-boss jobs                        |
 
 **One public reverse proxy is enough.** Keep the bundled Nginx gateway private. For other projects with public domains, choose either a shared Nginx instance or [Caddy with automatic HTTPS](https://caddyserver.com/docs/automatic-https) to own ports 80 and 443. A private-only VPS needs neither public listener. Never route a public hostname to Stylenome's operator ports. Port 8081 is reserved for the [temporary authenticated preview](#optional-landing-preview).
 
-- Give each project its own [Compose project name and networks](https://docs.docker.com/compose/how-tos/networking/), credentials, volumes and backup location. Reserve unique host ports. Another project's `3000` inside its container is fine if the host mapping differs.
+- Give each project its own [Compose project name and networks](https://docs.docker.com/compose/how-tos/networking/), credentials, volumes and backup location. Reserve loopback ports 8080 and 8081. Base Compose and the first alpha also publish 3000 and 4000 on loopback. Keep those available if you need to roll back to that version.
 - Keep public proxies off Stylenome's networks. [Loopback bindings](https://docs.docker.com/engine/network/port-publishing/) still allow local processes to connect. Keep Docker current, restrict shell and Docker access, and use a separate host for untrusted workloads.
 - Start with one worker. Its limits are 2 CPUs, 2 GiB of memory and 256 processes. Measure a scan while the other projects are busy. Leave capacity for PostgreSQL, image builds and growing artifacts. A host failure affects every project.
 
-Inspect the deployment from the active release directory after activation. The first command lists published ports. The preview check should print `404`.
+Inspect the deployment from the active release directory after activation. The first command lists published ports. The [gateway checks](../../infrastructure/deploy/check.sh) require HTTP 200 for readiness, the web page, the session endpoint and the preview page. An anonymous project request must return 401. Both the session and project endpoints must return 404 on the preview port. Redirects fail the check.
 
 ```bash
 cd ~/stylenome/current
 docker compose -p stylenome --env-file "$HOME/stylenome/.env" -f compose.yml -f compose.vps.yml ps
-curl -fsS http://127.0.0.1:8080/ready
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/api/v1/auth/session
+bash infrastructure/deploy/check.sh
 ```
 
 ## Start locally
@@ -66,6 +65,10 @@ Connect through the SSH tunnel above, claim the account and run a fixture scan. 
 2. Create a protected GitHub environment named `production` for main. Add `VPS_USER`, `VPS_HOST`, `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS` as environment secrets. Use a dedicated deploy key and the SSH host key verified through the VPS console. The workflow uses port 22.
 3. Set repository variable `DEPLOY_VPS=true`. A push to main must pass the checks and Compose smoke test before deployment. Pull requests cannot run the deployment job. Disable delivery by removing the variable.
 4. The workflow archives the tested revision and builds on the host. Each release uses the same named volumes and project name. Only successful releases replace `~/stylenome/current`. Service replacement can cause downtime. For manual rollback run `bash ~/stylenome/releases/RELEASE_ID/infrastructure/deploy/release.sh` with the previous release ID. Keep the last working release and its backup. Rollback rebuilds application images and leaves migrations in place. Use backward-compatible migrations. Restore a backup separately if data recovery is required.
+
+The release script runs the gateway checks before switching `current`. If startup, a probe or the symlink update fails, it attempts to reactivate the previous release and reports failure even if recovery succeeds. The first installation has no fallback. Inspect the failing release's Compose logs before retrying. Releases predating the gateway script, including `v0.1.0-alpha.1`, use their original checks.
+
+Run `bash tests/deployment/release.sh` from the repository root on Linux to exercise promotion and rollback with simulated Docker and HTTP responses in a temporary home. CI also runs the probes against the live test stack.
 
 ## Delivery and operations plan
 

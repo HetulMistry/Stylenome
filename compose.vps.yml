@@ -1,8 +1,10 @@
 services:
   api:
+    ports: !reset []
     environment:
       STYLENOME_WEB_ORIGIN: http://127.0.0.1:8080
   web:
+    ports: !reset []
     build:
       args:
         PUBLIC_STYLENOME_API_URL: http://127.0.0.1:8080
