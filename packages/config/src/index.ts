@@ -7,14 +7,25 @@ const environment = z.object({
   STYLENOME_WEB_ORIGIN: z
     .url({ protocol: /^https?$/ })
     .default("http://127.0.0.1:3000"),
+  /** Runs public scans in a container of its own. */
+  STYLENOME_SCANNER_URL: z
+    .union([z.literal(""), z.url({ protocol: /^http$/ })])
+    .optional(),
+  /** Set when every request comes through the bundled Nginx gateway. */
+  STYLENOME_TRUST_PROXY: z.enum(["", "0", "1"]).optional(),
   STORAGE_ROOT: z.string().min(1).default("./data"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
+  WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).optional(),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),
 });
 const connection = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+});
+const optionalConnections = z.object({
+  MONGODB_URL: z.url({ protocol: /^mongodb(?:\+srv)?$/ }).optional(),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
 });
 
 export function loadConfig(env = process.env, root = "../..") {
@@ -27,4 +38,12 @@ export function loadConfig(env = process.env, root = "../..") {
 
 export function databaseUrl(env = process.env): string {
   return connection.parse(env).DATABASE_URL;
+}
+
+/** MongoDB turns on database storage in local mode. Redis shares counts. */
+export function optionalUrls(env = process.env) {
+  return optionalConnections.parse({
+    MONGODB_URL: env.MONGODB_URL || undefined,
+    REDIS_URL: env.REDIS_URL || undefined,
+  });
 }
