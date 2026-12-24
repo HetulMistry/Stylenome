@@ -11,25 +11,27 @@
     "dev": "node --env-file-if-exists=../../.env dist/index.js"
   },
   "dependencies": {
-    "fastify": "^5.7.0",
     "@fastify/cors": "^11.0.0",
     "@fastify/rate-limit": "^10.3.0",
     "@fastify/swagger": "^9.6.0",
-    "zod": "^4.1.0",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@stylenome/ai": "workspace:*",
     "@stylenome/config": "workspace:*",
     "@stylenome/contracts": "workspace:*",
     "@stylenome/core": "workspace:*",
     "@stylenome/crawler": "workspace:*",
     "@stylenome/database": "workspace:*",
-    "@stylenome/queue": "workspace:*",
+    "@stylenome/dna": "workspace:*",
     "@stylenome/errors": "workspace:*",
     "@stylenome/logger": "workspace:*",
+    "@stylenome/mcp": "workspace:*",
+    "@stylenome/queue": "workspace:*",
     "@stylenome/security": "workspace:*",
     "@stylenome/storage": "workspace:*",
-    "@stylenome/dna": "workspace:*",
-    "@stylenome/ai": "workspace:*",
-    "@stylenome/mcp": "workspace:*",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "jose": "^6.3.1"
+    "fastify": "^5.7.0",
+    "ioredis": "^6.2.0",
+    "jose": "^6.3.1",
+    "mongodb": "^8.0.0",
+    "zod": "^4.1.0"
   }
 }

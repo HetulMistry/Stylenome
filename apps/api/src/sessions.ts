@@ -1,9 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
-import { writeFileAtomic } from "@stylenome/storage";
+import type { ActiveSession } from "@stylenome/contracts";
+import { DomainError } from "@stylenome/errors";
+import type { AccountStore } from "./store.js";
 
 const issuer = "stylenome-api";
 const audience = "stylenome-web";
@@ -24,8 +24,10 @@ const schema = z.object({
 });
 type Entry = z.infer<typeof schema>["sessions"][number];
 const now = () => Math.floor(Date.now() / 1000);
+// Use a stable public identifier without returning the stored token digest.
+const sessionId = (entry: Entry) => digest("session:" + entry.hash);
 
-function tokenFrom(cookie = "") {
+export function tokenFrom(cookie = "") {
   return cookie
     .split(";")
     .map((part) => part.trim())
@@ -33,40 +35,37 @@ function tokenFrom(cookie = "") {
     ?.slice(cookieName.length + 1);
 }
 
-/** One API writer per storage root. Publish changes only after the atomic rename. */
+/** One API writer per store. Publish changes only after they are saved. */
 export class Sessions {
   private writing: Promise<void> = Promise.resolve();
   private constructor(
-    private readonly path: string,
+    private readonly store: AccountStore,
     private readonly secure: boolean,
     private readonly key: Buffer,
     private entries: Entry[],
   ) {}
 
-  static async open(root: string, secure: boolean) {
-    await mkdir(root, { recursive: true, mode: 0o700 });
-    const path = join(root, "sessions.json");
-    try {
-      const data = schema.parse(JSON.parse(await readFile(path, "utf8")));
-      return new Sessions(
-        path,
-        secure,
-        Buffer.from(data.key, "hex"),
-        data.sessions.filter((e) => e.expires > now()),
-      );
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      return new Sessions(path, secure, randomBytes(32), []);
-    }
+  static async open(store: AccountStore, secure: boolean) {
+    const stored = await store.sessions();
+    if (stored === undefined)
+      return new Sessions(store, secure, randomBytes(32), []);
+    const data = schema.parse(stored);
+    return new Sessions(
+      store,
+      secure,
+      Buffer.from(data.key, "hex"),
+      data.sessions.filter((e) => e.expires > now()),
+    );
   }
 
   private update(change: (active: Entry[]) => Entry[]) {
     const pending = this.writing.then(async () => {
       const sessions = change(this.entries.filter((e) => e.expires > now()));
-      await writeFileAtomic(
-        this.path,
-        JSON.stringify({ version: 1, key: this.key.toString("hex"), sessions }),
-      );
+      await this.store.saveSessions({
+        version: 1,
+        key: this.key.toString("hex"),
+        sessions,
+      });
       this.entries = sessions;
     });
     this.writing = pending.catch(() => {});
@@ -128,5 +127,40 @@ export class Sessions {
     if (this.entries.some((e) => e.hash === hash))
       await this.update((active) => active.filter((e) => e.hash !== hash));
     return this.cookie("", 0);
+  }
+
+  list(user: string, cookie?: string): ActiveSession[] {
+    const current = digest(tokenFrom(cookie) ?? "");
+    const time = now();
+    return this.entries
+      .filter((e) => e.user === user && e.expires > time)
+      .reverse()
+      .map((e) => ({
+        id: sessionId(e),
+        current: e.hash === current,
+        createdAt: new Date((e.expires - lifetime) * 1000).toISOString(),
+        expiresAt: new Date(e.expires * 1000).toISOString(),
+      }));
+  }
+
+  async revokeFor(user: string, cookie: string | undefined, id: string | null) {
+    const current = digest(tokenFrom(cookie) ?? "");
+    await this.update((active) => {
+      // Recheck the caller after any earlier writes in the queue.
+      if (!active.some((e) => e.user === user && e.hash === current))
+        throw new DomainError("LOGIN_REQUIRED", "Log in to continue.", 401);
+      if (id === null) return active.filter((e) => e.user !== user);
+      const target = active.find((e) => e.user === user && sessionId(e) === id);
+      if (!target)
+        throw new DomainError("NOT_FOUND", "Session not found.", 404);
+      if (target.hash === current)
+        throw new DomainError(
+          "CURRENT_SESSION",
+          "Use logout for this session.",
+          409,
+        );
+      return active.filter((e) => e !== target);
+    });
+    if (id === null) return this.cookie("", 0);
   }
 }

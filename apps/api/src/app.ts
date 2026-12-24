@@ -1,3 +1,4 @@
+import type { Redis } from "ioredis";
 import Fastify from "fastify";
 import type { FastifyRequest, FastifyServerOptions } from "fastify";
 import cors from "@fastify/cors";
@@ -16,6 +17,7 @@ import { resolveFixture } from "@stylenome/crawler";
 import type { Database, ScanRecord } from "@stylenome/database";
 import { DomainError } from "@stylenome/errors";
 import { authRoutes, sameOrigin } from "./auth.js";
+import { tokenFrom } from "./sessions.js";
 import type { AuthOptions } from "./auth.js";
 import { libraryRoutes } from "./library-routes.js";
 import type { Library } from "./library.js";
@@ -43,6 +45,8 @@ export async function createApp({
   library,
   ai,
   allowedHosts,
+  redis,
+  trustProxy = false,
 }: {
   db: DatabasePort;
   enqueue: Parameters<Database["createScan"]>[1];
@@ -50,19 +54,20 @@ export async function createApp({
   loggerInstance?: FastifyServerOptions["loggerInstance"];
   /** Accepts a submitted URL. Only the bundled fixture is allowed by default. */
   resolveTarget?: (url: string) => Promise<string>;
-  /** Serves artifact contents when provided. */
   storage?: Pick<StorageProvider, "get">;
-  /** Adds login routes and requires a session to list projects and scans. */
   auth?: AuthOptions;
-  /** Adds saved site scans, design files and mashups. Needs auth. */
   library?: Library;
-  /** Adds the AI tools to each design's MCP server. Off by default. */
   ai?: AIProvider;
   /** Host headers the MCP routes answer to. Any host when left out. */
   allowedHosts?: ReadonlySet<string>;
+  redis?: { client: Redis; prefix: string } | undefined;
+  /** Reads the client address that the gateway in front reports. */
+  trustProxy?: boolean;
 }) {
   const app = Fastify({
     bodyLimit: 16_384,
+    // One hop: only the address that the gateway itself added counts.
+    trustProxy: trustProxy && ((_address: string, hop: number) => hop === 0),
     ajv: { customOptions: { removeAdditional: false } },
     ...(loggerInstance ? { loggerInstance } : {}),
   });
@@ -71,7 +76,13 @@ export async function createApp({
     methods: ["GET", "POST"],
     credentials: auth !== undefined,
   });
-  await app.register(rateLimit, { max: 120, timeWindow: "1 minute" });
+  await app.register(rateLimit, {
+    max: 120,
+    timeWindow: "1 minute",
+    ...(redis
+      ? { redis: redis.client, nameSpace: `${redis.prefix}rate:` }
+      : {}),
+  });
   await app.register(swagger, {
     openapi: { info: { title: "Stylenome", version } },
   });
@@ -188,9 +199,9 @@ export async function createApp({
       )
         return;
       reply.header("cache-control", "private, no-store");
-      if (!auth.account.singleOperator) return;
       await checkOrigin(request);
-      await auth.account.require(request.headers.cookie);
+      if (auth.account.singleOperator)
+        await auth.account.require(request.headers.cookie);
     });
   }
 
@@ -204,7 +215,10 @@ export async function createApp({
     },
     async (request, reply) => {
       const { name, url } = projectInput.parse(request.body);
-      const owner = await accounts?.find(request.headers.cookie);
+      // Never silently turn a revoked account's request into an ownerless project.
+      const owner = tokenFrom(request.headers.cookie)
+        ? await accounts?.require(request.headers.cookie)
+        : undefined;
       const project = await db.addProject({
         name,
         url: await resolveTarget(url),
