@@ -9,7 +9,15 @@ jobs:
       HUSKY: 0
       ASTRO_TELEMETRY_DISABLED: 1
       DATABASE_URL: postgresql://stylenome:stylenome-local@127.0.0.1:5432/stylenome
+      MONGODB_URL: mongodb://127.0.0.1:27017/stylenome
+      REDIS_URL: redis://127.0.0.1:6379
     services:
+      mongo:
+        image: mongo:7
+        ports: ["127.0.0.1:27017:27017"]
+      redis:
+        image: redis:7-alpine
+        ports: ["127.0.0.1:6379:6379"]
       postgres:
         image: postgres:17.7-alpine
         env:
@@ -35,6 +43,7 @@ jobs:
       - run: bun audit --audit-level=high
       - run: bash -n infrastructure/deploy/release.sh
       - run: bash tests/deployment/release.sh
+      - run: bash tests/deployment/backup-failure.sh
       - run: rustup target add wasm32-unknown-unknown
       - run: bun run build:wasm
       - run: STYLENOME_WASM=1 bun run vitest run tests/unit/median.test.ts
@@ -58,6 +67,12 @@ jobs:
               and all(.services.gateway.ports[]; .host_ip == "127.0.0.1")'
           docker compose -f compose.yml -f compose.vps.yml up -d --build --wait --wait-timeout 240
           bash infrastructure/deploy/check.sh
+          bash tests/deployment/gateway-logs.sh
+      - name: Rehearse encrypted backup and isolated recovery
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          bash tests/deployment/recovery.sh
       - if: always()
         run: docker compose -f compose.yml -f compose.vps.yml down
 

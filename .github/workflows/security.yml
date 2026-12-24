@@ -1,5 +1,7 @@
 name: Security
 on:
+  push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "23 5 * * 1"
@@ -7,6 +9,7 @@ permissions:
   contents: read
 jobs:
   audit:
+    if: github.event_name != 'push'
     # Ubuntu 24.04 blocks the user namespaces that the Chromium sandbox needs.
     runs-on: ubuntu-22.04
     env:
