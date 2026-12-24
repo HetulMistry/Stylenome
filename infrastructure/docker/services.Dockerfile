@@ -24,11 +24,14 @@ USER node
 WORKDIR /app/apps/api
 CMD ["node", "dist/index.js"]
 
-FROM services-build AS chromium
+# Depends only on the lockfile, so a source change does not download Chromium again.
+FROM node:24.12.0-bookworm-slim AS chromium
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN bun run --cwd packages/browser playwright install --with-deps chromium \
+COPY bun.lock /tmp/bun.lock
+RUN npx --yes "playwright@$(sed -nE 's/^ *"playwright": \["playwright@([^"]+)".*/\1/p' /tmp/bun.lock)" install --with-deps chromium \
     && chmod -R a+rX /ms-playwright \
     && install -d -o node -g node -m 0700 /var/lib/stylenome
+COPY --from=services-build /app /app
 
 FROM chromium AS worker
 ENV NODE_ENV=production
