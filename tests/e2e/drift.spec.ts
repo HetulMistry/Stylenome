@@ -99,7 +99,6 @@ for (const width of [1280, 375]) {
     });
     await page.goto("/dashboard/one");
 
-    // Nothing is shared until its owner says so.
     const link = page.getByLabel("Design file link");
     await expect(page.getByText(/Only you can open this design/)).toBeVisible();
     await expect(link).toHaveCount(0);
