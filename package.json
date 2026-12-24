@@ -20,6 +20,7 @@
     "build:wasm": "bun run --cwd packages/dna build:wasm",
     "build:services": "turbo run build --filter=./apps/api --filter=./apps/worker --filter=./apps/cli",
     "build": "turbo run build",
+    "packages:check": "bun run build:wasm && bun run build --filter=@stylenome/dna --filter=@stylenome/motion --filter=@stylenome/generator --filter=@stylenome/exporters && node scripts/github-packages.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
