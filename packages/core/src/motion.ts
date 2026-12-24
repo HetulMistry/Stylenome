@@ -2,21 +2,28 @@ import { withPublicSite } from "@stylenome/browser";
 import { allowedByRobots, choosePages, sitePage } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
 import {
+  buildLinks,
   buildMotion,
+  buildStage,
   findLibraries,
   findTargets,
   installRecorder,
+  installStage,
 } from "@stylenome/motion";
 import type {
   MotionReport,
   Phase,
   RawCapture,
+  RawElement,
+  RawLinks,
   Recorder,
+  SceneStage,
   Trigger,
 } from "@stylenome/motion";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
-import { discover, loadPage } from "./visit.js";
+import { recordStage } from "./stage.js";
+import { discover, loadPage, pageLinks } from "./visit.js";
 import type { Page } from "./visit.js";
 
 export const maxMotionPages = 5;
@@ -58,6 +65,112 @@ async function scroll(page: Page, signal: AbortSignal) {
       break;
   }
   await page.waitForTimeout(800);
+}
+
+/**
+ * Visits fixed scroll and pointer positions, some of them twice, and reads the
+ * page at each. What follows the input is the same on both visits.
+ */
+async function sweep(
+  page: Page,
+  signal: AbortSignal,
+  progress: (step: string) => void,
+) {
+  const view = page.viewportSize()!;
+  const sample = (kind: "idle" | "scroll" | "pointer", x = 0, y = 0) =>
+    page.evaluate(
+      ([kind, x, y]) =>
+        (Reflect.get(window, "__snMotion") as Recorder).sample(kind, x, y),
+      [kind, x, y] as const,
+    );
+  const to = (top: number) =>
+    page.evaluate((top) => window.scrollTo({ top, behavior: "instant" }), top);
+  await page.mouse.move(view.width / 2, view.height / 2);
+  await to(0);
+  await page.waitForTimeout(800);
+  for (let i = 0; i < 3; i++) {
+    await sample("idle");
+    await page.waitForTimeout(350);
+  }
+  progress("Checking what follows the pointer");
+  for (const [x, y] of [
+    [0, 0],
+    [-0.8, 0],
+    [0.8, 0],
+    [0, -0.8],
+    [0, 0.8],
+    [0, 0],
+  ] as const) {
+    signal.throwIfAborted();
+    await page.mouse.move(
+      ((x + 1) / 2) * view.width,
+      ((y + 1) / 2) * view.height,
+      { steps: 4 },
+    );
+    await page.waitForTimeout(700);
+    await sample("pointer", x, y);
+  }
+  progress("Checking what follows scrolling");
+  const length = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  if (length > 50) {
+    const count = Math.min(48, Math.ceil(length / (view.height * 0.25)));
+    const stops = Array.from({ length: count + 1 }, (_, i) =>
+      Math.round((length * i) / count),
+    );
+    const again = [0.75, 0.4, 0].map(
+      (part) => stops[Math.round(count * part)]!,
+    );
+    for (const [i, top] of [...stops, ...again].entries()) {
+      signal.throwIfAborted();
+      await to(top);
+      // Smoothed effects lag behind, and a long jump needs time to arrive.
+      await page.waitForTimeout(i > count ? 1_200 : 220);
+      await sample("scroll", top);
+    }
+  }
+  return page.evaluate(() =>
+    (Reflect.get(window, "__snMotion") as Recorder).samples(),
+  );
+}
+
+/** Adds a picture to the elements that moved, so the replay shows the real ones. */
+async function picture(
+  page: Page,
+  elements: RawElement[],
+  signal: AbortSignal,
+) {
+  const end = Date.now() + 20_000;
+  const shots = new Map<string, string | undefined>();
+  const large = elements
+    .filter(({ width, height }) => width >= 16 && height >= 16)
+    .sort((a, b) => b.width * b.height - a.width * a.height);
+  for (const element of large) {
+    if (shots.size >= 48 || Date.now() > end) break;
+    signal.throwIfAborted();
+    if (shots.has(element.selector) || element.selector.includes("::"))
+      continue;
+    shots.set(element.selector, undefined);
+    try {
+      const shot = await page
+        .locator(element.selector)
+        .first()
+        .screenshot({ type: "jpeg", quality: 60, timeout: 1_500 });
+      if (shot.length < 160_000)
+        shots.set(
+          element.selector,
+          `data:image/jpeg;base64,${shot.toString("base64")}`,
+        );
+    } catch {
+      signal.throwIfAborted();
+      // Hidden or removed by now. The replay falls back to a drawn box.
+    }
+  }
+  for (const element of elements) {
+    const image = shots.get(element.selector);
+    if (image) element.image = image;
+  }
 }
 
 /**
@@ -156,7 +269,39 @@ async function recordPage(
       // Hidden, covered or removed controls are skipped.
     }
   }
-  return { phases, libraries };
+
+  let raw: RawLinks | null = null;
+  try {
+    raw = await sweep(page, signal, progress);
+    progress(`Picturing what moves on ${path}`);
+    await picture(
+      page,
+      [
+        ...raw.elements.map(({ element }) => element),
+        ...phases.flatMap(({ capture, release }) => [
+          ...Object.values(capture.elements),
+          ...Object.values(release?.elements ?? {}),
+        ]),
+      ],
+      signal,
+    );
+  } catch (error) {
+    // The page may have moved on by itself. What was recorded still counts.
+    signal.throwIfAborted();
+    if (page.isClosed()) throw error;
+  }
+  const links = raw ? buildLinks(path, raw) : [];
+  let stage: SceneStage | null = null;
+  try {
+    const scene = await recordStage(page, signal, progress);
+    stage = scene && buildStage(path, scene.raw, scene.replay, scene.uniforms);
+  } catch (error) {
+    // A scene that cannot be read does not cost the rest of the report.
+    signal.throwIfAborted();
+    if (page.isClosed()) throw error;
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  return { phases, libraries, links, stage };
 }
 
 /**
@@ -177,6 +322,7 @@ export async function captureMotion({
 
   return withPublicSite(
     async (context) => {
+      await context.addInitScript(installStage);
       await context.addInitScript(installRecorder);
       const page = await context.newPage();
       page.on("dialog", (dialog) => void dialog.dismiss().catch(() => {}));
@@ -189,14 +335,7 @@ export async function captureMotion({
         );
       const origin = new URL(page.url());
       const title = await page.title();
-      const links =
-        limit > 1
-          ? await page.evaluate(() =>
-              Array.from(document.querySelectorAll("a[href]"), (link) =>
-                String((link as HTMLAnchorElement).href),
-              ),
-            )
-          : [];
+      const hrefs = limit > 1 ? await pageLinks(page) : [];
 
       const first = await recordPage(
         page,
@@ -204,13 +343,14 @@ export async function captureMotion({
         cancellation,
         progress,
       );
-      const phases = first.phases;
+      const { phases, links } = first;
+      let stage = first.stage;
       const libraries = new Set(first.libraries);
       let failed = 0;
 
       if (limit > 1) {
         const { robots } = await discover(context, origin, cancellation, 0);
-        const found = links.flatMap((href) => {
+        const found = hrefs.flatMap((href) => {
           const next = sitePage(href, origin);
           return next &&
             next.pathname !== origin.pathname &&
@@ -233,6 +373,9 @@ export async function captureMotion({
               progress,
             );
             phases.push(...recorded.phases);
+            links.push(...recorded.links);
+            // One scene per site. The first with a replay says the most.
+            if (!stage?.replay) stage = recorded.stage ?? stage;
             recorded.libraries.forEach((name) => libraries.add(name));
           } catch {
             cancellation.throwIfAborted();
@@ -247,6 +390,10 @@ export async function captureMotion({
         title,
         libraries: [...libraries],
         phases,
+        links: links
+          .slice(0, 80)
+          .map((link, i) => ({ ...link, id: `sn-l${i + 1}` })),
+        stage: stage ?? undefined,
         notes: [
           "Recorded at a 1440 by 900 window. Mobile-only menus and gestures are not included.",
           "Links and forms were not clicked, and only GET requests left the page.",

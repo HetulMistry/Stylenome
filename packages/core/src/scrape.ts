@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { expandPage, watchContent, withPublicSite } from "@stylenome/browser";
-import { extractPage, mergeExtractions } from "@stylenome/crawler";
+import { extractPage, list, mergeExtractions } from "@stylenome/crawler";
 import type { Extraction, ScrapedPage } from "@stylenome/crawler";
 import {
   allowedByRobots,
@@ -29,7 +29,6 @@ export interface ScrapeOptions {
   url: string;
   maxPages?: number;
   timeoutMs?: number;
-  /** Receives each page as soon as it is read, with its HTML. */
   onPage: (
     page: ScrapedPage,
     html: { server: string; rendered: string },
@@ -47,7 +46,6 @@ export interface ScrapeReport {
   /** Same-site files that are not web pages, such as PDFs. */
   files: string[];
   external: string[];
-  /** Addresses left unread when a bound was reached. */
   unread: string[];
   canvases: number;
 }
@@ -255,12 +253,7 @@ export async function scrapeSite({
   );
 }
 
-/** A plain statement of what was and was not read. */
 export function renderReport(report: ScrapeReport) {
-  const list = (heading: string, values: string[]) =>
-    values.length
-      ? [`### ${heading}`, "", ...values.map((value) => `- ${value}`), ""]
-      : [];
   return [
     "## Coverage",
     "",

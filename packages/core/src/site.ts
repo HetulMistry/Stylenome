@@ -17,7 +17,7 @@ import { BrandCapture } from "./brand.js";
 import { internStrings } from "./intern.js";
 import { readInOrder } from "./lanes.js";
 import { readThemes } from "./themes.js";
-import { capturePage, discover, visit } from "./visit.js";
+import { capturePage, discover, pageLinks, visit } from "./visit.js";
 import type { Page } from "./visit.js";
 
 export { maxSitePages };
@@ -195,11 +195,7 @@ export async function scanSite({
       // Follow the site's own redirect, for example from the bare domain to www.
       const origin = new URL(page.url());
       const start = contentPage(origin.href, origin) ?? origin;
-      const homeLinks = await page.evaluate(() =>
-        Array.from(document.querySelectorAll("a[href]"), (link) =>
-          String((link as HTMLAnchorElement).href),
-        ),
-      );
+      const homeLinks = await pageLinks(page);
 
       progress({ step: "Finding pages", scanned: 0, total: limit });
       const { robots, listed } = await discover(
