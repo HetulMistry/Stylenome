@@ -1,4 +1,5 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import * as storage from "@stylenome/storage";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -49,8 +50,84 @@ beforeEach(async () => {
   app = await open();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
   await app.close();
   await rm(root, { recursive: true, force: true });
+});
+
+it("keeps a pending signup private and allows retry after storage failure", async () => {
+  const account = await LocalAccounts.open(root, { singleOperator: true });
+  const writing = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  vi.spyOn(storage, "writeFileAtomic").mockImplementationOnce(() => {
+    started.resolve();
+    return writing.promise;
+  });
+  const signup = account.register(credentials);
+  await started.promise;
+  await expect(account.login(login)).rejects.toMatchObject({
+    code: "INVALID_LOGIN",
+  });
+  writing.reject(new Error("Storage unavailable"));
+  await expect(signup).rejects.toThrow("Storage unavailable");
+  await account.register(credentials);
+  const reopened = await LocalAccounts.open(root, { singleOperator: true });
+  await expect(reopened.login(login)).resolves.toContain("stylenome_session=");
+});
+
+it("admits exactly one concurrent operator signup across restarts", async () => {
+  await app.close();
+  app = await open(false, true);
+  const responses = await Promise.all(
+    [credentials.email, "second@example.com"].map((email) =>
+      post("register", { ...credentials, email }),
+    ),
+  );
+  expect(responses.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+  const cookie = cookieOf(responses.find((r) => r.statusCode === 201)!);
+  await app.close();
+  app = await open(false, true);
+  expect((await get("/projects", cookie)).statusCode).toBe(200);
+});
+
+it.each(["null", "[]", "false"])(
+  "refuses to reopen signup with an invalid account store (%s)",
+  async (data) => {
+    await writeFile(join(root, "accounts.json"), data);
+    await expect(
+      LocalAccounts.open(root, { singleOperator: true }),
+    ).rejects.toThrow();
+    expect(await readFile(join(root, "accounts.json"), "utf8")).toBe(data);
+  },
+);
+
+it("rejects development seeding and development storage in operator mode", async () => {
+  const operator = await LocalAccounts.open(root, { singleOperator: true });
+  await expect(operator.seedDevLogin()).rejects.toThrow("development login");
+  await (await LocalAccounts.open(root)).seedDevLogin();
+  await expect(
+    LocalAccounts.open(root, { singleOperator: true }),
+  ).rejects.toThrow("dedicated");
+});
+
+it("expires partial failure counts and unlocks five minutes after a burst", async () => {
+  const account = await LocalAccounts.open(root);
+  await account.register(credentials);
+  const wrong = { ...login, password: "wrong-password" };
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const fail = () =>
+    expect(account.login(wrong)).rejects.toMatchObject({
+      code: "INVALID_LOGIN",
+    });
+  await fail();
+  vi.setSystemTime(Date.now() + 300_000);
+  for (let i = 0; i < 5; i++) await fail();
+  await expect(account.login(login)).rejects.toMatchObject({
+    code: "TOO_MANY_ATTEMPTS",
+  });
+  vi.setSystemTime(Date.now() + 300_000);
+  await expect(account.login(login)).resolves.toContain("stylenome_session=");
 });
 
 it("signs up separate accounts, then logs in and out", async () => {
@@ -182,6 +259,25 @@ it("disables old test credentials and cookies when seeding is off", async () => 
   app = await open();
   expect((await get("/auth/session", cookie)).json().email).toBeNull();
   expect((await post("login", devLogin)).statusCode).toBe(401);
+});
+
+it("keeps the operator account but invalidates restored cookies after session reset", async () => {
+  await app.close();
+  app = await open(false, true);
+  const cookie = cookieOf(await post("register", credentials));
+  const path = join(root, "sessions.json");
+  const backup = await readFile(path);
+  await post("logout", undefined, { origin, cookie });
+  await app.close();
+
+  // Restore an older backup and discard its session state before startup.
+  await writeFile(path, backup);
+  await rm(path);
+  app = await open(false, true);
+  expect((await get("/projects", cookie)).statusCode).toBe(401);
+  const fresh = cookieOf(await post("login", login));
+  expect((await get("/projects", fresh)).statusCode).toBe(200);
+  expect((await get("/projects", cookie)).statusCode).toBe(401);
 });
 
 it("limits the private worker deployment to one operator and protects scan routes", async () => {

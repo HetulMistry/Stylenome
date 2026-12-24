@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
@@ -15,8 +15,8 @@ const accountSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   name: z.string(),
-  salt: z.string(),
-  hash: z.string(),
+  salt: z.string().min(1),
+  hash: z.string().regex(/^[a-f0-9]{128}$/),
 });
 type Account = z.infer<typeof accountSchema>;
 type Credentials = z.infer<typeof accountInput>;
@@ -27,16 +27,11 @@ export const devLogin = {
 };
 const maxAccounts = 100;
 const maxFailures = 5;
-const lockSeconds = 5 * 60;
+const failureWindow = 5 * 60_000;
 const maxTracked = 1000;
 
-/**
- * The accounts of a local installation, kept in a file with salted password
- * hashes.
- */
 export class LocalAccounts {
   private accounts: Account[] = [];
-  /** Failed logins per email, so a guessed password costs minutes. */
   private readonly failures = new Map<
     string,
     { count: number; until: number }
@@ -64,17 +59,19 @@ export class LocalAccounts {
       try {
         return JSON.parse(await readFile(join(root, name), "utf8"));
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+        if ((error as NodeJS.ErrnoException).code === "ENOENT")
+          return undefined;
         throw error;
       }
     };
     const stored = await read("accounts.json");
-    if (stored) local.accounts = z.array(accountSchema).parse(stored);
+    if (stored !== undefined)
+      local.accounts = z.array(accountSchema).min(1).parse(stored);
     else {
       // Carries over the single account of earlier versions.
       const single = accountSchema
         .omit({ id: true, name: true })
-        .nullable()
+        .optional()
         .parse(await read("account.json"));
       if (single) {
         local.accounts = [
@@ -84,15 +81,20 @@ export class LocalAccounts {
             name: single.email.split("@")[0]!,
           },
         ];
-        await local.save();
+        await local.save(local.accounts);
       }
     }
-    if (singleOperator && local.accounts.length > 1)
+    if (
+      singleOperator &&
+      (local.accounts.length > 1 || local.accounts[0]?.email === devLogin.email)
+    )
       throw new Error("Use a dedicated single-operator account directory.");
     return local;
   }
 
   async seedDevLogin() {
+    if (this.singleOperator)
+      throw new Error("The operator API cannot seed a development login.");
     if (!this.accounts.some(({ email }) => email === devLogin.email))
       await this.add({ ...devLogin, name: "Test user" });
     this.seeded = true;
@@ -122,24 +124,29 @@ export class LocalAccounts {
     return this.sessions.issue(account.id);
   }
 
-  async login({ email, password }: Credentials) {
-    const now = Date.now();
+  private checkLock(email: string) {
     const failed = this.failures.get(email);
-    if (failed && failed.until > now)
+    if (failed && failed.count >= maxFailures && failed.until > Date.now())
       throw new DomainError(
         "TOO_MANY_ATTEMPTS",
         "Too many failed logins. Try again in a few minutes.",
         429,
       );
+  }
+
+  async login({ email, password }: Credentials) {
+    this.checkLock(email);
     const account = this.accounts.find((item) => item.email === email);
     // Hashing for unknown emails too keeps the two failures alike.
     const hash = await derive(password, account?.salt ?? "none", 64);
+    // Another request may have locked this email while scrypt was running.
+    this.checkLock(email);
     if (
       !account ||
       (!this.seeded && account.email === devLogin.email) ||
       !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))
     ) {
-      this.fail(email, now);
+      this.fail(email, Date.now());
       throw new DomainError(
         "INVALID_LOGIN",
         "The email or password is incorrect.",
@@ -152,15 +159,16 @@ export class LocalAccounts {
 
   private fail(email: string, now: number) {
     for (const [key, { until }] of this.failures)
-      if (until && until <= now) this.failures.delete(key);
-    if (!this.failures.has(email) && this.failures.size >= maxTracked) return;
+      if (until <= now) this.failures.delete(key);
+    // Reserve room for all registered accounts even during unknown-email traffic.
+    if (
+      !this.failures.has(email) &&
+      this.failures.size >= maxTracked &&
+      !this.accounts.some((account) => account.email === email)
+    )
+      return;
     const count = (this.failures.get(email)?.count ?? 0) + 1;
-    this.failures.set(
-      email,
-      count >= maxFailures
-        ? { count: 0, until: now + lockSeconds * 1000 }
-        : { count, until: 0 },
-    );
+    this.failures.set(email, { count, until: now + failureWindow });
   }
 
   logout(cookie: string | undefined) {
@@ -170,41 +178,35 @@ export class LocalAccounts {
   private async add({ email, password, name }: z.infer<typeof signupInput>) {
     const salt = randomBytes(16).toString("hex");
     const hash = (await derive(password, salt, 64)).toString("hex");
-    // Checked after hashing, with no await before the push.
-    if (this.accounts.some((item) => item.email === email))
-      throw new DomainError(
-        "ACCOUNT_EXISTS",
-        "An account with this email already exists. Log in instead.",
-        409,
-      );
-    if (this.accounts.length >= (this.singleOperator ? 1 : maxAccounts))
-      throw new DomainError(
-        "ACCOUNT_LIMIT",
-        "This installation cannot take more accounts.",
-        409,
-      );
     const account = { id: randomUUID(), email, name, salt, hash };
-    this.accounts.push(account);
-    try {
-      await this.save();
-    } catch (error) {
-      this.accounts = this.accounts.filter((item) => item !== account);
-      throw error;
-    }
+    // Serialize admission and persistence. Readers see only committed accounts.
+    const pending = this.writing.then(async () => {
+      if (this.accounts.some((item) => item.email === email))
+        throw new DomainError(
+          "ACCOUNT_EXISTS",
+          "An account with this email already exists. Log in instead.",
+          409,
+        );
+      if (this.accounts.length >= (this.singleOperator ? 1 : maxAccounts))
+        throw new DomainError(
+          "ACCOUNT_LIMIT",
+          "This installation cannot take more accounts.",
+          409,
+        );
+      const next = [...this.accounts, account];
+      await this.save(next);
+      this.accounts = next;
+    });
+    this.writing = pending.catch(() => {});
+    await pending;
     return account;
   }
 
-  private save() {
-    this.writing = this.writing
-      .catch(() => {})
-      .then(async () => {
-        await mkdir(this.root, { recursive: true, mode: 0o700 });
-        await writeFileAtomic(
-          join(this.root, "accounts.json"),
-          JSON.stringify(this.accounts),
-        );
-      });
-    return this.writing;
+  private save(accounts: Account[]) {
+    return writeFileAtomic(
+      join(this.root, "accounts.json"),
+      JSON.stringify(accounts),
+    );
   }
 
   /** The account of a session, or nothing without a valid one. */
