@@ -1,0 +1,15 @@
+# Use the matching release image without rebuilding or starting a scanner.
+services:
+  api:
+    image: ${STYLENOME_RECOVERY_IMAGE:-stylenome-api:latest}
+    restart: "no"
+    environment:
+      STYLENOME_AI_PROVIDER: disabled
+      STYLENOME_AI_API_KEY: ""
+      STYLENOME_AI_BACKUP_KEY: ""
+      STYLENOME_WEB_ORIGIN: http://127.0.0.1:8080
+networks:
+  front:
+    internal: true
+  ai:
+    internal: true

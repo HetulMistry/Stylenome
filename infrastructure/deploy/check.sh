@@ -13,7 +13,9 @@ expect_status() {
 expect_status 200 8080/ready
 expect_status 200 8080/
 expect_status 200 8080/api/v1/auth/session
+expect_status 401 8080/api/v1/auth/sessions
 expect_status 401 8080/api/v1/projects
 expect_status 200 8081/
 expect_status 404 8081/api/v1/auth/session
+expect_status 404 8081/api/v1/auth/sessions
 expect_status 404 8081/api/v1/projects

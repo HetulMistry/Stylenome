@@ -14,11 +14,18 @@ previous="$(readlink -f "$base/current" || true)"
 stack() {
   local dir="$1"
   shift
-  docker compose -p stylenome --env-file "$base/.env" -f "$dir/compose.yml" -f "$dir/compose.vps.yml" "$@"
+  local files=(-f "$dir/compose.yml" -f "$dir/compose.vps.yml")
+  if grep -Eq '^STYLENOME_DOMAIN=.' "$base/.env" && [[ -f "$dir/compose.domain.yml" ]]; then
+    files+=(-f "$dir/compose.domain.yml")
+  fi
+  docker compose -p stylenome --env-file "$base/.env" "${files[@]}" "$@"
 }
 activate() {
+  # Rollback must probe the routes supported by the previous version.
+  local checks="$1/infrastructure/deploy/check.sh"
+  [[ -f "$checks" ]] || checks="$release/infrastructure/deploy/check.sh"
   stack "$1" up -d --build --wait --wait-timeout 240 &&
-    bash "$release/infrastructure/deploy/check.sh"
+    bash "$checks"
 }
 stack "$release" config --quiet
 if activate "$release" &&

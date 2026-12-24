@@ -1,0 +1,28 @@
+# The one public web server of a VPS. Every project adds a file to its sites.
+# It is a project of its own, so deploying Stylenome never restarts it.
+name: caddy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    networks: [edge]
+    volumes:
+      - ./infrastructure/caddy:/etc/caddy:ro
+      - data:/data
+      - config:/config
+
+networks:
+  edge:
+    name: edge
+
+volumes:
+  data:
+  config:
