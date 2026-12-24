@@ -15,7 +15,7 @@ bun run test:e2e
 
 Run integration tests against a disposable migrated PostgreSQL database and export its `DATABASE_URL` in the shell. Install Playwright Chromium before running browser tests. For SQL changes, review a Drizzle-generated candidate with `bun run db:generate` and author the ordered SQL migration under `packages/database/migrations`. `bun run db:migrate` reads that directory and tracks applied filenames. Never modify a migration that operators have already applied.
 
-Use Conventional Commits and include verification details in pull requests. Frontend design work requires the project owner’s design resources.
+Use Conventional Commits (see the [committing guide](docs/committing.md) for commit grouping, scopes, `Refs:` trailers, hooks, and verification) and include verification details in pull requests. Frontend design work requires the project owner’s design resources.
 
 ## Release tags
 
