@@ -1,4 +1,6 @@
 import {
+  bigint,
+  bigserial,
   index,
   integer,
   jsonb,
@@ -6,6 +8,7 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { scanStatuses } from "@stylenome/contracts";
@@ -85,4 +88,57 @@ export const artifacts = pgTable(
     sha256: text().notNull(),
   },
   (table) => [index("artifacts_scan_idx").on(table.scanId)],
+);
+export const installations = pgTable("installations", {
+  name: text().primaryKey(),
+  sessionKey: text("session_key").notNull(),
+  createdAt: createdAt(),
+});
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid().primaryKey(),
+    installation: text()
+      .notNull()
+      .references(() => installations.name),
+    email: text().notNull(),
+    name: text().notNull(),
+    salt: text().notNull(),
+    hash: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [unique().on(table.installation, table.email)],
+);
+const userId = () =>
+  uuid("user_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" });
+export const sessions = pgTable(
+  "sessions",
+  {
+    position: bigserial({ mode: "number" }).primaryKey(),
+    hash: text().notNull().unique(),
+    userId: userId(),
+    expires: bigint({ mode: "number" }).notNull(),
+  },
+  (table) => [index("sessions_user_idx").on(table.userId)],
+);
+export const bookmarks = pgTable(
+  "bookmarks",
+  {
+    id: uuid().primaryKey(),
+    userId: userId(),
+    url: text().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("bookmarks_user_idx").on(table.userId, table.createdAt)],
+);
+export const designs = pgTable(
+  "designs",
+  {
+    id: uuid().primaryKey(),
+    userId: userId(),
+    item: jsonb().notNull(),
+  },
+  (table) => [index("designs_user_idx").on(table.userId)],
 );
