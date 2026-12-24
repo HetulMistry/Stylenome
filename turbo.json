@@ -36,12 +36,25 @@
         "PUBLIC_STYLENOME_SITE_URL"
       ]
     },
+    "//#dev:omniroute": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "STYLENOME_AI_*",
+        "DOCKER_*",
+        "INITIAL_PASSWORD",
+        "REQUIRE_API_KEY"
+      ]
+    },
     "@stylenome/api#dev:local": {
       "dependsOn": ["build"],
       "cache": false,
       "persistent": true,
       "passThroughEnv": [
         "STYLENOME_*",
+        "DATABASE_URL",
+        "MONGODB_URL",
+        "REDIS_URL",
         "STORAGE_ROOT",
         "LOG_LEVEL",
         "PLAYWRIGHT_BROWSERS_PATH"
@@ -55,6 +68,7 @@
       "passThroughEnv": [
         "STYLENOME_*",
         "DATABASE_URL",
+        "REDIS_URL",
         "STORAGE_ROOT",
         "WORKER_CONCURRENCY",
         "LOG_LEVEL",

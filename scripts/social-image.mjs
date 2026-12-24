@@ -15,7 +15,6 @@ const font = await readFile(
 );
 const icon = await readFile(new URL("public/icon.svg", web), "utf8");
 const mark = icon.replace(/<rect[^>]*>/, "");
-// The hero's ribbon, as the landing page draws it.
 const landing = await readFile(
   new URL("dist/client/index.html", web),
   "utf8",
@@ -26,7 +25,6 @@ if (!ribbon) throw new Error("Run bun run build first.");
 const headline = "Extract a<br>website’s<br>design DNA.";
 const tagline = "Open source and self-hosted";
 
-/** `inset` is the margin around the text, `art` the ribbon's position. */
 const card = ({
   title,
   note,

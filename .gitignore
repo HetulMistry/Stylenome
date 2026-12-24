@@ -9,6 +9,8 @@ next-env.d.ts
 .env.*
 !.env.example
 data/
+stylenome.key
+*.tar.gz.age
 coverage/
 test-results/
 playwright-report/
@@ -16,3 +18,6 @@ packages/database/generated/
 packages/database/.drizzle/
 packages/dna/wasm/median.wasm
 .unslop-anything/
+
+# Domains of this server, read by the shared Caddy
+infrastructure/caddy/sites/*.caddy
