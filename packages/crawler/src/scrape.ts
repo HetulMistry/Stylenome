@@ -174,11 +174,12 @@ export interface ScrapedPage extends Extraction {
   status: number;
 }
 
+export const list = (heading: string, values: string[]) =>
+  values.length
+    ? [`### ${heading}`, "", ...values.map((value) => `- ${value}`), ""]
+    : [];
+
 export function renderPage(page: ScrapedPage) {
-  const list = (heading: string, values: string[]) =>
-    values.length
-      ? [`### ${heading}`, "", ...values.map((value) => `- ${value}`), ""]
-      : [];
   const passing = passingText(page);
   return [
     `## ${page.title || page.url}`,
