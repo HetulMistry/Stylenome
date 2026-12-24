@@ -1,4 +1,5 @@
-import { and, desc, eq } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { PoolClient } from "pg";
@@ -13,14 +14,18 @@ import {
   scanEvents,
   scans,
 } from "./schema.js";
+import { Records } from "./records.js";
 
 type Scan = typeof scans.$inferSelect;
 type Artifact = Omit<typeof artifacts.$inferInsert, "scanId" | "id">;
 type Enqueue = (scanId: string, tx: PoolClient) => Promise<string | null>;
 
+const writerLock = (installation: string) => `stylenome-api:${installation}`;
+
 export class Database {
   private readonly pool: pg.Pool;
   private readonly orm;
+  private lock: PoolClient | undefined;
 
   constructor(url: string) {
     this.pool = new pg.Pool({
@@ -36,7 +41,45 @@ export class Database {
   }
 
   close() {
+    this.lock?.release(true);
+    this.lock = undefined;
     return this.pool.end();
+  }
+
+  /** The API keeps these records in memory, so only one process may open them. */
+  async records(installation: string) {
+    const client = await this.pool.connect();
+    const { rows } = await client.query<{ locked: boolean }>(
+      "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked",
+      [writerLock(installation)],
+    );
+    if (!rows[0]?.locked) {
+      client.release();
+      throw new Error("Another Stylenome API is using this database.");
+    }
+    // Losing this connection loses the lock. Its unhandled error stops the API.
+    this.lock = client;
+    return new Records(this.orm, installation);
+  }
+
+  /** Offline recovery only. Keep the lock and both changes on one connection. */
+  async resetSessions(installation: string) {
+    await this.orm.transaction(async (tx) => {
+      const lock = await tx.execute(sql`
+        SELECT pg_try_advisory_xact_lock(hashtextextended(${writerLock(installation)}, 0)) AS locked
+      `);
+      if (!lock.rows[0]?.locked)
+        throw new Error("Stop the Stylenome API before resetting sessions.");
+      const changed = await tx.execute(sql`
+        UPDATE installations SET session_key = ${randomBytes(32).toString("hex")}
+        WHERE name = ${installation}
+      `);
+      if (!changed.rowCount) throw new Error("Unknown installation.");
+      await tx.execute(sql`
+        DELETE FROM sessions USING accounts
+        WHERE sessions.user_id = accounts.id AND accounts.installation = ${installation}
+      `);
+    });
   }
 
   async addProject(data: { name: string; url: string }) {
@@ -206,3 +249,4 @@ export class Database {
   }
 }
 export type ScanRecord = Scan;
+export type { Imported, Records } from "./records.js";

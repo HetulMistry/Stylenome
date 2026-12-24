@@ -50,7 +50,6 @@ export interface ApiError {
   requestId: string;
 }
 
-/** Scan fields the web client reads from the API. */
 export interface ScanSummary {
   id: string;
   status: ScanStatus;
@@ -64,11 +63,19 @@ export const accountInput = z.strictObject({
 export const signupInput = accountInput.extend({
   name: z.string().trim().min(1).max(80),
 });
+export const sessionParams = z.object({
+  id: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export interface ActiveSession {
+  id: string;
+  current: boolean;
+  createdAt: string;
+  expiresAt: string;
+}
 export interface SessionState {
   fixtureOnly?: boolean;
   email: string | null;
   name: string | null;
-  /** The seeded test account of a development installation. */
   devLogin: { email: string; password: string } | null;
 }
 
@@ -98,9 +105,7 @@ export type Bookmark = z.infer<typeof bookmarkSchema>;
 export const siteScanInput = z.strictObject({
   url: z.string().trim().min(1).max(2048),
   maxPages: z.number().int().min(1).max(maxSitePages).default(maxSitePages),
-  /** Also crawl every page and save all of its text. */
   fullText: z.boolean().default(false),
-  /** Also record animations and interactions, and rebuild them. */
   motion: z.boolean().default(false),
 });
 export const libraryUpdateInput = z.strictObject({
@@ -147,6 +152,8 @@ export interface MashupDirection {
   origin: "ai" | "preset";
 }
 export interface MashupSuggestion {
+  /** Why the directions do not all come from the model. */
+  notice?: string;
   directions?: MashupDirection[];
   draft: MashupRequest;
   reason: string;
@@ -252,5 +259,3 @@ export interface LibraryItem {
   share: DesignShare | null;
   thumbnail: string | null;
 }
-
-export type ScanMode = "single-page" | "website" | "deep" | "incremental";

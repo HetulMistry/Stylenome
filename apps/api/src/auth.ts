@@ -1,24 +1,17 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { accountInput, signupInput } from "@stylenome/contracts";
+import { accountInput, sessionParams, signupInput } from "@stylenome/contracts";
 import type { SessionState } from "@stylenome/contracts";
 import { Sessions } from "./sessions.js";
 import { DomainError } from "@stylenome/errors";
-import { writeFileAtomic } from "@stylenome/storage";
+import { MemoryAttempts } from "./attempts.js";
+import type { Attempts } from "./attempts.js";
+import { accountSchema, FileAccounts } from "./store.js";
+import type { Account, AccountStore } from "./store.js";
 
 const derive = promisify<string, string, number, Buffer>(scrypt);
-const accountSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  name: z.string(),
-  salt: z.string(),
-  hash: z.string(),
-});
-type Account = z.infer<typeof accountSchema>;
 type Credentials = z.infer<typeof accountInput>;
 
 export const devLogin = {
@@ -26,73 +19,55 @@ export const devLogin = {
   password: "stylenome-dev",
 };
 const maxAccounts = 100;
-const maxFailures = 5;
-const lockSeconds = 5 * 60;
-const maxTracked = 1000;
 
-/**
- * The accounts of a local installation, kept in a file with salted password
- * hashes.
- */
 export class LocalAccounts {
   private accounts: Account[] = [];
-  /** Failed logins per email, so a guessed password costs minutes. */
-  private readonly failures = new Map<
-    string,
-    { count: number; until: number }
-  >();
   private writing: Promise<void> = Promise.resolve();
   private seeded = false;
 
   private constructor(
-    private readonly root: string,
+    private readonly store: AccountStore,
     private readonly sessions: Sessions,
     readonly singleOperator: boolean,
+    /** Tells the web app that this server scans only the bundled fixture. */
+    private readonly fixtureOnly: boolean,
+    private readonly attempts: Attempts,
   ) {}
 
-  /** Pass `secure` when the API is served over HTTPS. */
   static async open(
-    root: string,
-    { secure = false, singleOperator = false } = {},
+    root: string | AccountStore,
+    {
+      secure = false,
+      singleOperator = false,
+      fixtureOnly = singleOperator,
+      attempts = new MemoryAttempts(),
+    }: {
+      secure?: boolean;
+      singleOperator?: boolean;
+      fixtureOnly?: boolean;
+      attempts?: Attempts;
+    } = {},
   ) {
+    const store = typeof root === "string" ? new FileAccounts(root) : root;
     const local = new LocalAccounts(
-      root,
-      await Sessions.open(root, secure),
+      store,
+      await Sessions.open(store, secure),
       singleOperator,
+      fixtureOnly,
+      attempts,
     );
-    const read = async (name: string): Promise<unknown> => {
-      try {
-        return JSON.parse(await readFile(join(root, name), "utf8"));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw error;
-      }
-    };
-    const stored = await read("accounts.json");
-    if (stored) local.accounts = z.array(accountSchema).parse(stored);
-    else {
-      // Carries over the single account of earlier versions.
-      const single = accountSchema
-        .omit({ id: true, name: true })
-        .nullable()
-        .parse(await read("account.json"));
-      if (single) {
-        local.accounts = [
-          {
-            ...single,
-            id: randomUUID(),
-            name: single.email.split("@")[0]!,
-          },
-        ];
-        await local.save();
-      }
-    }
-    if (singleOperator && local.accounts.length > 1)
+    local.accounts = accountSchema.array().parse(await store.accounts());
+    if (
+      singleOperator &&
+      (local.accounts.length > 1 || local.accounts[0]?.email === devLogin.email)
+    )
       throw new Error("Use a dedicated single-operator account directory.");
     return local;
   }
 
   async seedDevLogin() {
+    if (this.singleOperator)
+      throw new Error("The operator API cannot seed a development login.");
     if (!this.accounts.some(({ email }) => email === devLogin.email))
       await this.add({ ...devLogin, name: "Test user" });
     this.seeded = true;
@@ -101,7 +76,7 @@ export class LocalAccounts {
   async state(cookie: string | undefined): Promise<SessionState> {
     const user = await this.find(cookie);
     return {
-      ...(this.singleOperator ? { fixtureOnly: true } : {}),
+      ...(this.fixtureOnly ? { fixtureOnly: true } : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
       devLogin: this.seeded ? devLogin : null,
@@ -123,91 +98,68 @@ export class LocalAccounts {
   }
 
   async login({ email, password }: Credentials) {
-    const now = Date.now();
-    const failed = this.failures.get(email);
-    if (failed && failed.until > now)
+    const account = this.accounts.find((item) => item.email === email);
+    if (!(await this.attempts.reserve(email, account !== undefined)))
       throw new DomainError(
         "TOO_MANY_ATTEMPTS",
         "Too many failed logins. Try again in a few minutes.",
         429,
       );
-    const account = this.accounts.find((item) => item.email === email);
     // Hashing for unknown emails too keeps the two failures alike.
     const hash = await derive(password, account?.salt ?? "none", 64);
     if (
       !account ||
       (!this.seeded && account.email === devLogin.email) ||
       !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))
-    ) {
-      this.fail(email, now);
+    )
       throw new DomainError(
         "INVALID_LOGIN",
         "The email or password is incorrect.",
         401,
       );
-    }
-    this.failures.delete(email);
+    await this.attempts.clear(email);
     return this.sessions.issue(account.id);
-  }
-
-  private fail(email: string, now: number) {
-    for (const [key, { until }] of this.failures)
-      if (until && until <= now) this.failures.delete(key);
-    if (!this.failures.has(email) && this.failures.size >= maxTracked) return;
-    const count = (this.failures.get(email)?.count ?? 0) + 1;
-    this.failures.set(
-      email,
-      count >= maxFailures
-        ? { count: 0, until: now + lockSeconds * 1000 }
-        : { count, until: 0 },
-    );
   }
 
   logout(cookie: string | undefined) {
     return this.sessions.revoke(cookie);
   }
 
+  async listSessions(cookie: string | undefined) {
+    return this.sessions.list((await this.require(cookie)).id, cookie);
+  }
+
+  async revokeSessions(cookie: string | undefined, id: string | null) {
+    return this.sessions.revokeFor((await this.require(cookie)).id, cookie, id);
+  }
+
   private async add({ email, password, name }: z.infer<typeof signupInput>) {
     const salt = randomBytes(16).toString("hex");
     const hash = (await derive(password, salt, 64)).toString("hex");
-    // Checked after hashing, with no await before the push.
-    if (this.accounts.some((item) => item.email === email))
-      throw new DomainError(
-        "ACCOUNT_EXISTS",
-        "An account with this email already exists. Log in instead.",
-        409,
-      );
-    if (this.accounts.length >= (this.singleOperator ? 1 : maxAccounts))
-      throw new DomainError(
-        "ACCOUNT_LIMIT",
-        "This installation cannot take more accounts.",
-        409,
-      );
     const account = { id: randomUUID(), email, name, salt, hash };
-    this.accounts.push(account);
-    try {
-      await this.save();
-    } catch (error) {
-      this.accounts = this.accounts.filter((item) => item !== account);
-      throw error;
-    }
+    // Serialize admission and persistence. Readers see only committed accounts.
+    const pending = this.writing.then(async () => {
+      if (this.accounts.some((item) => item.email === email))
+        throw new DomainError(
+          "ACCOUNT_EXISTS",
+          "An account with this email already exists. Log in instead.",
+          409,
+        );
+      if (this.accounts.length >= (this.singleOperator ? 1 : maxAccounts))
+        throw new DomainError(
+          "ACCOUNT_LIMIT",
+          "This installation cannot take more accounts.",
+          409,
+        );
+      const next = [...this.accounts, account];
+      await this.store.addAccount(account, next);
+      this.accounts = next;
+    });
+    this.writing = pending.catch(() => {});
+    await pending;
     return account;
   }
 
-  private save() {
-    this.writing = this.writing
-      .catch(() => {})
-      .then(async () => {
-        await mkdir(this.root, { recursive: true, mode: 0o700 });
-        await writeFileAtomic(
-          join(this.root, "accounts.json"),
-          JSON.stringify(this.accounts),
-        );
-      });
-    return this.writing;
-  }
-
-  /** The account of a session, or nothing without a valid one. */
   async find(cookie: string | undefined) {
     const subject = await this.sessions.subject(cookie);
     return this.accounts.find(
@@ -276,6 +228,35 @@ export function authRoutes(
       async (request, reply) =>
         reply
           .header("set-cookie", await account.logout(request.headers.cookie))
+          .send({ ok: true }),
+    );
+    app.get(
+      "/auth/sessions",
+      { schema: { summary: "List your active sessions" } },
+      async (request) => account.listSessions(request.headers.cookie),
+    );
+    app.post(
+      "/auth/sessions/:id/revoke",
+      {
+        schema: { summary: "End another session", params: json(sessionParams) },
+      },
+      async (request) => {
+        await account.revokeSessions(
+          request.headers.cookie,
+          sessionParams.parse(request.params).id,
+        );
+        return { ok: true };
+      },
+    );
+    app.post(
+      "/auth/logout-all",
+      { schema: { summary: "Log out of every session on your account" } },
+      async (request, reply) =>
+        reply
+          .header(
+            "set-cookie",
+            await account.revokeSessions(request.headers.cookie, null),
+          )
           .send({ ok: true }),
     );
   };

@@ -4,7 +4,6 @@ import { splitCss } from "./css.js";
 import type { SiteDna } from "./model.js";
 
 export interface Token {
-  /** The CSS variable, without the dashes. */
   name: string;
   css: string;
   /** Where the value goes in the JSON file, as group and key. */
@@ -198,6 +197,17 @@ export function designTokens(dna: SiteDna): { base: Token[]; dark: Token[] } {
 const line = ({ name, css }: { name: string; css: string }, pad = "  ") =>
   `${pad}--${name}: ${css};`;
 
+const darkRule = (tokens: Token[]) =>
+  tokens.length
+    ? [
+        "@media (prefers-color-scheme: dark) {",
+        "  :root {",
+        ...tokens.map((token) => line(token, "    ")),
+        "  }",
+        "}",
+      ]
+    : [];
+
 function stylesheet(dna: SiteDna, extra: boolean) {
   const { base, dark } = designTokens(dna);
   const shown = (tokens: Token[]) =>
@@ -211,19 +221,10 @@ function stylesheet(dna: SiteDna, extra: boolean) {
       (token) => `  --dna-${token.name}: var(--${token.source});`,
     ),
     "}",
-    ...(dark.length
-      ? [
-          "@media (prefers-color-scheme: dark) {",
-          "  :root {",
-          ...shown(dark).map((token) => line(token, "    ")),
-          "  }",
-          "}",
-        ]
-      : []),
+    ...darkRule(shown(dark)),
   ].join("\n");
 }
 
-/** The tokens as DESIGN.md and the MCP server give them. */
 export const cssTokens = (dna: SiteDna) => stylesheet(dna, false);
 
 /** Tailwind v4 theme names, which turn into utilities such as bg-accent. */
@@ -255,19 +256,10 @@ export function tailwindTokens(dna: SiteDna) {
     "@theme {",
     ...theme(base).map((token) => line(token)),
     "}",
-    ...(dark.length
-      ? [
-          "@media (prefers-color-scheme: dark) {",
-          "  :root {",
-          ...theme(dark).map((token) => line(token, "    ")),
-          "  }",
-          "}",
-        ]
-      : []),
+    ...darkRule(theme(dark)),
   ].join("\n");
 }
 
-/** The downloads: Design Tokens Community Group JSON and matching CSS. */
 export function semanticTokens(dna: SiteDna) {
   const groups: Record<string, Record<string, unknown>> = {};
   const { base, dark } = designTokens(dna);

@@ -1,10 +1,11 @@
-/** Turns raw page records into a clean, bounded and safe report. */
 import type { RawCapture, RawElement, RawRecord } from "./collect.js";
 import { motionReportSchema } from "./model.js";
 import type {
   Keyframe,
+  Link,
   MotionReport,
   Scene,
+  SceneStage,
   Style,
   Track,
   Trigger,
@@ -38,13 +39,13 @@ export function cleanCss(value: string, max = 300) {
     safe.split("(").length === safe.split(")").length;
   return balanced ? safe : "";
 }
-const cleanText = (value: string, max: number) =>
+export const cleanText = (value: string, max: number) =>
   value
     .replace(/[\u0000-\u001f\u007f<`|*]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
-const cleanStyle = (style: Style) =>
+export const cleanStyle = (style: Style) =>
   Object.fromEntries(
     Object.entries(style).flatMap(([name, value]) => {
       if (!/^[a-z-]{2,40}$/.test(name)) return [];
@@ -114,12 +115,13 @@ function merge(records: RawRecord[]): RawRecord[] {
   });
 }
 
-const appearance = (element: RawElement) => ({
+export const appearance = (element: RawElement) => ({
   tag: cleanText(element.tag, 20),
   text: cleanText(element.text, 40),
   width: element.width,
   height: element.height,
   style: cleanStyle(element.style),
+  ...(element.image ? { image: element.image } : {}),
 });
 
 export function buildMotion(input: {
@@ -127,6 +129,8 @@ export function buildMotion(input: {
   title: string;
   libraries: string[];
   phases: Phase[];
+  links?: Link[];
+  stage?: SceneStage | undefined;
   notes: string[];
 }): MotionReport {
   const tracks = new Map<string, Track>();
@@ -135,6 +139,10 @@ export function buildMotion(input: {
   let dropped = 0;
   const scenes: Scene[] = [];
   let remaining = 480;
+  // The frame sampler also saw these move, as if they had played by themselves.
+  const followers = new Set(
+    (input.links ?? []).map(({ page, selector }) => `${page} ${selector}`),
+  );
   for (const { page, trigger, control, capture, release } of input.phases) {
     scrollLinked += capture.scrollLinked;
     const linkedRecords = capture.records.filter((record) => record.linked);
@@ -165,6 +173,13 @@ export function buildMotion(input: {
           }
           const element = batch.elements[record.element];
           if (!element) continue;
+          if (
+            record.source === "script" &&
+            followers.has(
+              `${cleanText(page, 200)} ${cleanText(element.selector, 200)}`,
+            )
+          )
+            continue;
           const keyframes = frames(record);
           if (!keyframes.length) continue;
           const timing = {
@@ -239,6 +254,8 @@ export function buildMotion(input: {
   return motionReportSchema.parse({
     schemaVersion: "2",
     scenes,
+    ...(input.links?.length ? { links: input.links } : {}),
+    ...(input.stage ? { stage: input.stage } : {}),
     sourceUrl: input.sourceUrl,
     title: cleanText(input.title, 150),
     capturedAt: new Date().toISOString(),
@@ -249,8 +266,14 @@ export function buildMotion(input: {
       scrollLinked
         ? `${scrollLinked} scroll-linked effects detected. Their progress is normalized to one second for scrubbing. Original scroll ranges are not preserved.`
         : "",
-      input.libraries.includes("canvas or WebGL drawing")
-        ? "Motion drawn inside canvas or WebGL cannot be read."
+      input.stage && !input.stage.replay
+        ? !input.stage.draws &&
+          input.stage.canvases.some(({ kind }) => kind === "webgl2")
+          ? "The 3D scene had not drawn anything after a minute, so it was not recorded. The website may have been slow to load. Scan it again."
+          : "The 3D scene could be described but not replayed. It was too large, or it is drawn without WebGL 2."
+        : "",
+      !input.stage && input.libraries.includes("canvas or WebGL drawing")
+        ? "The page has a canvas, but no WebGL scene was found. Motion in 2D canvases is not recorded."
         : "",
       input.libraries.includes("Lottie")
         ? "Lottie artwork is not extracted."

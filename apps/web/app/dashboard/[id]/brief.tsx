@@ -12,7 +12,6 @@ import { date, Helix } from "../shared";
 
 type Brief = NonNullable<LibraryDetail["brief"]>;
 
-/** Bold, italic and code from the model's Markdown, as React nodes. */
 function inline(text: string): ReactNode[] {
   return text
     .split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`)/g)

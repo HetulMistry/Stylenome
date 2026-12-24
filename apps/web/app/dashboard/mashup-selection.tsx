@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { Button, buttonVariants } from "../ui/button";
 import { Palette } from "./shared";
 
-function useSelection(
+export function useSelection(
   items: LibraryItem[],
   visible: LibraryItem[],
   initial?: string[],
@@ -127,15 +127,6 @@ function useSelection(
     );
   }
   return { checkbox, toolbar, count };
-}
-
-export function useWebsiteSelection(items: LibraryItem[], visible = items) {
-  const selection = useSelection(items, visible);
-  return {
-    checkbox: selection.checkbox,
-    count: selection.count,
-    actions: selection.toolbar(),
-  };
 }
 
 export function SourcePicker({

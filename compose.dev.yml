@@ -3,6 +3,7 @@ name: stylenome-dev
 services:
   postgres:
     image: postgres:17.7-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: stylenome
       POSTGRES_USER: stylenome
@@ -17,5 +18,119 @@ services:
     volumes:
       - postgres:/var/lib/postgresql/data
 
+  # Files of saved designs, used by local mode when MONGODB_URL is set.
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: stylenome
+      MONGO_INITDB_ROOT_PASSWORD: ${POSTGRES_PASSWORD:-stylenome-local}
+    ports:
+      - "127.0.0.1:57017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      # Each check starts a whole shell, so check often only while starting.
+      start_period: 60s
+      start_interval: 2s
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    volumes:
+      - mongo:/data/db
+
+  # Only short-lived request and login counts, so nothing is saved to disk.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      [
+        "redis-server",
+        "--save",
+        "",
+        "--requirepass",
+        "${POSTGRES_PASSWORD:-stylenome-local}",
+      ]
+    ports:
+      - "127.0.0.1:56379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qE 'PONG|NOAUTH'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Optional AI router for developers. "bun run dev:local" starts it when .env
+  # selects it, and so does "bun run stack:up". See docs/omniroute.md.
+  omniroute:
+    extends:
+      file: compose.yml
+      service: omniroute
+
+  # Local mode in containers, for "bun run stack:up". It uses the databases above
+  # and ./data, as "bun run dev:local" does, so run one of the two at a time.
+  migrate:
+    extends:
+      file: compose.yml
+      service: migrate
+    profiles: [app]
+    networks: !override [default]
+
+  api:
+    extends:
+      file: compose.yml
+      service: api
+    profiles: [app]
+    command: ["node", "dist/local.js"]
+    environment:
+      STORAGE_ROOT: /data
+      REDIS_URL: redis://:${POSTGRES_PASSWORD:-stylenome-local}@redis:6379
+      STYLENOME_WEB_ORIGIN: http://127.0.0.1:8080
+      STYLENOME_PUBLIC_URL: http://127.0.0.1:8080
+      STYLENOME_TRUST_PROXY: "1"
+    ports: !reset []
+    volumes: !override
+      - ./data:/data
+    networks: !override [default, front, scan, ai]
+
+  scanner:
+    extends:
+      file: compose.yml
+      service: scanner
+    profiles: [app]
+
+  egress:
+    extends:
+      file: compose.yml
+      service: egress
+    profiles: [app]
+
+  web:
+    extends:
+      file: compose.yml
+      service: web
+    profiles: [app]
+    build:
+      args:
+        PUBLIC_STYLENOME_API_URL: http://127.0.0.1:8080
+    ports: !reset []
+
+  gateway:
+    extends:
+      file: compose.vps.yml
+      service: gateway
+    profiles: [app]
+    ports: !override
+      - "127.0.0.1:8080:8080"
+
+networks:
+  front:
+  scan:
+    internal: true
+  crawl:
+    internal: true
+  outside:
+  ai:
+
 volumes:
   postgres:
+  mongo:
+  omniroute:

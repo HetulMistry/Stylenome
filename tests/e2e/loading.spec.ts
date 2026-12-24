@@ -2,7 +2,6 @@ import { gzipSync } from "node:zlib";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-/** Collects the scripts a page downloads, by address. */
 function scripts(page: Page) {
   const found = new Map<string, Promise<Buffer>>();
   page.on("response", (response) => {

@@ -6,6 +6,7 @@ import {
 } from "@stylenome/dna";
 import type { SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
+import { readJson } from "./chat.js";
 import { cleanBrief, pickShots } from "./brief.js";
 import type { AIProvider } from "./provider.js";
 
@@ -45,6 +46,19 @@ function observations(dna: SiteDna) {
   return evidence;
 }
 
+/** What a validator found wrong, short enough to send back to the model. */
+export function problemOf(error: unknown) {
+  const { issues, message } = error as {
+    issues?: { path: PropertyKey[]; message: string }[];
+    message: string;
+  };
+  return (
+    issues
+      ?.slice(0, 4)
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}.`)
+      .join(" ") ?? message
+  ).slice(0, 500);
+}
 const plain = (text: string) =>
   cleanBrief(text)
     .replace(/[<>#\x60*|[\]\\]/g, "")
@@ -131,31 +145,30 @@ export async function constructDna(
     }
     signal.throwIfAborted();
     try {
-      if (text.length > 40000) throw new Error();
-      const result = constructionSchema.parse(
-        JSON.parse(
-          text
-            .trim()
-            .replace(/^\x60{3}(?:json)?\s*/i, "")
-            .replace(/\s*\x60{3}$/, ""),
-        ),
-      );
+      if (text.length > 40000) throw new Error("The answer is too long.");
+      const result = constructionSchema.parse(readJson(text));
       const domains = new Set(result.sections.map((s) => s.domain));
-      if (domains.size !== dnaDomains.length) throw new Error();
+      if (domains.size !== dnaDomains.length)
+        throw new Error("A domain is missing or appears twice.");
       for (const section of result.sections) {
         if (
           !section.evidence.every((key) =>
             Object.hasOwn(evidence[section.domain]!, key),
           )
         )
-          throw new Error();
+          throw new Error(
+            `The section ${section.domain} cites evidence that is not listed for it.`,
+          );
         section.name = plain(section.name);
         section.rule = plain(section.rule);
       }
       const names = new Set<string>();
       const missing = new Set(sources.map(family));
       for (const { name, source } of result.tokens) {
-        if (!sources.includes(source) || names.has(name)) throw new Error();
+        if (!sources.includes(source) || names.has(name))
+          throw new Error(
+            `The token ${name} repeats a name or uses an unlisted source.`,
+          );
         names.add(name);
         missing.delete(family(source));
       }
@@ -167,10 +180,11 @@ export async function constructDna(
         continue;
       }
       if (Object.keys(result.defaults).length !== Object.keys(choices).length)
-        throw new Error();
+        throw new Error("defaults must hold exactly requiredDefaultKeys.");
       for (const [key, options] of Object.entries(choices)) {
         const index = result.defaults[key];
-        if (index === undefined || index >= options.length) throw new Error();
+        if (index === undefined || index >= options.length)
+          throw new Error(`defaults.${key} is not an available index.`);
       }
       // Promote an observed recipe without dropping alternatives or modifying the scan.
       const primary = <T>(items: T[], key: string) => {
@@ -200,9 +214,9 @@ export async function constructDna(
           vision: images.length > 0,
         },
       });
-    } catch {
-      feedback =
-        "The prior response was invalid. Return the exact JSON shape, all domains once, only matching evidence keys and listed token sources.\n";
+    } catch (error) {
+      // The model repeats a mistake that nobody names.
+      feedback = `The prior response was invalid: ${problemOf(error)} Return the exact JSON shape, all domains once, only matching evidence keys and listed token sources.\n`;
     }
   }
   throw new DomainError(

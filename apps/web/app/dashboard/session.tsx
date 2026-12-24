@@ -1,13 +1,14 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { LogOut } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError } from "@stylenome/api-client";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LogOut, ShieldCheck, X } from "lucide-react";
 import { api } from "../../lib/api";
-import { sessionKey, useSession } from "../account";
+import { explain, useSession } from "../account";
 import { Button } from "../ui/button";
 
-/** Sends visitors without a session to the login page. */
 export function useRequiredSession() {
   const session = useSession();
   const loggedOut = session.isSuccess && !session.data.email;
@@ -20,12 +21,14 @@ export function useRequiredSession() {
 export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
   const client = useQueryClient();
   const session = useSession();
+  const [managing, setManaging] = useState(false);
+  function signedOut() {
+    client.clear();
+    window.location.replace("/login");
+  }
   const logout = useMutation({
     mutationFn: () => api.logout(),
-    onSuccess: () => {
-      client.removeQueries({ queryKey: ["library"] });
-      return client.invalidateQueries({ queryKey: sessionKey });
-    },
+    onSuccess: signedOut,
   });
   const name = session.data?.name?.trim() || session.data?.email || undefined;
   const label = logout.isError ? "Try logging out again" : "Log out";
@@ -42,7 +45,27 @@ export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
       <Button
         variant="outline"
         size="sm"
-        aria-disabled={logout.isPending}
+        className="session-trigger"
+        aria-label="Active sessions"
+        title="Active sessions"
+        aria-haspopup="dialog"
+        disabled={logout.isPending}
+        onClick={() => setManaging(true)}
+      >
+        <ShieldCheck aria-hidden />
+      </Button>
+      {managing &&
+        createPortal(
+          <SessionDialog
+            onClose={() => setManaging(false)}
+            onLogout={signedOut}
+          />,
+          document.body,
+        )}
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={logout.isPending}
         aria-label={label}
         title={label}
         onClick={() => logout.mutate()}
@@ -50,5 +73,184 @@ export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
         {sidebar ? <LogOut aria-hidden /> : label}
       </Button>
     </div>
+  );
+}
+
+const timestamp = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
+
+function SessionDialog({
+  onClose,
+  onLogout,
+}: {
+  onClose: () => void;
+  onLogout: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const [confirm, setConfirm] = useState<string>();
+  const [notice, setNotice] = useState("");
+  const sessions = useQuery({
+    queryKey: ["active-sessions"],
+    queryFn: () => api.sessions(),
+    retry: false,
+    gcTime: 0,
+  });
+  const end = useMutation({
+    mutationFn: (id: string) =>
+      id === "all" ? api.logoutAll() : api.revokeSession(id),
+    onSuccess: async (_, id) => {
+      if (id === "all") return onLogout();
+      setConfirm(undefined);
+      close.current?.focus();
+      setNotice("Session ended.");
+      await sessions.refetch();
+    },
+    onError: async (error) => {
+      setNotice("");
+      if (error instanceof ApiRequestError && error.status === 404) {
+        await sessions.refetch();
+      }
+    },
+  });
+  const error = sessions.error ?? end.error;
+  useEffect(() => {
+    if (error instanceof ApiRequestError && error.status === 401) onLogout();
+  }, [error, onLogout]);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const target = sessions.data?.find((s) => s.id === confirm && !s.current);
+  function choose(id?: string) {
+    setConfirm(id);
+    setNotice("");
+    end.reset();
+    close.current?.focus();
+  }
+  return (
+    <dialog
+      className="scan-dialog session-dialog"
+      ref={dialog}
+      aria-labelledby="sessions-title"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") event.stopPropagation();
+      }}
+      onClose={onClose}
+    >
+      <div className="dashboard-heading">
+        <h2 id="sessions-title">Active sessions</h2>
+        <Button
+          ref={close}
+          size="sm"
+          variant="outline"
+          aria-label="Close sessions"
+          onClick={() => dialog.current?.close()}
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
+      {sessions.isPending ? (
+        <p role="status">Loading sessions…</p>
+      ) : sessions.isError ? (
+        <div role="alert">
+          <p>{explain(sessions.error)}</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void sessions.refetch()}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : !sessions.data.length ? (
+        <p>
+          No active sessions. <a href="/login">Log in again</a>
+        </p>
+      ) : confirm ? (
+        <>
+          <p>
+            {confirm === "all"
+              ? "This will log you out on every device, including this one. Shared links will still work."
+              : target
+                ? "End the session started " +
+                  timestamp.format(new Date(target.createdAt)) +
+                  "?"
+                : "This session has already ended."}
+          </p>
+          <div className="row">
+            {(confirm === "all" || target) && (
+              <Button
+                size="sm"
+                disabled={end.isPending}
+                onClick={() => end.mutate(confirm)}
+              >
+                {confirm === "all" ? "Confirm logout" : "Confirm end session"}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={end.isPending}
+              onClick={() => choose()}
+            >
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <ul>
+            {sessions.data.map((s) => (
+              <li key={s.id}>
+                <div>
+                  <strong>
+                    {s.current ? "This session" : "Other session"}
+                  </strong>
+                  <p>
+                    Signed in{" "}
+                    <time dateTime={s.createdAt}>
+                      {timestamp.format(new Date(s.createdAt))}
+                    </time>
+                  </p>
+                  <p>
+                    Expires{" "}
+                    <time dateTime={s.expiresAt}>
+                      {timestamp.format(new Date(s.expiresAt))}
+                    </time>
+                  </p>
+                </div>
+                {!s.current && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={end.isPending}
+                    aria-label={
+                      "End session started " +
+                      timestamp.format(new Date(s.createdAt))
+                    }
+                    onClick={() => choose(s.id)}
+                  >
+                    End session
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p role="status">{notice}</p>
+          <div className="row">
+            <Button
+              size="sm"
+              disabled={end.isPending}
+              onClick={() => choose("all")}
+            >
+              Log out everywhere
+            </Button>
+          </div>
+        </>
+      )}
+      {end.isError && <p role="alert">{explain(end.error)}</p>}
+    </dialog>
   );
 }

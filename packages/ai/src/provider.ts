@@ -11,7 +11,6 @@ export interface AIProvider {
   generate(input: {
     prompt: string;
     system?: string;
-    /** Pictures for a model that can see. */
     images?: { mime: string; data: Uint8Array }[];
     maxTokens?: number;
     signal?: AbortSignal;

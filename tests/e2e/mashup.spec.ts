@@ -54,8 +54,12 @@ test("reviews a prompt change before applying it and preserves manual edits", as
         },
         reason: "Use the coastal palette.",
       }));
-      return respond({ ...directions[0], directions });
+      return respond({ ...directions[0], directions, notice: "AI is off." });
     }
+    if (url.endsWith("/mashups/page"))
+      return respond({
+        html: `<p>Radius ${req.postDataJSON().radius}</p>`,
+      });
     if (url.endsWith("/sources")) {
       sourceLoads++;
       const source = {
@@ -87,6 +91,10 @@ test("reviews a prompt change before applying it and preserves manual edits", as
   await cards.nth(4).click();
   await expect(name).toHaveValue("Ocean");
   await expect(page.locator(".mix-action")).toHaveCSS("border-radius", "24px");
+  await expect(page.getByText("AI is off.")).toBeVisible();
+  const sample = page.getByTitle("Sample page in this design");
+  await expect(sample).toHaveAttribute("sandbox", "allow-scripts");
+  await expect(sample.contentFrame().getByText("Radius 24")).toBeVisible();
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(name).toHaveValue("North Shore");
   await name.fill("My notes");

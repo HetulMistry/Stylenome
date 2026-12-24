@@ -1,0 +1,65 @@
+# Caddy on a shared VPS
+
+One Caddy owns ports 80 and 443 of the server, gets the HTTPS certificates, and sends each domain to its project. It uses the official `caddy:2-alpine` image. The README lists [the other containers](../../README.md#containers-and-images). Each project keeps its own Compose file, databases and private networks. Only a project's own gateway joins the shared network `edge`.
+
+```text
+internet -> Caddy (80, 443) -> edge network -> Stylenome's Nginx (8082) -> web and API
+                                            -> another project
+```
+
+You need Caddy only for a public domain. A private server can stay on the [SSH tunnel](pipeline.md#start-locally).
+
+## Start Caddy once
+
+Caddy is a Compose project of its own, so deploying Stylenome never restarts it. Keep its files outside the release folders:
+
+```bash
+mkdir -p ~/caddy
+cp -r compose.caddy.yml infrastructure ~/caddy/
+cd ~/caddy
+docker compose -f compose.caddy.yml up -d
+```
+
+Open ports 80 and 443 in the firewall. Port 443 also uses UDP.
+
+## Add Stylenome
+
+1. **Create the operator account first**, through the [SSH tunnel](pipeline.md#start-locally). The first signup owns the server. Nginx refuses signups that come through Caddy, so nobody on the internet can claim it.
+2. Point the domain's DNS at the server.
+3. Add `STYLENOME_DOMAIN=stylenome.example.com` to `~/stylenome/.env` and deploy. The release script then adds [compose.domain.yml](../../compose.domain.yml), which sets the public address and joins Nginx to `edge`.
+4. Tell Caddy about it:
+
+```bash
+cd ~/caddy/infrastructure/caddy/sites
+cp stylenome.caddy.example stylenome.caddy
+nano stylenome.caddy
+docker compose -f ~/caddy/compose.caddy.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again.
+
+## Add another project
+
+Join the project's own web container to `edge` with an alias:
+
+```yaml
+services:
+  web:
+    networks:
+      default:
+      edge:
+        aliases: [shop]
+networks:
+  edge:
+    external: true
+```
+
+Then add `sites/shop.caddy` and reload Caddy:
+
+```text
+shop.example.com {
+	reverse_proxy shop:3000
+}
+```
+
+Keep databases off `edge`. Every container on it can reach the others, and Stylenome's Nginx believes the client address that arrives on port 8082, which it uses for request limits.

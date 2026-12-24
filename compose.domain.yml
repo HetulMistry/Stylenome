@@ -1,0 +1,22 @@
+# Adds a public domain behind the shared Caddy of this server.
+# Create the operator account first. See docs/deployment/caddy.md.
+services:
+  api:
+    environment:
+      STYLENOME_WEB_ORIGIN: https://${STYLENOME_DOMAIN:?Set STYLENOME_DOMAIN}
+  web:
+    build:
+      args:
+        PUBLIC_STYLENOME_API_URL: https://${STYLENOME_DOMAIN}
+        PUBLIC_STYLENOME_SITE_URL: https://${STYLENOME_DOMAIN}
+  gateway:
+    environment:
+      STYLENOME_DOMAIN: ${STYLENOME_DOMAIN}
+    networks:
+      front:
+      edge:
+        aliases: [stylenome]
+
+networks:
+  edge:
+    external: true

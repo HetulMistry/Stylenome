@@ -39,6 +39,41 @@ services:
         condition: service_healthy
     networks: [backend]
 
+  # Files of saved designs, such as screenshots and page text.
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    # Its default cache is half of the memory, which other projects may need.
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: stylenome
+      MONGO_INITDB_ROOT_PASSWORD: ${POSTGRES_PASSWORD:-stylenome-local}
+    networks: [stores]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      # Each check starts a whole shell, so check often only while starting.
+      start_period: 60s
+      start_interval: 2s
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    volumes:
+      - mongo:/data/db
+
+  # Request and login counts. Only the API can reach it, and nothing is saved.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    cap_drop: [ALL]
+    user: redis
+    command: ["redis-server", "--save", ""]
+    networks: [stores]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     <<: *service
     build:
@@ -50,6 +85,14 @@ services:
       STYLENOME_HOST: 0.0.0.0
       STORAGE_ROOT: /var/lib/stylenome-auth
       STYLENOME_ARTIFACT_ROOT: /var/lib/stylenome
+      REDIS_URL: redis://redis:6379
+      MONGODB_URL: mongodb://stylenome:${POSTGRES_PASSWORD:-stylenome-local}@mongo:27017/stylenome?authSource=admin
+      STYLENOME_SCANNER_URL: http://scanner:4100
+      STYLENOME_AI_PROVIDER: ${STYLENOME_AI_PROVIDER:-disabled}
+      STYLENOME_AI_MODEL: ${STYLENOME_AI_MODEL:-}
+      STYLENOME_AI_API_KEY: ${STYLENOME_AI_API_KEY:-}
+      STYLENOME_AI_BACKUP_KEY: ${STYLENOME_AI_BACKUP_KEY:-}
+      STYLENOME_AI_BASE_URL: ${STYLENOME_AI_BASE_URL:-http://omniroute:20128/v1}
       STYLENOME_WEB_ORIGIN: ${STYLENOME_WEB_ORIGIN:-http://127.0.0.1:3000}
     volumes:
       - auth:/var/lib/stylenome-auth
@@ -57,9 +100,15 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      scanner:
+        condition: service_healthy
     ports:
       - "127.0.0.1:4000:4000"
-    networks: [front, backend]
+    networks: [front, backend, stores, scan, ai]
     healthcheck:
       test:
         [
@@ -81,17 +130,107 @@ services:
     environment:
       <<: *database-env
       STORAGE_ROOT: /var/lib/stylenome
+      STYLENOME_SCANNER_URL: http://scanner:4100
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-1}
+      WORKER_HEALTH_PORT: "4101"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4101/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     depends_on:
       api:
         condition: service_healthy
-    networks: [backend]
+    networks: [backend, scan]
     volumes:
       - artifacts:/var/lib/stylenome
     shm_size: 256mb
     mem_limit: 2g
     cpus: 2
     pids_limit: 256
+
+  # Reads public pages. It holds no secrets, reaches no database, and its only
+  # way out is the egress gateway. See docs/deployment/isolation.md.
+  scanner:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infrastructure/docker/services.Dockerfile
+      target: worker
+    command: ["node", "/app/apps/scanner/dist/index.js"]
+    # Docker's default profile plus what Chromium needs to create its sandbox.
+    security_opt:
+      - "no-new-privileges:true"
+      - "seccomp=infrastructure/docker/chromium-seccomp.json"
+    environment:
+      STYLENOME_EGRESS_URL: http://egress:8888
+    depends_on:
+      egress:
+        condition: service_healthy
+    networks: [scan, crawl]
+    shm_size: 1gb
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 1024
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4100/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Checks every address before it connects, and keeps the budget of each scan.
+  egress:
+    <<: *service
+    build:
+      context: .
+      dockerfile: infrastructure/docker/services.Dockerfile
+      target: api
+    command: ["node", "/app/apps/scanner/dist/egress.js"]
+    security_opt: ["no-new-privileges:true"]
+    networks: [crawl, outside]
+    mem_limit: 512m
+    healthcheck:
+      # Any answer will do: a request without limits is refused.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8888/').catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional AI router. Start it with "--profile omniroute". See docs/omniroute.md.
+  omniroute:
+    image: cheaperinference/omniroute:3.8.56
+    profiles: [omniroute]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s
+    environment:
+      - INITIAL_PASSWORD
+      # Only this host and the API can reach it. Unset, it refuses calls without a key.
+      - REQUIRE_API_KEY=${REQUIRE_API_KEY:-false}
+    ports:
+      - "127.0.0.1:20128:20128"
+    # Holds provider logins, so it stays off the networks of the databases.
+    networks: [ai]
+    volumes:
+      - omniroute:/app/data
 
   web:
     <<: *service
@@ -120,9 +259,20 @@ services:
 networks:
   backend:
     internal: true
+  stores:
+    internal: true
+  scan:
+    internal: true
+  crawl:
+    internal: true
+  # Only the egress gateway joins this one.
+  outside:
+  ai:
   front:
 
 volumes:
   postgres:
+  mongo:
+  omniroute:
   artifacts:
   auth:

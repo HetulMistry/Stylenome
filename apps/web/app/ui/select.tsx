@@ -13,7 +13,6 @@ const ReactSelect = lazyPart<
   Props<Option<string | number>, false, GroupBase<Option<string | number>>>
 >(async () => (await import("react-select")).default);
 
-/** The dropdown used across the app. Its look lives in globals.css. */
 export function Select<T extends string | number>({
   id,
   label,
@@ -24,7 +23,6 @@ export function Select<T extends string | number>({
 }: {
   /** Also the input's id, so that a label element can point at it. */
   id: string;
-  /** Names the control when no visible label does. */
   label?: string;
   value: T;
   options: Option<T>[];

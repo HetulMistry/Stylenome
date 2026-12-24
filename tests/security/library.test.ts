@@ -174,7 +174,6 @@ it("keeps each account's designs private until their owner shares them", async (
   expect(own.headers["cache-control"]).toBe("private, no-store");
   expect((await call(`/dna/${id}/shots/1-1440.jpg`, owner)).body).toBe("jpeg");
 
-  // Only the owner creates and revokes the link.
   for (const action of ["share", "share/revoke"]) {
     const path = `/library/${id}/${action}`;
     expect((await call(path, "", {})).statusCode).toBe(401);
@@ -220,7 +219,6 @@ it("keeps each account's designs private until their owner shares them", async (
   expect((await rescan(owner)).statusCode).toBe(202);
   await library.idle();
 
-  // Saved designs survive a restart.
   await call(`/library/${id}`, owner, { saved: true, name: "Kept" });
   const reopened = await openLibrary();
   expect(reopened.markdown(id)).toContain("# Design DNA");
@@ -374,6 +372,33 @@ it("keeps each account's designs private until their owner shares them", async (
   expect(
     partial.directions.filter((d: { origin: string }) => d.origin === "ai"),
   ).toHaveLength(1);
+  expect(partial.notice).toContain("The model gave 1 usable design.");
+  // Unusable answers get one more try, and then the reason reaches the person.
+  answer = "no JSON here";
+  const before = modelCalls;
+  const measured = (
+    await call(suggest, owner, { draft, candidates, mode: "suggest" })
+  ).json();
+  expect(modelCalls - before).toBe(2);
+  expect(measured.directions).toHaveLength(5);
+  expect(measured.notice).toContain("measured in your designs");
+
+  // A sample page is private too, and cannot reach the app it is shown in.
+  const page = `/dna/${id}/preview.html`;
+  expect((await call(page)).statusCode).toBe(401);
+  expect((await call(page, other)).statusCode).toBe(404);
+  expect((await call(`${page}?theme=neon`, owner)).statusCode).toBe(400);
+  const sample = await call(`${page}?theme=dark`, owner);
+  expect(sample.statusCode).toBe(200);
+  expect(sample.headers["content-security-policy"]).toMatch(
+    /^sandbox allow-scripts; default-src 'none'/,
+  );
+  expect((await call("/library/mashups/page", other, draft)).statusCode).toBe(
+    404,
+  );
+  expect(
+    (await call("/library/mashups/page", owner, draft)).json().html,
+  ).toContain("--color-accent: #335577");
   expect((await call("/library", owner)).json()).toHaveLength(2);
   const saved = await call("/library/mashups", owner, next);
   const markdown = (await call(`/library/${saved.json().id}`, owner)).json()
@@ -415,6 +440,32 @@ it("keeps one account's single-page scans from another", async () => {
   const open = (await call("/projects", "", input)).json();
   expect((await call(`/projects/${open.id}`)).statusCode).toBe(200);
   expect(await list(other)).toEqual([]);
+});
+
+it("denies saved files and mutations after global logout without changing share permissions", async () => {
+  const owner = await signUp("sessions@example.com");
+  const { id } = (
+    await call("/library/scans", owner, { url: "https://93.184.215.14/" })
+  ).json();
+  await library.idle();
+  const share = (await call(`/library/${id}/share`, owner, {})).json();
+  const sharedPath = new URL(share.link).pathname.slice("/api/v1".length);
+  expect((await call("/auth/logout-all", owner, {})).statusCode).toBe(200);
+  for (const path of [
+    "/library",
+    "/bookmarks",
+    `/library/${id}`,
+    `/library/${id}/brand-kit.zip`,
+    `/dna/${id}/DESIGN.md`,
+    `/dna/${id}/shots/1-1440.jpg`,
+  ])
+    expect((await call(path, owner)).statusCode, path).toBe(401);
+  for (const action of ["delete", "share", "share/revoke", "rescan"])
+    expect(
+      (await call(`/library/${id}/${action}`, owner, {})).statusCode,
+      action,
+    ).toBe(401);
+  expect((await call(sharedPath)).statusCode).toBe(200);
 });
 
 it("compares a scan with the result its rescan replaced", async () => {
@@ -467,7 +518,6 @@ it("compares a scan with the result its rescan replaced", async () => {
     expect([await image(true), await image(false)]).toEqual(["v1", "v2"]);
   };
   await check(store);
-  // A failed rescan replaces neither side.
   await store.rescan(user, first.id);
   await store.idle();
   await check(store);

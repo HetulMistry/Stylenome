@@ -9,7 +9,15 @@ jobs:
       HUSKY: 0
       ASTRO_TELEMETRY_DISABLED: 1
       DATABASE_URL: postgresql://stylenome:stylenome-local@127.0.0.1:5432/stylenome
+      MONGODB_URL: mongodb://127.0.0.1:27017/stylenome
+      REDIS_URL: redis://127.0.0.1:6379
     services:
+      mongo:
+        image: mongo:7
+        ports: ["127.0.0.1:27017:27017"]
+      redis:
+        image: redis:7-alpine
+        ports: ["127.0.0.1:6379:6379"]
       postgres:
         image: postgres:17.7-alpine
         env:
@@ -34,6 +42,8 @@ jobs:
       - run: bun run format:check
       - run: bun audit --audit-level=high
       - run: bash -n infrastructure/deploy/release.sh
+      - run: bash tests/deployment/release.sh
+      - run: bash tests/deployment/backup-failure.sh
       - run: rustup target add wasm32-unknown-unknown
       - run: bun run build:wasm
       - run: STYLENOME_WASM=1 bun run vitest run tests/unit/median.test.ts
@@ -52,11 +62,17 @@ jobs:
 
       - name: Verify the private stack
         run: |
+          docker compose -f compose.yml -f compose.vps.yml config --format json |
+            jq -e '([.services | to_entries[] | select(.value.ports | length > 0) | .key] == ["gateway"])
+              and all(.services.gateway.ports[]; .host_ip == "127.0.0.1")'
           docker compose -f compose.yml -f compose.vps.yml up -d --build --wait --wait-timeout 240
-          curl -fsS http://127.0.0.1:8080/ready
-          curl -fsS http://127.0.0.1:8080/api/v1/auth/session
-          curl -fsS http://127.0.0.1:8081/ >/dev/null
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8081/api/v1/auth/session)" = 404
+          bash infrastructure/deploy/check.sh
+          bash tests/deployment/gateway-logs.sh
+      - name: Rehearse encrypted backup and isolated recovery
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          bash tests/deployment/recovery.sh
       - if: always()
         run: docker compose -f compose.yml -f compose.vps.yml down
 

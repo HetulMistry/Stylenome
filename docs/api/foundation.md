@@ -2,13 +2,12 @@
 
 Create a project with `POST /api/v1/projects` and JSON body `{"name":"Fixture","url":"https://stylenome.test/"}`. Use its returned `id` in `POST /api/v1/projects/<projectId>/scans` with JSON body `{"mode":"single-page"}`. Poll `GET /api/v1/scans/<scanId>` with the ID from the second response. Completed scans include references to JSON, CSS, and PNG artifacts. The worker writes the files to `STORAGE_ROOT`.
 
-In local mode (`bun run dev:local`), a project accepts any public page URL, belongs to the account whose session created it, and `GET /api/v1/scans/<scanId>/artifacts/<json|css|png>` returns the artifact contents.
+In local mode (`bun run dev:local`), authenticated projects belong to the account whose session created them. Only that account can read the project, start scans or download files from `GET /api/v1/scans/<scanId>/artifacts/<json|css|png>`. A request without a session cookie can still create an ownerless project accessible by ID. A stale or revoked cookie returns 401 on creation. Send the configured web origin on project and scan writes.
 
 Local mode also serves these routes. All but the share links need a session, a design answers only to its owner, and every `POST` except the MCP route needs the web origin.
 
 | Route                                                  | Purpose                                                                                   |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `POST /api/v1/auth/register`, `login`, `logout`        | Accounts and sessions                                                                     |
 | `POST /api/v1/library/scans`                           | Scan a website: `{"url":"https://example.com","maxPages":12,"motion":true}`               |
 | `GET /api/v1/library`, `GET /api/v1/library/<id>`      | Scan history and one design                                                               |
 | `POST /api/v1/library/<id>`, `<id>/delete`             | Rename, save or delete                                                                    |
@@ -18,7 +17,9 @@ Local mode also serves these routes. All but the share links need a session, a d
 | `POST /api/v1/library/<id>/share`, `<id>/share/revoke` | Create or get the share link, and revoke it                                               |
 | `GET /api/v1/library/<id>/compare?with=<id>`           | Compare with an earlier scan, or with `previous`                                          |
 | `GET /api/v1/dna/<id>/DESIGN.md`                       | Design file for its owner, also `CLAUDE.md`, `AGENTS.md`, `CONTENT.md` and `shots/<file>` |
-| `GET /api/v1/dna/<id>/motion/replay.html`              | Rebuilt motion; also `motion.css`, `.js`, `.json`, `MOTION.md`                            |
+| `POST /api/v1/library/mashups/page`                    | A sample page of a mix, as `{"html":"..."}`; `?theme=light` or `dark`                     |
+| `GET /api/v1/dna/<id>/preview.html`                    | A sample page in the design; `?theme=light` or `dark`                                     |
+| `GET /api/v1/dna/<id>/motion/replay.html`              | Rebuilt motion; also `motion.css`, `.js`, `.json`, `MOTION.md`, `scene.html`, `SCENE.md`  |
 | `GET /api/v1/share/<token>/DESIGN.md`                  | The same files through a share link, without a session                                    |
 | `POST /api/v1/share/<token>/mcp`                       | MCP server of a shared design (streamable HTTP, no sessions)                              |
 
@@ -37,6 +38,19 @@ Local mode also serves these routes. All but the share links need a session, a d
 `/api/v1/share/<token>/mcp` needs no session: the random token is the permission. It is stateless streamable HTTP. A request is refused with `403` when its `Origin` is not the web origin (`INVALID_ORIGIN`) or its `Host` is not the loopback address or the host of `STYLENOME_PUBLIC_URL` (`INVALID_HOST`). The route allows 600 requests a minute per client. `ask_design` and `plan_screen` need a configured model, run two at a time at most, and share a limit of 20 calls a minute; beyond it they return an error result.
 
 ## Accounts
+
+Both local and worker deployments use the same cookie endpoints under `/api/v1/auth`. Send the configured web `Origin` with every POST. Account identity comes from the verified cookie.
+
+| Method and path                 | Behavior                                                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /register`, `POST /login` | Issue a session cookie. The eleventh active login evicts the oldest session for that account.                                           |
+| `GET /session`                  | Read the current account, with a null email when signed out.                                                                            |
+| `GET /sessions`                 | List your active sessions newest first. Each record contains an opaque `id`, `current`, and UTC timestamps `createdAt` and `expiresAt`. |
+| `POST /sessions/<id>/revoke`    | End one other session. Unknown, expired and other accounts' IDs return 404. The current session returns 409.                            |
+| `POST /logout`                  | End this session and clear its cookie.                                                                                                  |
+| `POST /logout-all`              | End all active sessions for this account and clear this browser's cookie.                                                               |
+
+Listing sessions, ending another session and logging out everywhere require a valid session. Revocation takes effect on subsequent requests and survives restarts. [Share links](#share-links) grant separate access and remain valid until revoked or the design is deleted.
 
 Five failed logins for an email lock it for five minutes (`429 TOO_MANY_ATTEMPTS`), and `login` and `register` are limited to 10 a minute per client. The session cookie is `HttpOnly` and `SameSite=Strict`, and also `Secure` when `STYLENOME_PUBLIC_URL` is HTTPS. Signed sessions survive restarts for up to seven days. Logout removes the token hash from the local allowlist. In worker mode the web origin determines the Secure flag and the first account is the only operator. Auth responses are sent with `Cache-Control: no-store`. Every non-safe request must carry the web origin.
 

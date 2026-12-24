@@ -30,7 +30,6 @@ try {
 }
 const listeners = new Set<() => void>();
 
-/** Scale a base duration (ms) by the default slowdown and the user's speed. */
 export function fxMs(ms: number): number {
   return Math.round((ms * BASE_SLOWDOWN) / speed);
 }

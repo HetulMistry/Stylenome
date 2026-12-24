@@ -28,7 +28,7 @@ export const briefParts = [
   {
     id: "experience",
     title: "Interaction, content and experience",
-    ask: `Explain the experience design. Cover: how controls respond (hover, focus, active, disabled, loading, empty, error) and what feedback tells the person; the voice of the writing with the patterns of its headlines, labels and calls to action; how the design behaves on narrow screens; what the motion is for; accessibility strengths and gaps seen in the evidence; and the trust and conversion techniques it uses.`,
+    ask: `Explain the experience design. Cover: how controls respond (hover, focus, active, disabled, loading, empty, error) and what feedback tells the person; the voice of the writing with the patterns of its headlines, labels and calls to action; how the design behaves on narrow screens; what the motion is for, moment by moment, using the evidence under "Experience and interaction" (entrances, reveals, pinned and scroll-linked scenes, pointer response, any 3D scene and what the visitor controls in it); accessibility strengths and gaps seen in the evidence; and the trust and conversion techniques it uses.`,
   },
   {
     id: "applying",
@@ -110,9 +110,7 @@ export async function writeBrief({
   onError,
 }: {
   ai: AIProvider;
-  /** The deterministic design file. */
   markdown: string;
-  /** Text read from the website, when it was saved. */
   text?: string | undefined;
   shots: BriefShot[];
   progress?: (step: string) => void;

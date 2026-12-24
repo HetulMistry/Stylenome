@@ -220,6 +220,39 @@ export const constructionSchema = z
   })
   .strict();
 
+/** How the site behaves: what moves, when, and what it follows. */
+export const experienceSchema = z.object({
+  version: z.literal(1),
+  character: z.string(),
+  /** Plain sentences, each with the ID of the rule in motion.css. */
+  moments: z
+    .array(z.object({ when: z.string(), what: z.string(), ref: z.string() }))
+    .max(40),
+  timing: z
+    .object({ shortest: z.number(), typical: z.number(), longest: z.number() })
+    .nullable(),
+  easings: z.array(z.string()),
+  counts: z.object({
+    entrances: z.number(),
+    reveals: z.number(),
+    scrollLinked: z.number(),
+    pinned: z.number(),
+    pointer: z.number(),
+    hover: z.number(),
+    press: z.number(),
+  }),
+  scene: z
+    .object({
+      summary: z.string(),
+      camera: z.array(z.string()),
+      materials: z.array(z.string()),
+      replay: z.boolean(),
+    })
+    .nullable(),
+  libraries: z.array(z.string()),
+});
+export type Experience = z.infer<typeof experienceSchema>;
+
 const decisionsSchema = z
   .object({
     version: z.literal(1),
@@ -264,6 +297,8 @@ const storedDnaSchema = z.object({
   shape: shapeSchema,
   components: componentSectionSchema,
   motion: motionSchema,
+  /** Only when motion was captured with the scan. */
+  experience: experienceSchema.optional(),
   responsive: responsiveSchema,
   voice: voiceSchema,
   accessibility: accessibilitySchema,
@@ -300,14 +335,12 @@ export const siteDnaSchema = storedDnaSchema.transform(({ taste, ...dna }) => {
 });
 export type SiteDna = z.infer<typeof siteDnaSchema>;
 
-/** The in-depth design reading an AI model wrote from a scan. */
 export const briefSchema = z.object({
   model: z.string(),
   writtenAt: z.string(),
   sections: z.array(
     z.object({ id: z.string(), title: z.string(), body: z.string() }),
   ),
-  /** Parts the model could not write. */
   skipped: z.array(z.string()),
 });
 export type Brief = z.infer<typeof briefSchema>;

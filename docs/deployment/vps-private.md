@@ -2,20 +2,20 @@
 
 This guide runs the Compose stack (`compose.yml`) on one Linux server and reaches it only through an SSH tunnel. It matches the project's current security model: the API, web app and PostgreSQL stay bound to loopback or the internal Docker network, and nothing is exposed to the public internet.
 
-Keep the operator interface private. The worker installation permits a single account and the bundled fixture only. For automated releases with the loopback Nginx gateway use [the CI deployment guide](pipeline.md).
+Keep the operator interface private. The server permits a single account. For automated releases with the loopback Nginx gateway use [the CI deployment guide](pipeline.md).
 
 The commands marked `bash` run on the Linux server. Commands marked `powershell` run on your Windows machine.
 
 ## 1. Platform
 
-| Need   | Choice                                                                                             |
-| ------ | -------------------------------------------------------------------------------------------------- |
-| Host   | Hetzner Cloud VPS, or any VPS from DigitalOcean, Linode/Akamai, Vultr, or AWS Lightsail            |
-| Size   | 2 vCPU, 4 GB RAM minimum (the worker sets `mem_limit: 2g` and `cpus: 2`); 8 GB is more comfortable |
-| Disk   | 40 GB minimum. Artifact screenshots and the PostgreSQL volume grow over time                       |
-| OS     | Ubuntu 24.04 LTS                                                                                   |
-| Region | Closest to you                                                                                     |
-| Access | SSH key only, plus an SSH tunnel for the browser                                                   |
+| Need   | Choice                                                                                  |
+| ------ | --------------------------------------------------------------------------------------- |
+| Host   | Hetzner Cloud VPS, or any VPS from DigitalOcean, Linode/Akamai, Vultr, or AWS Lightsail |
+| Size   | 2 vCPU with AVX, 8 GB RAM (the scanner may use 3 GB and the worker 2 GB)                |
+| Disk   | 40 GB minimum. Artifact screenshots and the PostgreSQL volume grow over time            |
+| OS     | Ubuntu 24.04 LTS                                                                        |
+| Region | Closest to you                                                                          |
+| Access | SSH key only, plus an SSH tunnel for the browser                                        |
 
 Check current plans and prices on the provider's site. I did not verify them.
 
@@ -115,10 +115,10 @@ The images already set `NODE_ENV=production`, so you do not need to set it here.
 
 Notes:
 
-- `POSTGRES_PASSWORD` defaults to `stylenome-local` in `compose.yml`. Replace it. Use letters, digits, `-` and `_` only, because the value is embedded in `DATABASE_URL`.
+- `POSTGRES_PASSWORD` defaults to `stylenome-local` in `compose.yml`. Replace it. Use letters, digits, `-` and `_` only, because the value is embedded in `DATABASE_URL` and `MONGODB_URL`.
 - `STYLENOME_WEB_ORIGIN` and `PUBLIC_STYLENOME_API_URL` stay on `127.0.0.1` because you will reach the app through an SSH tunnel, and the API's origin check expects this origin.
 - `PUBLIC_STYLENOME_API_URL` is baked into the web build at image build time. If you change it, rebuild with `--build`.
-- Do not set `STYLENOME_AI_*` unless you need them. They are local-mode features. Leave them unset in production, so no data leaves the server.
+- Leave `STYLENOME_AI_*` unset unless you need AI, so no data leaves the server. See [OmniRoute on a VPS](../omniroute.md#on-a-vps).
 - `.env` is git-ignored. Keep it that way.
 
 Generate a strong password if you need one:
@@ -129,29 +129,13 @@ openssl rand -base64 36 | tr -d '/+=' | cut -c1-40
 
 ## 7. Chromium sandbox
 
-The worker runs Chromium for scans. The Chromium sandbox needs unprivileged user namespaces. `compose.yml` gives every service `cap_drop: [ALL]`, and Docker's default seccomp profile may block the calls Chromium needs. `docs/deployment/local-compose.md` describes the fix.
+The scanner runs Chromium for public scans with the seccomp profile in `infrastructure/docker/chromium-seccomp.json`, so that Chromium can create its own sandbox. After the first scan, check for sandbox errors:
 
-Check this before the first scan:
+```bash
+docker compose logs scanner worker | grep -i -E "sandbox|namespace|seccomp" || echo "no sandbox errors"
+```
 
-1. Build and start the stack (section 8).
-2. Check the worker logs for sandbox errors:
-
-   ```bash
-   docker compose logs worker | grep -i -E "sandbox|namespace|seccomp" || echo "no sandbox errors"
-   ```
-
-3. If you see sandbox errors, use the Playwright seccomp profile from its Docker guide. Create a Compose override, `compose.override.yml`, that sets `security_opt` for the worker:
-
-   ```yaml
-   services:
-     worker:
-       security_opt:
-         - seccomp=/home/deploy/stylenome/infrastructure/docker/chromium-seccomp.json
-   ```
-
-   Download the profile from the Playwright repository into `infrastructure/docker/chromium-seccomp.json` on the server, and check it against the Playwright documentation linked in `docs/deployment/local-compose.md` before you use it. Do not turn off the Chromium sandbox to make the error go away. `AGENTS.md` requires it.
-
-Docker Compose reads `compose.override.yml` automatically. Keep the file untracked, or add it to `.gitignore` locally.
+Do not turn off the Chromium sandbox to make an error go away. If the worker reports one for the bundled fixture, give it the same `security_opt` as the scanner in a `compose.override.yml`, which Docker Compose reads automatically.
 
 ## 8. Build and start
 
@@ -203,16 +187,10 @@ If you run the tunnel on the same machine as the browser, `127.0.0.1` is correct
 
 ## 10. Run a scan
 
-Through the UI, scan the bundled fixture. The worker in PostgreSQL mode accepts only the fixture URL, so arbitrary public URLs fail by design. Check that a scan completes and that artifacts appear:
+Through the UI, scan a public website from the dashboard. If the scan fails, read the logs:
 
 ```bash
-docker compose exec worker ls -la /var/lib/stylenome
-```
-
-If the scan never finishes, read the worker log:
-
-```bash
-docker compose logs --tail=200 worker
+docker compose logs --tail=200 scanner egress api
 ```
 
 ## 11. Operations
@@ -230,7 +208,7 @@ docker compose ps
 
 ### Back up
 
-Create a backup directory and back up all three volumes. Schedule them with cron after you test them once.
+Create a backup directory and back up all four volumes. Schedule them with cron after you test them once.
 
 ```bash
 umask 077
@@ -239,6 +217,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 docker compose exec -T postgres pg_dump -U stylenome -d stylenome --format=custom > ~/backups/db-$STAMP.dump
 docker run --rm -v stylenome_artifacts:/data:ro -v ~/backups:/backup alpine tar -czf /backup/artifacts-$STAMP.tar.gz -C /data .
 docker run --rm -v stylenome_auth:/data:ro -v ~/backups:/backup alpine tar -czf /backup/auth-$STAMP.tar.gz -C /data .
+docker compose exec -T mongo sh -c 'mongodump --archive --gzip -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' > ~/backups/mongo-$STAMP.gz
 ls -lh ~/backups
 ```
 
@@ -279,7 +258,7 @@ Services use `restart: unless-stopped`, and Docker starts on boot, so the stack 
 docker compose down
 ```
 
-Do not add `-v`. That deletes the `postgres` and `artifacts` volumes.
+Do not add `-v`. That deletes every volume, including your designs.
 
 ## 12. Troubleshooting
 
@@ -302,8 +281,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 
 ## 13. What this guide does not cover
 
-- **Public access.** Needs multi-user authorization and workspace isolation first (`SECURITY.md`, `ROADMAP.md`). Then add a TLS reverse proxy (Caddy or Nginx), open 443 only, and set `STYLENOME_WEB_ORIGIN` and `PUBLIC_STYLENOME_API_URL` to the public HTTPS origins.
-- **Public scans in PostgreSQL mode.** The worker accepts only the fixture URL. Public scanning is on the roadmap.
+- **Public access.** See [Caddy](caddy.md). The server still has one account. Several users need multi-user authorization first (`SECURITY.md`, `ROADMAP.md`).
 - **Managed PostgreSQL.** Optional. It adds a paid dependency, which the project does not require.
 - **Monitoring.** Not included. Add a host-level agent or uptime check if you need one.
 - **Verification status.** This guide follows the repository's current Compose files. I have not run the stack on a server while writing it, so treat section 7 (the sandbox check) as the first thing to confirm.

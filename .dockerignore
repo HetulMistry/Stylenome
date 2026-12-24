@@ -5,6 +5,8 @@
 **/.turbo
 .git
 data
+**/stylenome.key
+**/*.tar.gz.age
 .env
 .env.*
 !.env.example

@@ -100,11 +100,17 @@ export async function visit(
   return opened;
 }
 
+export const pageLinks = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll("a[href]"), (link) =>
+      String((link as HTMLAnchorElement).href),
+    ),
+  );
+
 /** Measures the open page. Only a scan that asks for states gets them. */
 export const capturePage = async (page: Page, limit: number, states = false) =>
   resolveCapture(await page.evaluate(collectPage, states ? { limit } : limit));
 
-/** Reads a text file such as robots.txt, or returns null when it is missing. */
 async function readText(page: Page, url: string) {
   try {
     const response = await page.goto(url, { timeout: 10_000 });
@@ -114,7 +120,6 @@ async function readText(page: Page, url: string) {
   }
 }
 
-/** Reads robots.txt and every sitemap it leads to. */
 export async function discover(
   context: Context,
   origin: URL,

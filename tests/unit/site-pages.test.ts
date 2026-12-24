@@ -24,6 +24,7 @@ vi.mock("@stylenome/browser", () => ({
     ),
 }));
 vi.mock("../../packages/core/src/visit.js", () => ({
+  pageLinks: () => [],
   discover: () => ({
     robots: { disallow: ["/private"], allow: [] },
     listed: [],

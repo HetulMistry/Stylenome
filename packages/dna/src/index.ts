@@ -9,3 +9,4 @@ export * from "./mashup.js";
 export * from "./discovery.js";
 export * from "./tokens.js";
 export * from "./compare.js";
+export * from "./preview.js";

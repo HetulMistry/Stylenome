@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -21,14 +22,37 @@ it("creates a real API scan, delivers it to the worker and persists its results"
     enqueue: queue.send,
     origin: "http://127.0.0.1:3000",
   });
+  const listener = createServer().listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const address = listener.address();
+  if (!address || typeof address === "string") throw new Error("No test port");
+  const endpoint = "http://127.0.0.1:" + address.port;
+  listener.close();
+  await once(listener, "close");
   const worker = spawn(process.execPath, ["dist/index.js"], {
     cwd: resolve("apps/worker"),
-    env: { ...process.env, STORAGE_ROOT: storage },
+    env: {
+      ...process.env,
+      STORAGE_ROOT: storage,
+      WORKER_HEALTH_PORT: String(address.port),
+    },
     stdio: "inherit",
   });
   const stopped = once(worker, "exit");
   try {
     await queue.start();
+    await expect
+      .poll(
+        async () => {
+          const response = await fetch(endpoint + "/ready").catch(
+            () => undefined,
+          );
+          return response?.status;
+        },
+        { timeout: 15000 },
+      )
+      .toBe(200);
+    expect((await fetch(endpoint + "/")).status).toBe(404);
     expect((await app.inject("/health")).statusCode).toBe(200);
     expect((await app.inject("/ready")).statusCode).toBe(200);
     const invalid = await app.inject({
@@ -61,6 +85,7 @@ it("creates a real API scan, delivers it to the worker and persists its results"
       )
       .toBe("completed");
     const found = await app.inject(`/api/v1/scans/${scanId}`);
+    expect((await fetch(endpoint + "/ready")).status).toBe(200);
     expect(found.json().artifacts).toHaveLength(3);
     expect((await stat(join(storage, `${scanId}.json`))).size).toBeGreaterThan(
       0,
@@ -86,6 +111,7 @@ it("closes a scan whose worker stopped on every attempt", async () => {
     const project = await db.addProject({ name: "Crash", url: fixtureUrl });
     const { id } = await db.createScan(project.id, queue.send);
     let attempts = 0;
+    expect(queue.workerReady(1)).toBe(false);
     await queue.work(
       1,
       (scan) =>
@@ -96,6 +122,9 @@ it("closes a scan whose worker stopped on every attempt", async () => {
         }),
       (scan) => db.processScan(scan, (job) => job.fail("Abandoned")),
     );
+    await expect.poll(() => queue.workerReady(1)).toBe(true);
+    expect(queue.workerReady(2)).toBe(false);
+    expect(queue.workerReady(1, Date.now() + 150_000)).toBe(false);
     await expect
       .poll(async () => (await db.getScan(id))?.status, {
         timeout: 80_000,

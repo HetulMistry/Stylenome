@@ -1,15 +1,5 @@
 import { brandKit, brandFile } from "./brand-kit.js";
 import { randomBytes, randomUUID } from "node:crypto";
-import {
-  appendFile,
-  copyFile,
-  mkdir,
-  readdir,
-  readFile,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { join } from "node:path";
 import { z } from "zod";
 import { bookmarkSchema, maxSitePages, shareToken } from "@stylenome/contracts";
 import type {
@@ -20,15 +10,18 @@ import type {
 } from "@stylenome/contracts";
 import {
   contentNotice,
+  describeExperience,
   motionFileNames,
   motionFiles,
   renderPage,
   renderReport,
+  sceneFileNames,
   triggers,
 } from "@stylenome/core";
 import type {
   captureMotion,
   MotionFile,
+  SceneFile,
   scanSite,
   scrapeSite,
 } from "@stylenome/core";
@@ -39,17 +32,19 @@ import {
   mashup,
   principles,
   renderDna,
+  renderPreview,
   siteDnaSchema,
 } from "@stylenome/dna";
 import type { Brief, SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
-import { writeFileAtomic } from "@stylenome/storage";
+import { FileDesigns } from "./store.js";
+import type { DesignStore } from "./store.js";
 
 /** Older scans keep their files next to item.json, and in `previous`. */
 const resultFolder = z
   .string()
   .regex(/^(\.|previous|results\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/);
-const storedSchema = z.object({
+export const storedSchema = z.object({
   id: z.uuid(),
   userId: z.uuid(),
   kind: z.enum(["scan", "mashup"]),
@@ -64,9 +59,7 @@ const storedSchema = z.object({
   /** Set while an existing result is being replaced. */
   rescanning: z.boolean().default(false),
   rescannedAt: z.string().optional(),
-  /** When the result that the last rescan replaced was captured. */
   previousAt: z.string().nullable().default(null),
-  /** The folder with the files of the current result. */
   result: resultFolder.default("."),
   /** The one that the last rescan replaced, the "before" of a comparison. */
   previous: resultFolder.default("previous"),
@@ -82,11 +75,20 @@ const storedSchema = z.object({
       counts: z.record(z.string(), z.number()),
       libraries: z.array(z.string()),
       notes: z.array(z.string()),
+      /** Set when the page had a 3D scene. */
+      scene: z.object({ summary: z.string(), replay: z.boolean() }).optional(),
     })
     .nullable()
     .default(null),
 });
 type Stored = z.infer<typeof storedSchema>;
+type AnyMotionFile = MotionFile | SceneFile;
+const motionNames = (summary: NonNullable<Stored["motionSummary"]>) => [
+  ...motionFileNames,
+  ...sceneFileNames.filter((name) =>
+    name === "scene.html" ? summary.scene?.replay : summary.scene,
+  ),
+];
 interface Entry {
   item: Stored;
   dna: SiteDna | null;
@@ -142,10 +144,11 @@ export class Library {
   private readonly entries = new Map<string, Entry>();
   private tail: Promise<void> = Promise.resolve();
   private saves: Promise<void> = Promise.resolve();
+  private readonly store: DesignStore;
 
   private constructor(
     private readonly options: {
-      root: string;
+      root: string | DesignStore;
       publicUrl: string;
       scan: Scan;
       scrape?: Scrape;
@@ -153,19 +156,21 @@ export class Library {
       brief?: WriteBrief;
       onError: (error: unknown, id: string) => void;
     },
-  ) {}
+  ) {
+    const { root } = options;
+    this.store = typeof root === "string" ? new FileDesigns(root) : root;
+  }
 
   static async open(options: Library["options"]) {
     const library = new Library(options);
-    await mkdir(options.root, { recursive: true, mode: 0o700 });
-    for (const folder of await readdir(options.root, { withFileTypes: true })) {
-      if (!folder.isDirectory()) continue;
-      const at = (...names: string[]) =>
-        join(options.root, folder.name, ...names);
-      const read = async (...names: string[]) =>
-        JSON.parse(await readFile(at(...names), "utf8")) as unknown;
+    const { store } = library;
+    for (const id of await store.ids()) {
+      const read = async (folder: string, name: string) =>
+        JSON.parse(
+          (await store.read(id, `${folder}/${name}`)).toString("utf8"),
+        ) as unknown;
       try {
-        const item = storedSchema.parse(await read("item.json"));
+        const item = storedSchema.parse(await store.item(id));
         const entry: Entry = {
           item,
           dna: null,
@@ -217,7 +222,7 @@ export class Library {
         await library.clean(item);
       } catch (error) {
         // One damaged folder must not hide the rest of the library.
-        options.onError(error, folder.name);
+        options.onError(error, id);
       }
     }
     return library;
@@ -225,23 +230,8 @@ export class Library {
 
   // Serialize bookmark updates so concurrent saves cannot lose a URL.
   private bookmarkWrites: Promise<void> = Promise.resolve();
-  private bookmarkPath(userId: string) {
-    return join(
-      this.options.root,
-      "bookmarks-" + z.uuid().parse(userId) + ".json",
-    );
-  }
-
   async bookmarks(userId: string) {
-    const file = this.bookmarkPath(userId);
-    try {
-      return bookmarkSchema
-        .array()
-        .parse(JSON.parse(await readFile(file, "utf8")));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-      throw error;
-    }
+    return bookmarkSchema.array().parse(await this.store.bookmarks(userId));
   }
 
   changeBookmark(userId: string, change: { url: string } | { id: string }) {
@@ -270,8 +260,7 @@ export class Library {
           throw new DomainError("NOT_FOUND", "Bookmark not found.", 404);
         entry = entries.splice(index, 1)[0]!;
       }
-      const file = this.bookmarkPath(userId);
-      await writeFileAtomic(file, JSON.stringify(entries));
+      await this.store.saveBookmarks(userId, entries);
       return entry;
     });
     this.bookmarkWrites = operation.then(
@@ -295,6 +284,7 @@ export class Library {
       ...this.summary(entry),
       content: entry.item.content && dna ? `${this.base(id)}/CONTENT.md` : null,
       markdown: dna && this.markdown(id),
+      preview: dna && `${this.base(id)}/preview.html`,
       previousAt: entry.item.previousAt,
       themes: dna?.themes,
       brand: dna?.brand,
@@ -319,8 +309,9 @@ export class Library {
         entry.item.motion && dna
           ? {
               summary: entry.item.motionSummary,
+              experience: dna.experience ?? null,
               files: entry.item.motionSummary
-                ? motionFileNames.map((name) => ({
+                ? motionNames(entry.item.motionSummary).map((name) => ({
                     name,
                     url: `${this.base(id)}/motion/${name}`,
                   }))
@@ -424,7 +415,7 @@ export class Library {
       : null;
     return brandKit(
       dna,
-      (file) => readFile(this.file(id, file)).catch(() => null),
+      (file) => this.file(id, file).catch(() => null),
       preview,
     );
   }
@@ -489,7 +480,7 @@ export class Library {
     entry.abort?.abort();
     this.entries.delete(id);
     // After any save that is under way, so that none can bring the item back.
-    await this.inOrder(() => this.discard(entry.item.id));
+    await this.inOrder(() => this.store.discard(entry.item.id));
   }
 
   requireOwner(userId: string, id: string) {
@@ -503,7 +494,6 @@ export class Library {
     throw new DomainError("NOT_FOUND", "Design not found.", 404);
   }
 
-  /** Returns the active share link, or creates one. */
   async share(userId: string, id: string): Promise<DesignShare> {
     const { item, dna } = this.owned(userId, id);
     if (!dna)
@@ -588,8 +578,8 @@ export class Library {
   private async previous(id: string) {
     try {
       if (!this.entries.get(id)?.item.previousAt) throw new Error("None");
-      const text = await readFile(this.file(id, "dna.json", true), "utf8");
-      return siteDnaSchema.parse(JSON.parse(text));
+      const text = await this.file(id, "dna.json", true);
+      return siteDnaSchema.parse(JSON.parse(text.toString("utf8")));
     } catch {
       throw new DomainError(
         "NOT_FOUND",
@@ -609,7 +599,6 @@ export class Library {
     });
   }
 
-  /** What the MCP server of a share link reads. */
   design(token: string) {
     const id = this.shared(token);
     const markdown = this.markdown(id, this.shareBase(token));
@@ -625,7 +614,7 @@ export class Library {
         : {}),
       ...(item.motionSummary
         ? {
-            motion: async (file: MotionFile) =>
+            motion: async (file: AnyMotionFile) =>
               (await this.motionFile(id, file)).toString("utf8"),
           }
         : {}),
@@ -637,9 +626,16 @@ export class Library {
     const missing = () =>
       new DomainError("NOT_FOUND", "Website text not found.", 404);
     if (!entry?.item.content || !entry.dna) throw missing();
-    return readFile(this.file(id, contentFile)).catch(() => {
+    return this.file(id, contentFile).catch(() => {
       throw missing();
     });
+  }
+
+  preview(id: string, theme?: "light" | "dark") {
+    const dna = this.entries.get(id)?.dna;
+    if (!dna)
+      throw new DomainError("NOT_READY", "The design is not ready yet.", 409);
+    return renderPreview(dna, { theme });
   }
 
   async screenshot(id: string, file: string, previous = false) {
@@ -653,22 +649,21 @@ export class Library {
       )
     )
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
-    return readFile(this.file(id, file, previous)).catch(() => {
+    return this.file(id, file, previous).catch(() => {
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
     });
   }
 
-  async motionFile(id: string, file: MotionFile) {
+  async motionFile(id: string, file: AnyMotionFile) {
     const entry = this.entries.get(id);
     const missing = () =>
       new DomainError("NOT_FOUND", "Motion file not found.", 404);
     if (!entry?.item.motionSummary || !entry.dna) throw missing();
-    return readFile(this.file(id, file)).catch(() => {
+    return this.file(id, file).catch(() => {
       throw missing();
     });
   }
 
-  /** Resolves when queued scans and the briefs they start have finished. */
   async idle() {
     let seen: Promise<void>;
     do {
@@ -801,18 +796,13 @@ export class Library {
     };
     const { id, result } = entry.item;
     try {
-      if (dna) {
-        await this.makeFolder(id, result);
-        await writeFileAtomic(
-          this.at(id, result, "dna.json"),
-          JSON.stringify(dna),
-        );
-      }
+      if (dna)
+        await this.store.write(id, `${result}/dna.json`, JSON.stringify(dna));
       this.entries.set(id, entry);
       await this.save(entry.item);
     } catch (error) {
       this.entries.delete(id);
-      await this.discard(id).catch(() => {});
+      await this.store.discard(id).catch(() => {});
       throw error;
     }
     return entry;
@@ -846,25 +836,26 @@ export class Library {
         total: item.maxPages,
         step: "Saving the design",
       };
-      const folder = await this.makeFolder(item.id, result);
+      const write = (file: string, data: string | Uint8Array) =>
+        this.store.write(item.id, `${result}/${file}`, data);
       for (const { file, bytes } of [...brandFiles, ...shots])
         if (brandFile.test(file) || shotPattern.test(file))
-          await writeFileAtomic(join(folder, file), bytes);
-      await writeFileAtomic(join(folder, "dna.json"), JSON.stringify(dna));
+          await write(file, bytes);
+      await write("dna.json", JSON.stringify(dna));
       // The earlier brief stays until a new one is written.
-      if (entry.brief)
-        await writeFileAtomic(
-          join(folder, briefFile),
-          JSON.stringify(entry.brief),
-        );
+      if (entry.brief) await write(briefFile, JSON.stringify(entry.brief));
       const problems = [
-        item.content && (await this.saveContent(entry, folder, signal)),
+        item.content && (await this.saveContent(entry, result, signal)),
       ].filter((problem) => typeof problem === "string");
       const motion = item.motion
-        ? await this.saveMotion(entry, folder, signal)
+        ? await this.saveMotion(entry, result, signal)
         : { summary: null };
       if (motion.problem) problems.push(motion.problem);
-      if (!live()) return await this.discard(item.id);
+      if (motion.experience) {
+        dna.experience = motion.experience;
+        await write("dna.json", JSON.stringify(dna));
+      }
+      if (!live()) return await this.store.discard(item.id);
       await this.commit(entry, dna, {
         result,
         status: "completed",
@@ -879,7 +870,7 @@ export class Library {
           : {}),
       });
     } catch (error) {
-      if (!live()) return await this.discard(item.id);
+      if (!live()) return await this.store.discard(item.id);
       this.options.onError(error, item.id);
       const reason =
         error instanceof DomainError
@@ -896,7 +887,7 @@ export class Library {
     }
     entry.progress = null;
     // Deleted while files were being written: clean up what was left behind.
-    if (!live()) return await this.discard(item.id);
+    if (!live()) return await this.store.discard(item.id);
     await this.clean(item);
     // The design is usable now; the brief arrives when the model is done.
     if (item.result === result && !item.failure && this.options.brief)
@@ -948,7 +939,7 @@ export class Library {
         )
       ).filter((shot) => shot !== null);
       const text = item.content
-        ? (await readFile(this.file(item.id, contentFile)).catch(() => null))
+        ? (await this.file(item.id, contentFile).catch(() => null))
             ?.toString("utf8")
             .slice(0, 20_000)
         : undefined;
@@ -967,8 +958,9 @@ export class Library {
           ),
       });
       if (!live()) return;
-      await writeFileAtomic(
-        this.file(item.id, briefFile),
+      await this.store.write(
+        item.id,
+        `${item.result}/${briefFile}`,
         JSON.stringify(brief),
       );
       entry.brief = brief;
@@ -984,67 +976,34 @@ export class Library {
     }
   }
 
-  private at(id: string, ...names: string[]) {
-    return join(this.options.root, id, ...names);
-  }
-
   /** A file of the current result, or of the one before it. */
   private file(id: string, name: string, previous = false) {
     const { item } = this.entries.get(id)!;
-    return this.at(id, previous ? item.previous : item.result, name);
-  }
-
-  private async makeFolder(id: string, result: string) {
-    const folder = this.at(id, result);
-    await mkdir(folder, { recursive: true, mode: 0o700 });
-    return folder;
-  }
-
-  private discard(id: string) {
-    return this.erase(this.at(id));
-  }
-
-  private erase(path: string) {
-    // On Windows a file that is being read cannot be deleted at that moment.
-    return rm(path, { recursive: true, force: true, maxRetries: 4 });
+    return this.store.read(
+      id,
+      `${previous ? item.previous : item.result}/${name}`,
+    );
   }
 
   /** Deletes the files of results that nothing points to any more. */
-  private async clean(item: Stored) {
-    const kept = new Set([
-      item.result,
-      ...(item.previousAt ? [item.previous] : []),
-    ]);
-    const names = (folder: string) => readdir(folder).catch(() => []);
-    const unused = [
-      ...(await names(this.at(item.id)))
-        .filter((name) => !["item.json", "results"].includes(name))
-        // The files of an older scan are next to item.json.
-        .filter((name) =>
-          name === "previous" || name.startsWith("previous.")
-            ? !kept.has(name)
-            : !kept.has("."),
-        ),
-      ...(await names(this.at(item.id, "results")))
-        .map((name) => `results/${name}`)
-        .filter((name) => !kept.has(name)),
-    ];
-    for (const name of unused)
-      await this.erase(this.at(item.id, name)).catch((error: unknown) =>
-        this.options.onError(error, item.id),
-      );
+  private clean(item: Stored) {
+    return this.store
+      .prune(
+        item.id,
+        new Set([item.result, ...(item.previousAt ? [item.previous] : [])]),
+      )
+      .catch((error: unknown) => this.options.onError(error, item.id));
   }
 
   /**
    * A crawl that stops early still leaves what it read, and says so. A rescan
    * keeps the earlier, complete text instead. Returns what went wrong.
    */
-  private async saveContent(entry: Entry, folder: string, signal: AbortSignal) {
+  private async saveContent(entry: Entry, result: string, signal: AbortSignal) {
     const { item } = entry;
-    const file = join(folder, contentFile);
-    await writeFile(file, `# ${item.url}\n\n${contentNotice}\n\n`, {
-      mode: 0o600,
-    });
+    // shortcut: holds the text of the whole crawl in memory, spool it to a
+    // temporary file if sites near the page limit use too much.
+    const text = [`# ${item.url}\n\n${contentNotice}\n\n`];
     try {
       const report = await this.options.scrape!({
         url: item.url!,
@@ -1052,7 +1011,9 @@ export class Library {
         ...(item.maxPages === maxSitePages
           ? { maxPages: maxSitePages, timeoutMs: 4 * 60 * 60_000 }
           : {}),
-        onPage: (page) => appendFile(file, `${renderPage(page)}\n`),
+        onPage: async (page) => {
+          text.push(`${renderPage(page)}\n`);
+        },
         progress: ({ url, read }) => {
           entry.progress = {
             ...entry.progress!,
@@ -1061,25 +1022,26 @@ export class Library {
           };
         },
       });
-      await appendFile(file, renderReport(report));
+      text.push(renderReport(report));
     } catch (error) {
       if (!this.entries.has(item.id)) return;
       this.options.onError(error, item.id);
-      if (entry.dna && (await this.keepFile(entry, folder, contentFile)))
+      if (entry.dna && (await this.keepFile(entry, result, contentFile)))
         return "The website text could not be read again.";
-      await appendFile(
-        file,
+      text.push(
         "## Incomplete\n\nReading the website stopped early. Pages may be missing.\n",
       );
     }
+    await this.store.write(item.id, `${result}/${contentFile}`, text.join(""));
   }
 
-  /** Carries a file over from the current result to a new one. */
-  private keepFile({ item }: Entry, folder: string, name: string) {
-    return copyFile(this.file(item.id, name), join(folder, name)).then(
-      () => true,
-      () => false,
-    );
+  private keepFile({ item }: Entry, result: string, name: string) {
+    return this.store
+      .copy(item.id, `${item.result}/${name}`, `${result}/${name}`)
+      .then(
+        () => true,
+        () => false,
+      );
   }
 
   /**
@@ -1088,9 +1050,13 @@ export class Library {
    */
   private async saveMotion(
     entry: Entry,
-    folder: string,
+    result: string,
     signal: AbortSignal,
-  ): Promise<{ summary: Stored["motionSummary"]; problem?: string }> {
+  ): Promise<{
+    summary: Stored["motionSummary"];
+    experience?: SiteDna["experience"];
+    problem?: string;
+  }> {
     const { item } = entry;
     try {
       const report = await this.options.motion!({
@@ -1101,7 +1067,8 @@ export class Library {
         },
       });
       for (const [name, body] of Object.entries(motionFiles(report)))
-        await writeFileAtomic(join(folder, name), body);
+        await this.store.write(item.id, `${result}/${name}`, body);
+      const experience = describeExperience(report);
       return {
         summary: {
           counts: Object.fromEntries(
@@ -1112,7 +1079,16 @@ export class Library {
           ),
           libraries: report.libraries,
           notes: report.notes,
+          ...(experience.scene
+            ? {
+                scene: {
+                  summary: experience.scene.summary,
+                  replay: experience.scene.replay,
+                },
+              }
+            : {}),
         },
+        experience,
       };
     } catch (error) {
       if (!this.entries.has(item.id)) return { summary: null };
@@ -1120,11 +1096,14 @@ export class Library {
       if (!entry.dna) return { summary: null };
       const kept = item.motionSummary
         ? await Promise.all(
-            motionFileNames.map((name) => this.keepFile(entry, folder, name)),
+            motionNames(item.motionSummary).map((name) =>
+              this.keepFile(entry, result, name),
+            ),
           )
         : [];
       return {
         summary: kept.includes(true) ? item.motionSummary : null,
+        ...(kept.includes(true) ? { experience: entry.dna.experience } : {}),
         problem: "The motion could not be read again.",
       };
     }
@@ -1136,13 +1115,7 @@ export class Library {
    */
   private save(item: Stored) {
     return this.inOrder(async () => {
-      if (this.entries.has(item.id)) {
-        await this.makeFolder(item.id, ".");
-        await writeFileAtomic(
-          this.at(item.id, "item.json"),
-          JSON.stringify(item),
-        );
-      }
+      if (this.entries.has(item.id)) await this.store.save(item);
     });
   }
 

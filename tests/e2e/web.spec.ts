@@ -462,7 +462,6 @@ test("a library card opens actions for its design", async ({ page }) => {
     page.getByRole("searchbox", { name: "Filter the library" }),
   ).toBeVisible();
 
-  // Deleting takes a second click.
   await openMenu();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   expect(changes).toHaveLength(2);
@@ -529,6 +528,7 @@ test("a late scan or mashup reply opens the design only on its own tab", async (
     let json: unknown = items;
     if (pathname.endsWith("/session"))
       json = { email: "a@example.test", name: "A", devLogin: null };
+    else if (pathname.endsWith("/mashups/page")) json = { html: "" };
     else if (pathname.endsWith("/sources"))
       json = Object.fromEntries(items.map(({ id }) => [id, preview]));
     else if (request.method() === "POST") {

@@ -16,6 +16,7 @@
     "@stylenome/database": "workspace:*",
     "@stylenome/queue": "workspace:*",
     "@stylenome/storage": "workspace:*",
+    "@stylenome/errors": "workspace:*",
     "@stylenome/logger": "workspace:*"
   }
 }

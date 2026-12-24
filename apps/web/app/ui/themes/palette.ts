@@ -21,7 +21,6 @@ const preset = (
   bg: string,
 ): CustomTheme => ({ id, name, base, accent, bg });
 
-/** The presets of hetulmistry.tech. */
 export const presets: CustomTheme[] = [
   preset("dracula", "Dracula", "dark", "#bd93f9", "#282a36"),
   preset("nord", "Nord", "dark", "#88c0d0", "#2e3440"),
@@ -103,7 +102,6 @@ const hex = /^#[0-9a-f]{6}$/i;
 const channels = (color: string) =>
   [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
 
-/** Moves `from` toward `to` by a share between 0 and 1. */
 export function mix(from: string, to: string, share: number) {
   const end = channels(to);
   return `#${channels(from)
@@ -128,7 +126,6 @@ export function contrast(a: string, b: string) {
   return (high! + 0.05) / (low! + 0.05);
 }
 
-/** Black or white, whichever stands out more on the color. */
 const pole = (color: string) =>
   contrast(color, "#ffffff") > contrast(color, "#000000")
     ? "#ffffff"
@@ -147,7 +144,6 @@ export function readable(color: string, against: string, ratio: number) {
   return target;
 }
 
-/** The CSS custom properties that repaint the whole interface. */
 export function tokens({ accent, bg }: CustomTheme): Record<string, string> {
   const dark = modeOf(bg) === "dark";
   const ink = dark ? "#ececf0" : "#161618";
@@ -197,7 +193,6 @@ export function sanitize(raw: unknown): CustomTheme | null {
   };
 }
 
-/** A random hue with a background tinted to match. */
 export function randomTheme(base: Mode): CustomTheme {
   const hsl = (hue: number, saturation: number, lightness: number) => {
     const reach =

@@ -40,7 +40,6 @@ export async function scanFixture(options: ScanOptions) {
   );
 }
 
-/** Scans a public page, or the bundled fixture when given its URL. */
 export async function scanPage(options: ScanOptions) {
   const url = normalizeUrl(options.url).href;
   if (url === fixtureUrl) return scanFixture(options);
@@ -49,7 +48,6 @@ export async function scanPage(options: ScanOptions) {
   );
 }
 
-/** Opens one public page with its scripts running and all content shown. */
 export async function withRevealedPage<T>(
   url: string,
   render: (page: Page) => Promise<T>,
@@ -126,15 +124,17 @@ async function runScan(
   }
 }
 
+export { describeExperience } from "./experience.js";
 export { captureMotion, maxMotionPages } from "./motion.js";
 export type { MotionOptions } from "./motion.js";
 export {
   motionFileNames,
   motionFiles,
   motionReportSchema,
+  sceneFileNames,
   triggers,
 } from "@stylenome/motion";
-export type { MotionFile, MotionReport } from "@stylenome/motion";
+export type { MotionFile, MotionReport, SceneFile } from "@stylenome/motion";
 export { maxSitePages, scanSite } from "./site.js";
 export type { SiteProgress, SiteScanOptions } from "./site.js";
 export {
@@ -146,3 +146,5 @@ export {
 } from "./scrape.js";
 export type { ScrapeOptions, ScrapeReport } from "./scrape.js";
 export { renderPage } from "@stylenome/crawler";
+export { remoteScanner } from "./remote.js";
+export type { ScannerEvent } from "./remote.js";

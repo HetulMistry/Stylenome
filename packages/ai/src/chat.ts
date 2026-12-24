@@ -23,6 +23,19 @@ const omniRouteHeaders = {
   "x-omniroute-no-memory": "true",
   "x-omniroute-no-log": "true",
 };
+/** Hosted services the user has a key for. Both speak the same chat format. */
+const hosted = {
+  gemini: {
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    model: "gemini-flash-latest",
+  },
+  anthropic: {
+    baseUrl: "https://api.anthropic.com/v1",
+    model: "claude-opus-5-6",
+  },
+};
+/** Thinking counts as output, so a short limit would cut the answer off. */
+const thinkingTokens = 16_000;
 /** OpenRouter picks a free model that is available right now. */
 export const freeRouter = "openrouter/free";
 
@@ -35,8 +48,12 @@ const failStatus = (status: number) =>
   status === 429
     ? fail("The AI model is rate limited. Try again later.", 429)
     : status === 401 || status === 403
-      ? fail("The AI server rejected the key. Check STYLENOME_AI_API_KEY.")
-      : fail(`The AI server answered with status ${status}.`);
+      ? fail("The AI server rejected the key. Check the AI keys in .env.")
+      : status === 404
+        ? fail(
+            "The AI server has no such model, or no service is connected to it. Check STYLENOME_AI_MODEL and the connections of your AI router.",
+          )
+        : fail(`The AI server answered with status ${status}.`);
 
 /** Shares deadlines and short, key-free errors between the chat clients. */
 function textProvider(
@@ -86,16 +103,24 @@ function answer(body: unknown) {
     .trim();
 }
 
+/** Many models wrap their JSON in prose or a code fence. */
+export function readJson(text: string): unknown {
+  const start = text.search(/[[{]/);
+  if (start < 0) throw new Error("The answer has no JSON.");
+  const close = text[start] === "[" ? "]" : "}";
+  return JSON.parse(text.slice(start, text.lastIndexOf(close) + 1));
+}
+
 const dataUrl = ({ mime, data }: NonNullable<Input["images"]>[number]) =>
   `data:${mime};base64,${Buffer.from(data).toString("base64")}`;
 
-/** Any server that speaks the OpenAI chat completions format. */
 export function chatProvider({
   id,
   baseUrl,
   model,
   apiKey,
   headers,
+  thinks = false,
   timeoutMs = timeout,
   fetch: send = fetch,
 }: {
@@ -104,6 +129,8 @@ export function chatProvider({
   model: string;
   apiKey?: string | undefined;
   headers?: Record<string, string>;
+  /** The model always thinks first and rejects a temperature. */
+  thinks?: boolean;
   timeoutMs?: number;
   fetch?: typeof fetch;
 }): AIProvider {
@@ -125,8 +152,10 @@ export function chatProvider({
           body: JSON.stringify({
             model,
             stream: false,
-            temperature: 0.3,
-            max_tokens: maxTokens,
+            ...(thinks ? {} : { temperature: 0.3 }),
+            max_tokens: thinks
+              ? Math.max(maxTokens, thinkingTokens)
+              : maxTokens,
             messages: [
               ...(system ? [{ role: "system", content: system }] : []),
               {
@@ -207,7 +236,10 @@ export function openRouterProvider({
       );
       if (result.ok) return result.value;
       // A free model may add or omit a field the SDK checks. Keep its text.
-      if (result.error instanceof ResponseValidationError)
+      if (
+        result.error instanceof ResponseValidationError &&
+        result.error.statusCode < 400
+      )
         return result.error.rawValue;
       throw result.error instanceof OpenRouterError
         ? failStatus(result.error.statusCode)
@@ -215,6 +247,34 @@ export function openRouterProvider({
     },
   );
 }
+
+/**
+ * Asks the second provider when the first fails for any reason.
+ * shortcut: a caller's own deadline can end during a slow first try, give the
+ * first a shorter limit if that happens in practice.
+ */
+export const withBackup = (
+  first: AIProvider,
+  second: AIProvider,
+): AIProvider => ({
+  id: `${first.id} or ${second.id}`,
+  capabilities: first.capabilities,
+  async generate(input) {
+    try {
+      return await first.generate(input);
+    } catch (error) {
+      if (input.signal?.aborted) throw error;
+      try {
+        return await second.generate(input);
+      } catch (other) {
+        throw fail(
+          `${(error as Error).message} The OpenRouter backup failed too: ${(other as Error).message}`,
+          other instanceof DomainError ? other.status : 502,
+        );
+      }
+    }
+  },
+});
 
 /** AI stays off unless STYLENOME_AI_PROVIDER names one. */
 export function aiFromEnv(env: NodeJS.ProcessEnv = process.env): AIProvider {
@@ -233,14 +293,36 @@ export function aiFromEnv(env: NodeJS.ProcessEnv = process.env): AIProvider {
       throw new Error("Set STYLENOME_AI_API_KEY to your OpenRouter key.");
     return openRouterProvider({ model: chosen, apiKey });
   }
-  if (provider === "omniroute")
-    return chatProvider({
+  if (provider === "omniroute") {
+    const omniRoute = chatProvider({
       id: provider,
       baseUrl: baseUrl || omniRouteUrl,
       model: model || "auto",
       apiKey,
       headers: omniRouteHeaders,
+      // It may route to a model that thinks first.
+      thinks: true,
     });
+    const backupKey = env.STYLENOME_AI_BACKUP_KEY?.trim();
+    return backupKey
+      ? withBackup(
+          omniRoute,
+          openRouterProvider({ model: freeRouter, apiKey: backupKey }),
+        )
+      : omniRoute;
+  }
+  if (provider === "gemini" || provider === "anthropic") {
+    if (!apiKey)
+      throw new Error(`Set STYLENOME_AI_API_KEY to your ${provider} key.`);
+    const { baseUrl, model: usual } = hosted[provider];
+    return chatProvider({
+      id: provider,
+      baseUrl,
+      model: model || usual,
+      apiKey,
+      thinks: true,
+    });
+  }
   if (provider === "ollama" || provider === "openai-compatible") {
     const url = baseUrl || (provider === "ollama" ? ollamaUrl : "");
     if (!url) throw new Error("Set STYLENOME_AI_BASE_URL.");
@@ -248,6 +330,6 @@ export function aiFromEnv(env: NodeJS.ProcessEnv = process.env): AIProvider {
     return chatProvider({ id: provider, baseUrl: url, model, apiKey });
   }
   throw new Error(
-    "STYLENOME_AI_PROVIDER must be disabled, openrouter, omniroute, ollama or openai-compatible.",
+    "STYLENOME_AI_PROVIDER must be disabled, openrouter, omniroute, gemini, anthropic, ollama or openai-compatible.",
   );
 }

@@ -1,0 +1,5 @@
+# Copy to stylenome.caddy and set your domain. Caddy gets the certificate.
+stylenome.example.com {
+	encode zstd gzip
+	reverse_proxy stylenome:8082
+}

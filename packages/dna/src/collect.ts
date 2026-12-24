@@ -486,12 +486,10 @@ export function collectPage(options: number | { limit: number }) {
           : text.length,
         2000,
       ),
-      /** A control without words is an icon button. */
       labelled:
         kind === "button" && !text && !element.textContent?.trim()
           ? false
           : true,
-      /** Part of the navigation or footer around the content. */
       chrome,
       color: style.color,
       background: filled || tag === "body" ? style.backgroundColor : "",

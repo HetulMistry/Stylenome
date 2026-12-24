@@ -1,8 +1,11 @@
 services:
   api:
+    ports: !reset []
     environment:
       STYLENOME_WEB_ORIGIN: http://127.0.0.1:8080
+      STYLENOME_TRUST_PROXY: "1"
   web:
+    ports: !reset []
     build:
       args:
         PUBLIC_STYLENOME_API_URL: http://127.0.0.1:8080
@@ -15,8 +18,11 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:8081:8081"
+    environment:
+      # Never matches a request. compose.domain.yml sets the real one.
+      STYLENOME_DOMAIN: _
     volumes:
-      - ./infrastructure/nginx/stylenome.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infrastructure/nginx/stylenome.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       web:
         condition: service_healthy

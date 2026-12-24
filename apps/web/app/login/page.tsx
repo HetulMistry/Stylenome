@@ -3,7 +3,7 @@ import { ThemeToggle } from "../ui/theme-toggle";
 import { Wordmark } from "../wordmark";
 import { AccountForm } from "./form";
 
-export default function LoginPage() {
+export default function AccountPage({ mode }: { mode: "login" | "signup" }) {
   return (
     <Providers>
       <header>
@@ -13,7 +13,7 @@ export default function LoginPage() {
         </div>
       </header>
       <main className="wrap scan">
-        <AccountForm mode="login" />
+        <AccountForm mode={mode} />
       </main>
     </Providers>
   );

@@ -1,4 +1,4 @@
-# Verifies the network isolation of the worker with controlled hosts only.
+# Verifies the network isolation of the scanner with controlled hosts only.
 # Run it through `bun run verify:isolation`. It is never part of a deployment.
 
 x-helper: &helper
@@ -13,19 +13,16 @@ x-health: &health
   retries: 30
 
 services:
-  # The deployed worker definition, joined to the network of the gateway.
-  worker:
+  # The deployed scanner definition, with its networks and seccomp profile.
+  scanner:
     image: stylenome-isolation-worker
-    networks: [backend, crawl]
-    # Lets Chromium create its own sandbox. See docs/deployment/isolation.md.
-    security_opt: ["seccomp=unconfined"]
 
-  # The filtering proxy, with the policy that local mode uses. It can reach the
-  # canary, so only that policy keeps a page away from it.
+  # The deployed gateway and policy. It can reach the canary, so only that policy
+  # keeps a page away from it.
   egress:
     <<: *helper
     command: ["node", "/app/tests/isolation/egress.mjs"]
-    networks: [crawl, public, private]
+    networks: !override [crawl, public, private]
     depends_on:
       canary:
         condition: service_healthy
@@ -47,13 +44,13 @@ services:
       test:
         ["CMD", "node", "/app/tests/isolation/healthy.mjs", "127.0.0.1", "80"]
 
-  # Stands for a private service. It shares a network with the worker, like
-  # PostgreSQL does, and another one with the proxy.
+  # Stands for a private service. It shares a network with the scanner,
+  # like the API does, and another one with the gateway.
   canary:
     <<: *helper
     command: ["node", "/app/tests/isolation/canary.mjs"]
     networks:
-      backend:
+      scan:
         aliases: [canary.example.test]
       private:
         ipv4_address: 10.77.0.10
@@ -64,8 +61,6 @@ services:
         ["CMD", "node", "/app/tests/isolation/healthy.mjs", "127.0.0.1", "80"]
 
 networks:
-  crawl:
-    internal: true
   # Internal, so nothing leaves this computer. The range is a public one, which
   # lets the real address policy run without a test exception.
   public:

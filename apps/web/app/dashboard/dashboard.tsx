@@ -34,7 +34,7 @@ import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
 import { ColorSwatch } from "./color-swatch";
 import { Bookmarks } from "./bookmarks";
-import { useWebsiteSelection } from "./mashup-selection";
+import { useSelection } from "./mashup-selection";
 import { useRequiredSession } from "./session";
 import {
   date,
@@ -42,6 +42,7 @@ import {
   Helix,
   Palette,
   running,
+  useDelete,
   useRescan,
 } from "./shared";
 
@@ -556,14 +557,6 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
   );
 }
 
-function useDelete() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.deleteItem(id),
-    onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
-  });
-}
-
 function statusText({ status, progress, failure }: LibraryItem) {
   if (status === "failed") return failure ?? "Failed";
   if (status === "queued") return "Waiting to start";
@@ -582,7 +575,7 @@ function useDesignList(items: LibraryItem[], history: boolean) {
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
-  const selection = useWebsiteSelection(items, shown);
+  const selection = useSelection(items, shown);
 
   const tools = (
     <div className="design-tools">
@@ -600,7 +593,7 @@ function useDesignList(items: LibraryItem[], history: boolean) {
           onChange={(event) => setFilter(event.target.value)}
         />
       </label>
-      {selection.actions}
+      {selection.toolbar()}
     </div>
   );
   const noResults = !shown.length && (

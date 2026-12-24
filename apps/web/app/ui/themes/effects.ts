@@ -11,26 +11,27 @@
 import type { CinemaSide } from "./cinema";
 import { fxMs } from "./speed";
 
-type VT = { ready: Promise<void>; finished: Promise<void> };
-
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+export const MONO = "'JetBrains Mono', ui-monospace, monospace";
 let busy = false;
 
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-const ease = (t: number) =>
+export const clamp = (v: number) => Math.min(1, Math.max(0, v));
+export const ease = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(arr: readonly T[]) =>
   arr[Math.floor(Math.random() * arr.length)]!;
 
-function el(css: Partial<CSSStyleDeclaration>, text?: string): HTMLDivElement {
+export function el(
+  css: Partial<CSSStyleDeclaration>,
+  text?: string,
+): HTMLDivElement {
   const d = document.createElement("div");
   Object.assign(d.style, css);
   if (text) d.textContent = text;
   return d;
 }
 
-function overlay() {
+export function overlay() {
   return el({
     position: "fixed",
     inset: "0",
@@ -40,7 +41,7 @@ function overlay() {
   });
 }
 
-function mount(
+export function mount(
   mutate: () => void,
   fx: HTMLElement,
   play: (root: HTMLElement) => void,
@@ -52,10 +53,7 @@ function mount(
   busy = true;
   fx.style.setProperty("view-transition-name", "theme-fx");
   fx.setAttribute("aria-hidden", "true");
-  const doc = document as Document & {
-    startViewTransition: (cb: () => void) => VT;
-  };
-  const t = doc.startViewTransition(() => {
+  const t = document.startViewTransition(() => {
     document.body.append(fx);
     mutate();
   });
@@ -66,7 +64,7 @@ function mount(
   });
 }
 
-function pseudo(
+export function pseudo(
   root: HTMLElement,
   which: "new" | "old",
   frames: Keyframe[],
@@ -80,15 +78,11 @@ function pseudo(
   });
 }
 
-const OPTS = (duration: number): KeyframeAnimationOptions => ({
+export const OPTS = (duration: number): KeyframeAnimationOptions => ({
   duration,
   easing: "linear",
   fill: "both",
 });
-
-/* ------------------------------------------------------------------------------------ */
-/* CRT                                                                                  */
-/* ------------------------------------------------------------------------------------ */
 
 export function playCrt(mutate: () => void, from: CinemaSide, to: CinemaSide) {
   const T = fxMs(1700);
@@ -229,10 +223,6 @@ export function playCrt(mutate: () => void, from: CinemaSide, to: CinemaSide) {
   });
 }
 
-/* ------------------------------------------------------------------------------------ */
-/* Glitch                                                                               */
-/* ------------------------------------------------------------------------------------ */
-
 export function playGlitch(
   mutate: () => void,
   _from: CinemaSide,
@@ -335,10 +325,6 @@ export function playGlitch(
     msg.animate(flicker, OPTS(T));
   });
 }
-
-/* ------------------------------------------------------------------------------------ */
-/* Warp                                                                                 */
-/* ------------------------------------------------------------------------------------ */
 
 export function playWarp(
   mutate: () => void,
@@ -465,10 +451,6 @@ export function playWarp(
     requestAnimationFrame(frame);
   });
 }
-
-/* ------------------------------------------------------------------------------------ */
-/* Matrix                                                                               */
-/* ------------------------------------------------------------------------------------ */
 
 export function playMatrix(
   mutate: () => void,

@@ -146,7 +146,7 @@ export const Directions = memo(function Directions({
             </span>
             <span className="mix-caption">
               <strong>{draft.name}</strong>
-              <small>{origin === "ai" ? "AI" : "Preset"}</small>
+              <small>{origin === "ai" ? "AI" : "Measured"}</small>
             </span>
             <span className="mix-metrics">
               {data.gap}px gap /{" "}

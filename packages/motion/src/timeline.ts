@@ -27,7 +27,6 @@ export function animate<T>(
   };
 }
 
-/** Holds the first frame before starting. */
 export function delay<T>(ms: number, animation: Animation<T>): Animation<T> {
   return {
     duration: Math.max(0, animation.duration + ms),
@@ -35,7 +34,6 @@ export function delay<T>(ms: number, animation: Animation<T>): Animation<T> {
   };
 }
 
-/** One after another. */
 export function seq<T>(
   first: Animation<T>,
   ...rest: Animation<T>[]

@@ -14,16 +14,25 @@ previous="$(readlink -f "$base/current" || true)"
 stack() {
   local dir="$1"
   shift
-  docker compose -p stylenome --env-file "$base/.env" -f "$dir/compose.yml" -f "$dir/compose.vps.yml" "$@"
+  local files=(-f "$dir/compose.yml" -f "$dir/compose.vps.yml")
+  if grep -Eq '^STYLENOME_DOMAIN=.' "$base/.env" && [[ -f "$dir/compose.domain.yml" ]]; then
+    files+=(-f "$dir/compose.domain.yml")
+  fi
+  docker compose -p stylenome --env-file "$base/.env" "${files[@]}" "$@"
 }
 activate() {
+  # Rollback must probe the routes supported by the previous version.
+  local checks="$1/infrastructure/deploy/check.sh"
+  [[ -f "$checks" ]] || checks="$release/infrastructure/deploy/check.sh"
   stack "$1" up -d --build --wait --wait-timeout 240 &&
-    curl -fsS --max-time 10 http://127.0.0.1:8080/ready >/dev/null &&
-    curl -fsS --max-time 10 http://127.0.0.1:8080/ >/dev/null &&
-    curl -fsS --max-time 10 http://127.0.0.1:8080/api/v1/auth/session >/dev/null
+    bash "$checks"
 }
 stack "$release" config --quiet
-if ! activate "$release"; then
+if activate "$release" &&
+  ln -sfnT "$release" "$base/current.next" &&
+  mv -Tf "$base/current.next" "$base/current"; then
+  echo "Activated $release"
+else
   stack "$release" ps || true
   if [[ -f "$previous/compose.vps.yml" && "$previous" != "$release" ]]; then
     echo 'Rebuilding previous application release. Database migrations are retained.' >&2
@@ -31,5 +40,3 @@ if ! activate "$release"; then
   fi
   exit 1
 fi
-ln -sfn "$release" "$base/current.next"
-mv -Tf "$base/current.next" "$base/current"

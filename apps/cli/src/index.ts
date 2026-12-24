@@ -11,6 +11,7 @@ import { parseArgs } from "node:util";
 import { join, resolve } from "node:path";
 import {
   captureMotion,
+  describeExperience,
   chromiumExecutable,
   contentNotice,
   defaultScrapePages,
@@ -42,6 +43,17 @@ const help = `Stylenome
       Print the default fixture URL and output directory.
   stylenome --version
   stylenome --help`;
+
+function website(positionals: string[], pages: string, flag: string) {
+  const [url] = positionals;
+  const maxPages = Number(pages);
+  if (positionals.length !== 1 || !url)
+    throw new Error("Provide one website address.");
+  if (!Number.isInteger(maxPages) || maxPages < 1)
+    throw new Error(`${flag} must be a positive whole number.`);
+  const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  return { target, maxPages };
+}
 
 try {
   const [command = "--help", ...args] = process.argv.slice(2);
@@ -102,13 +114,11 @@ try {
         },
       },
     });
-    const [url] = positionals;
-    const maxPages = Number(values["max-pages"]);
-    if (positionals.length !== 1 || !url)
-      throw new Error("Provide one website address.");
-    if (!Number.isInteger(maxPages) || maxPages < 1)
-      throw new Error("--max-pages must be a positive whole number.");
-    const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const { target, maxPages } = website(
+      positionals,
+      values["max-pages"],
+      "--max-pages",
+    );
     const folder = join(
       resolve(values.out),
       `${new URL(target).hostname}-${Date.now()}`,
@@ -158,13 +168,7 @@ try {
         pages: { type: "string", default: "1" },
       },
     });
-    const [url] = positionals;
-    const maxPages = Number(values.pages);
-    if (positionals.length !== 1 || !url)
-      throw new Error("Provide one website address.");
-    if (!Number.isInteger(maxPages) || maxPages < 1)
-      throw new Error("--pages must be a positive whole number.");
-    const target = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    const { target, maxPages } = website(positionals, values.pages, "--pages");
     const report = await captureMotion({
       url: target,
       maxPages,
@@ -182,6 +186,8 @@ try {
         {
           folder,
           animations: report.tracks.length,
+          character: describeExperience(report).character,
+          scene: report.schemaVersion === "2" && Boolean(report.stage),
           libraries: report.libraries,
           notes: report.notes,
         },

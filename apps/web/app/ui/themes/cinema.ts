@@ -5,6 +5,7 @@
  * Built on the View Transitions API.
  */
 
+import { el, MONO, mount, overlay } from "./effects";
 import { fxMs } from "./speed";
 
 export interface CinemaSide {
@@ -18,8 +19,6 @@ const BASE_DURATION = 1000;
 const BASE_DELAY = 140;
 const SKEW_DEG = 12;
 const EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
-
-let running = false;
 
 function diffLines(side: CinemaSide, sign: "+" | "-"): string {
   const rows = [
@@ -38,33 +37,14 @@ function diffLines(side: CinemaSide, sign: "+" | "-"): string {
   return out.join("\n");
 }
 
-function el(css: Partial<CSSStyleDeclaration>, text?: string): HTMLDivElement {
-  const d = document.createElement("div");
-  Object.assign(d.style, css);
-  if (text) d.textContent = text;
-  return d;
-}
-
 export function playThemeCinema(
   mutate: () => void,
   from: CinemaSide,
   to: CinemaSide,
   ltr: boolean,
 ) {
-  const doc = document as Document & {
-    startViewTransition: (cb: () => void) => {
-      ready: Promise<void>;
-      finished: Promise<void>;
-    };
-  };
   const DURATION = fxMs(BASE_DURATION);
   const DELAY = fxMs(BASE_DELAY);
-  if (running) {
-    mutate();
-    return;
-  }
-  running = true;
-
   const W = window.innerWidth;
   const H = window.innerHeight;
   const tan = Math.tan((SKEW_DEG * Math.PI) / 180);
@@ -77,18 +57,8 @@ export function playThemeCinema(
       : `polygon(${p + s}px 0px, ${W}px 0px, ${W}px ${H}px, ${p - s}px ${H}px)`;
   const accent = to.accent;
 
-  /* ----------------------------------- overlay ------------------------------------ */
-  const fx = el({
-    position: "fixed",
-    inset: "0",
-    zIndex: "2147483000",
-    pointerEvents: "none",
-    overflow: "hidden",
-  });
-  fx.style.setProperty("view-transition-name", "theme-fx");
-  fx.setAttribute("aria-hidden", "true");
+  const fx = overlay();
 
-  // Beam wrapper: zero-width, skewed, translated along X.
   const beam = el({
     position: "absolute",
     top: "0",
@@ -150,7 +120,7 @@ export function playThemeCinema(
       overflow: "hidden",
       [toLeft ? "right" : "left"]: "8px",
       textAlign: toLeft ? "right" : "left",
-      font: "11px/1.55 'JetBrains Mono', ui-monospace, monospace",
+      font: `11px/1.55 ${MONO}`,
       whiteSpace: "pre",
       color: sign === "+" ? "#4ade80" : "#f87171",
       opacity: sign === "+" ? "0.75" : "0.5",
@@ -172,12 +142,6 @@ export function playThemeCinema(
 
   fx.append(beam);
 
-  /* ----------------------------------- transition --------------------------------- */
-  const transition = doc.startViewTransition(() => {
-    document.body.append(fx);
-    mutate();
-  });
-
   const opts = (
     duration = DURATION,
     delay = DELAY,
@@ -188,39 +152,27 @@ export function playThemeCinema(
     fill: "both",
   });
 
-  transition.ready
-    .then(() => {
-      const root = document.documentElement;
-      // New theme revealed behind the beam.
-      root.animate(
-        { clipPath: [poly(p0), poly(p1)] },
-        { ...opts(), pseudoElement: "::view-transition-new(root)" },
-      );
-      // Old theme dims slightly as the beam approaches (no zoom, blur or cropping).
-      root.animate(
-        { filter: ["brightness(1)", "brightness(0.8)"] },
-        {
-          ...opts(),
-          easing: "ease-in",
-          pseudoElement: "::view-transition-old(root)",
-        },
-      );
-      beam.animate(
-        {
-          transform: [
-            `translateX(${p0}px) skewX(${-SKEW_DEG}deg)`,
-            `translateX(${p1}px) skewX(${-SKEW_DEG}deg)`,
-          ],
-        },
-        opts(),
-      );
-    })
-    .catch(() => {
-      /* transition skipped */
-    });
-
-  transition.finished.finally(() => {
-    fx.remove();
-    running = false;
+  mount(mutate, fx, (root) => {
+    root.animate(
+      { clipPath: [poly(p0), poly(p1)] },
+      { ...opts(), pseudoElement: "::view-transition-new(root)" },
+    );
+    root.animate(
+      { filter: ["brightness(1)", "brightness(0.8)"] },
+      {
+        ...opts(),
+        easing: "ease-in",
+        pseudoElement: "::view-transition-old(root)",
+      },
+    );
+    beam.animate(
+      {
+        transform: [
+          `translateX(${p0}px) skewX(${-SKEW_DEG}deg)`,
+          `translateX(${p1}px) skewX(${-SKEW_DEG}deg)`,
+        ],
+      },
+      opts(),
+    );
   });
 }

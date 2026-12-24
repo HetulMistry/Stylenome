@@ -2,7 +2,11 @@ import { chromium } from "playwright";
 import type { Browser, BrowserContext, Page } from "playwright";
 import { viewport } from "@stylenome/contracts";
 import type { fixture } from "@stylenome/crawler";
-import { openEgressProxy, resolvePublicDestination } from "@stylenome/security";
+import {
+  openEgressProxy,
+  openGatewaySession,
+  resolvePublicDestination,
+} from "@stylenome/security";
 
 import { SharedBrowser } from "./shared.js";
 
@@ -78,8 +82,8 @@ export async function withFixturePage<T>(
  * Opens a browser for reading a whole public site. Page scripts run, so every
  * route around the filtering proxy is closed: Chromium resolves no names of its
  * own, UDP transports are removed, and only GET requests leave the page.
- * `gateway` names a filtering proxy outside this process, for a worker whose
- * network has no other way out. That proxy then keeps the budget.
+ * `gateway` names a service that opens the filtering proxy outside this process,
+ * for a scanner whose network has no other way out. It then keeps the budget.
  */
 export async function withPublicSite<T>(
   use: (context: BrowserContext, budgetSpent: () => boolean) => Promise<T>,
@@ -88,12 +92,16 @@ export async function withPublicSite<T>(
   {
     maxBytes = 300 * 1024 * 1024,
     maxConnections = 5_000,
-    gateway,
-  }: { maxBytes?: number; maxConnections?: number; gateway?: string } = {},
+    gateway = process.env.STYLENOME_EGRESS_URL,
+  }: {
+    maxBytes?: number;
+    maxConnections?: number;
+    gateway?: string | undefined;
+  } = {},
 ): Promise<T> {
   signal.throwIfAborted();
   const proxy = gateway
-    ? { url: gateway, budgetSpent: () => false, close: async () => {} }
+    ? await openGatewaySession(gateway, { maxBytes, maxConnections })
     : await openEgressProxy({ resolve, maxBytes, maxConnections });
   try {
     const browser = await chromium.launch({

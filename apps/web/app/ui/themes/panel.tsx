@@ -70,7 +70,6 @@ function Swatch({
   );
 }
 
-/** Presets, a two-color editor and the switch effects, in a popover. */
 export function ThemePanel() {
   const { mode, custom, effect } = useThemeState();
   const saved = useSavedThemes();

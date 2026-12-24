@@ -9,6 +9,7 @@ import { explain } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { useRequiredSession } from "../session";
 import { ColorSwatch } from "../color-swatch";
+import { PagePreview } from "../page-preview";
 import { Comparison } from "./compare";
 import { DesignExports, ComponentComparison } from "./exports";
 import { Sharing } from "./sharing";
@@ -249,13 +250,41 @@ const motionLabels: Record<string, string> = {
   click: "On click",
 };
 
+function Preview({ src, dark }: { src: string; dark: boolean }) {
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  return (
+    <section className="block" aria-labelledby="preview">
+      <h2 id="preview">Live preview</h2>
+      <p>
+        A sample page built from this design. Hover, scroll and press things to
+        judge it.
+      </p>
+      <PagePreview
+        page={{ src: `${src}?theme=${theme}` }}
+        dark={dark}
+        theme={theme}
+        setTheme={setTheme}
+      />
+    </section>
+  );
+}
+
 function Motion({
-  motion: { summary, files },
+  motion: { summary, experience, files },
 }: {
   motion: NonNullable<LibraryDetail["motion"]>;
 }) {
-  const [preview, setPreview] = useState(false);
-  const replay = files.find(({ name }) => name === "replay.html");
+  const [shown, setShown] = useState<string>();
+  const replays = files.filter(({ name }) => name.endsWith(".html"));
+  const open = replays.find(({ name }) => name === shown);
+  // These are measured while the page scrolls or follows the pointer.
+  const linked = (
+    [
+      ["scrollLinked", "Scroll-linked"],
+      ["pinned", "Pinned"],
+      ["pointer", "Follows the pointer"],
+    ] as const
+  ).filter(([key]) => experience?.counts[key]);
   return (
     <section className="block" aria-labelledby="motion">
       <h2 id="motion">Motion</h2>
@@ -263,7 +292,15 @@ function Motion({
         <p>The motion of this website could not be read</p>
       ) : (
         <>
+          {experience && <p>{experience.character}</p>}
+          {summary.scene && <p>{summary.scene.summary}</p>}
           <dl className="facts">
+            {linked.map(([key, label]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{experience?.counts[key]}</dd>
+              </div>
+            ))}
             {Object.entries(summary.counts).map(([trigger, count]) => (
               <div key={trigger}>
                 <dt>{motionLabels[trigger] ?? trigger}</dt>
@@ -278,25 +315,27 @@ function Motion({
             )}
           </dl>
           <div className="row">
-            {replay && (
-              <>
-                <Button
-                  size="sm"
-                  aria-expanded={preview}
-                  onClick={() => setPreview(!preview)}
-                >
-                  <Play />
-                  {preview ? "Hide replay" : "Preview animations"}
-                </Button>
-                <a
-                  href={replay.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  Open replay in new tab
-                </a>
-              </>
+            {replays.map(({ name }) => (
+              <Button
+                key={name}
+                size="sm"
+                aria-expanded={shown === name}
+                onClick={() => setShown(shown === name ? undefined : name)}
+              >
+                <Play />
+                {shown === name ? "Hide" : "Preview"}{" "}
+                {name === "scene.html" ? "3D scene" : "animations"}
+              </Button>
+            ))}
+            {open && (
+              <a
+                href={open.url}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Open replay in new tab
+              </a>
             )}
             {files.map(({ name, url }) => (
               <a
@@ -308,14 +347,28 @@ function Motion({
               </a>
             ))}
           </div>
-          {preview && replay && (
+          {open && (
             <iframe
+              key={open.name}
               className="motion-preview"
-              title="Reconstructed animations"
-              src={replay.url}
+              title={
+                open.name === "scene.html"
+                  ? "Recorded 3D scene"
+                  : "Reconstructed animations"
+              }
+              src={open.url}
               sandbox="allow-scripts"
               referrerPolicy="no-referrer"
             />
+          )}
+          {experience && experience.moments.length > 0 && (
+            <ul className="moments">
+              {experience.moments.map(({ when, what, ref }) => (
+                <li key={ref}>
+                  <b>{when}</b> {what}
+                </li>
+              ))}
+            </ul>
           )}
           <ul>
             {summary.notes.map((note) => (
@@ -335,15 +388,23 @@ function Result({ item }: { item: LibraryDetail }) {
   return (
     <>
       <nav className="report-links" aria-label="Jump to section">
+        {item.preview && <a href="#preview">Preview</a>}
         <a href="#use-title">Files</a>
         {item.brief && <a href="#brief">Brief</a>}
         <a href="#exports">Exports</a>
         <a href="#colors">Colors</a>
         <a href="#type">Type scale</a>
         {item.screenshots.length > 0 && <a href="#shots">Screenshots</a>}
+        {item.motion && <a href="#motion">Motion</a>}
         {item.provenance && <a href="#origin">Sources</a>}
         {item.pages.length > 0 && <a href="#pages">Page patterns</a>}
       </nav>
+      {item.preview && (
+        <Preview
+          src={item.preview}
+          dark={/prefers-color-scheme: dark/.test(item.markdown ?? "")}
+        />
+      )}
       <section className="use" aria-labelledby="use-title">
         <h2 id="use-title">Use this design</h2>
         <div className="row">

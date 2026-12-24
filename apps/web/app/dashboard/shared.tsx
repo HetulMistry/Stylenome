@@ -12,11 +12,9 @@ export const date = new Intl.DateTimeFormat("en", {
   timeStyle: "short",
 });
 
-/** What to paste into a coding tool to build with a design. */
 export const buildPrompt = (link: string) =>
   `Read the design file at ${link} (use curl if your web tool cannot open local addresses), open the screenshots it lists, and build me an app in this design: `;
 
-/** Adds a design's MCP server to Claude Code. */
 export const mcpCommand = (name: string, url: string) =>
   `claude mcp add --transport http stylenome-${
     name
@@ -38,7 +36,6 @@ export function Helix() {
   );
 }
 
-/** The colors of a design in one strip, its quickest fingerprint. */
 export function Palette({ colors }: { colors: string[] }) {
   return (
     <span className="strip" aria-hidden="true">
@@ -56,6 +53,14 @@ export function useRescan() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.rescanItem(id),
+    onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
+  });
+}
+
+export function useDelete() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.deleteItem(id),
     onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
   });
 }

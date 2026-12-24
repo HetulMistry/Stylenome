@@ -1,0 +1,8 @@
+[Unit]
+Description=Encrypted Stylenome volume backup
+
+[Service]
+Type=oneshot
+UMask=0077
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/flock -w 900 %h/stylenome/deploy.lock /bin/bash %h/stylenome/current/infrastructure/deploy/backup.sh stylenome %h/stylenome/backup.pub %h/stylenome/backups

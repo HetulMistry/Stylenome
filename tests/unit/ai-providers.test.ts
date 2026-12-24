@@ -145,5 +145,66 @@ describe("OmniRoute provider", () => {
     expect(url).toBe("http://127.0.0.1:9000/v1/chat/completions");
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer key");
     expect(String(init.body)).toContain('"auto/vision"');
+    // A routed model may think first, which counts against the limit.
+    expect(JSON.parse(String(init.body)).max_tokens).toBe(16_000);
   });
+
+  it("asks OpenRouter only when the gateway fails, and names both failures", async () => {
+    const env = {
+      STYLENOME_AI_PROVIDER: "omniroute",
+      STYLENOME_AI_BACKUP_KEY: "backup-key",
+    };
+    const asked: string[] = [];
+    const answers = { "127.0.0.1": 200, "openrouter.ai": 200 };
+    vi.stubGlobal(
+      "fetch",
+      async (input: string | Request, init?: RequestInit) => {
+        const request = new Request(input, init);
+        const { hostname } = new URL(request.url);
+        const key = request.headers.get("authorization");
+        asked.push(`${hostname} ${key}`);
+        const status = answers[hostname as keyof typeof answers];
+        return Response.json(status === 200 ? reply(hostname) : {}, { status });
+      },
+    );
+    const ask = () => aiFromEnv(env).generate({ prompt: "p" });
+    expect(await ask()).toEqual({ text: "127.0.0.1" });
+    expect(asked).toEqual(["127.0.0.1 null"]);
+    answers["127.0.0.1"] = 404;
+    expect(await ask()).toEqual({ text: "openrouter.ai" });
+    expect(asked.at(-1)).toBe("openrouter.ai Bearer backup-key");
+    answers["openrouter.ai"] = 429;
+    await expect(ask()).rejects.toMatchObject({
+      status: 429,
+      message: expect.stringMatching(/no service.*backup failed too.*rate/s),
+    });
+  });
+});
+
+it("asks hosted models without a temperature and explains a missing one", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const urls: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    urls.push(url);
+    bodies.push(JSON.parse(String(init.body)));
+    return new Response("{}", { status: 404 });
+  });
+  for (const provider of ["gemini", "anthropic"]) {
+    const env = { STYLENOME_AI_PROVIDER: provider };
+    expect(() => aiFromEnv(env)).toThrow("STYLENOME_AI_API_KEY");
+    await expect(
+      aiFromEnv({ ...env, STYLENOME_AI_API_KEY: "test" }).generate({
+        prompt: "hi",
+        maxTokens: 600,
+      }),
+    ).rejects.toThrow("no service is connected");
+  }
+  expect(urls.map((url) => new URL(url).host)).toEqual([
+    "generativelanguage.googleapis.com",
+    "api.anthropic.com",
+  ]);
+  for (const body of bodies) {
+    expect(body).not.toHaveProperty("temperature");
+    expect(body.max_tokens).toBe(16_000);
+  }
 });
