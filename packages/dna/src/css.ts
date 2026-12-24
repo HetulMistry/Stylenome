@@ -1,9 +1,7 @@
 /** A small, tolerant reader for the parts of a stylesheet computed styles hide. */
 export interface CssFacts {
   breakpoints: number[];
-  /** Custom properties on the root, first definition first. */
   variables: Record<string, string>;
-  /** How often var() reads each custom property. */
   variableUses: Map<string, number>;
   states: { state: string; selector: string; declarations: string }[];
   keyframes: string[];
@@ -64,7 +62,15 @@ export function resolveVariables(
       (Object.hasOwn(variables, name) ? variables[name] : undefined) ??
       fallback.join(", ");
     if (!known) return null;
-    value = value.slice(0, at) + known + value.slice(end);
+    // A variable is a separate word, even where minified CSS drops the space.
+    const before = value.slice(0, at);
+    const after = value.slice(end);
+    value =
+      before +
+      (/[\w%)]$/.test(before) ? " " : "") +
+      known +
+      (/^[\w#-]/.test(after) ? " " : "") +
+      after;
     if (value.length > 4000) return null;
   }
   return null;
