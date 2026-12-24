@@ -1,31 +1,38 @@
 # Private VPS releases
 
-This setup runs one operator on a Linux VPS with Docker Compose with [`!reset` support](https://docs.docker.com/reference/compose-file/merge/#reset-value), Bash, flock, curl and SSH. The worker accepts only the bundled fixture. [CI](../../.github/workflows/ci.yml) checks [worker network isolation](isolation.md). Choose a commit that passed CI for manual deployment. The API reads artifacts from a read-only volume. PostgreSQL and pg-boss own scan state and job delivery.
+This setup runs one operator on a Linux VPS with Docker Compose with [`!reset` support](https://docs.docker.com/reference/compose-file/merge/#reset-value), Bash, flock, curl and SSH. Public websites are read by an isolated scanner. [CI](../../.github/workflows/ci.yml) checks [its network isolation](isolation.md). Choose a commit that passed CI for manual deployment. The API reads artifacts from a read-only volume. PostgreSQL and pg-boss own scan state and job delivery.
 
 ## Share a VPS with other projects
 
-The [base stack](../../compose.yml) and [VPS override](../../compose.vps.yml) containerize the complete server runtime. A fresh host needs no system Node.js, Bun, Chromium, PostgreSQL or Redis installation. Keep the deployment script's Compose project name `stylenome` so upgrades reuse the correct volumes.
+The [base stack](../../compose.yml) and [VPS override](../../compose.vps.yml) containerize the complete server runtime. A fresh host needs no system Node.js, Bun, Chromium, PostgreSQL or Redis installation. The README lists [every container and image](../../README.md#containers-and-images). Keep the deployment script's Compose project name `stylenome` so upgrades reuse the correct volumes.
 
 | Service                      | Host access                                                     | State                                                                        |
 | ---------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Nginx gateway                | Loopback 8080 for the operator and 8081 for the limited preview | Read-only [routing configuration](../../infrastructure/nginx/stylenome.conf) |
-| Astro web and Fastify API    | Internal ports 3000 and 4000 via Nginx                          | API writes the auth volume and reads artifacts                               |
-| Worker                       | Internal backend network only                                   | Writes artifacts with sandboxed Chromium                                     |
-| PostgreSQL and migration job | Internal backend network only                                   | PostgreSQL volume holds scan records and pg-boss jobs                        |
+| Astro web and Fastify API    | Internal ports 3000 and 4000 via Nginx                          | API imports an earlier account from the auth volume and reads artifacts      |
+| Worker                       | Internal networks only                                          | Runs single-page jobs and writes artifacts                                   |
+| Scanner                      | Internal networks only                                          | Reads public pages with sandboxed Chromium, keeps nothing                    |
+| Egress gateway               | The scanner's network and its own outbound network              | None                                                                         |
+| MongoDB                      | Internal network shared only with the API and Redis             | Volume holds the files of saved designs                                      |
+| OmniRoute, optional          | Loopback 20128                                                  | Volume holds provider logins. See [OmniRoute](../omniroute.md#on-a-vps)      |
+| PostgreSQL and migration job | Internal backend network only                                   | PostgreSQL volume holds accounts, sessions, scan records and pg-boss jobs    |
+| Redis                        | Internal network shared only with the API and MongoDB           | Request and login counts in memory, lost on restart                          |
 
-**One public reverse proxy is enough.** Keep the bundled Nginx gateway private. For other projects with public domains, choose either a shared Nginx instance or [Caddy with automatic HTTPS](https://caddyserver.com/docs/automatic-https) to own ports 80 and 443. A private-only VPS needs neither public listener. Never route a public hostname to Stylenome's operator ports. Port 8081 is reserved for the [temporary authenticated preview](#optional-landing-preview).
+**One public reverse proxy is enough.** Keep the bundled Nginx ports private. [A shared Caddy](caddy.md) owns ports 80 and 443, gets HTTPS certificates and sends each domain to its project. A private-only VPS needs neither public listener. Never route a public hostname to Stylenome's operator ports. Port 8081 is reserved for the [temporary authenticated preview](#optional-landing-preview).
 
 - Give each project its own [Compose project name and networks](https://docs.docker.com/compose/how-tos/networking/), credentials, volumes and backup location. Reserve loopback ports 8080 and 8081. Base Compose and the first alpha also publish 3000 and 4000 on loopback. Keep those available if you need to roll back to that version.
-- Keep public proxies off Stylenome's networks. [Loopback bindings](https://docs.docker.com/engine/network/port-publishing/) still allow local processes to connect. Keep Docker current, restrict shell and Docker access, and use a separate host for untrusted workloads.
-- Start with one worker. Its limits are 2 CPUs, 2 GiB of memory and 256 processes. Measure a scan while the other projects are busy. Leave capacity for PostgreSQL, image builds and growing artifacts. A host failure affects every project.
+- Only Nginx joins Caddy's `edge` network. Keep every other container off it. [Loopback bindings](https://docs.docker.com/engine/network/port-publishing/) still allow local processes to connect. Keep Docker current, restrict shell and Docker access, and use a separate host for untrusted workloads.
+- Start with one worker. The worker may use 2 CPUs and 2 GiB of memory, and the scanner 2 CPUs and 3 GiB. Use a server with 8 GB, and a CPU with AVX for MongoDB. Measure a scan while the other projects are busy. Leave capacity for PostgreSQL, image builds and growing artifacts. A host failure affects every project.
 
-Inspect the deployment from the active release directory after activation. The first command lists published ports. The [gateway checks](../../infrastructure/deploy/check.sh) require HTTP 200 for readiness, the web page, the session endpoint and the preview page. An anonymous project request must return 401. Both the session and project endpoints must return 404 on the preview port. Redirects fail the check.
+Inspect the deployment from the active release directory after activation. The first command lists published ports. The [gateway checks](../../infrastructure/deploy/check.sh) require HTTP 200 for readiness, the web page, the session endpoint and the preview page. Anonymous requests for projects and the active session list must return 401. All three API endpoints must return 404 on the preview port. Redirects fail the check.
 
 ```bash
 cd ~/stylenome/current
 docker compose -p stylenome --env-file "$HOME/stylenome/.env" -f compose.yml -f compose.vps.yml ps
 bash infrastructure/deploy/check.sh
 ```
+
+Compose waits for the worker’s loopback-only readiness probe on port 4101. Each scan consumer and the dead-letter consumer must poll PostgreSQL successfully. Idle consumers become stale after 30 seconds. A busy consumer gets the 120-second job limit plus 10 seconds. Inspect `docker compose ps` and worker logs for unhealthy containers. Docker health status alone does not restart a running process. CI also verifies that a bundled fixture completes and writes its artifacts.
 
 ## Start locally
 
@@ -36,7 +43,28 @@ curl -fsS http://127.0.0.1:8080/ready
 
 Use http://127.0.0.1:8080/signup through an SSH tunnel on a trusted machine. Run `ssh -N -L 8080:127.0.0.1:8080 user@your-vps` on the client. Use the exact address above for origin checks. Nginx compresses text, caches fingerprinted assets in browsers and forwards API calls over the same origin. Access the app through port 8080 when this override is active.
 
-The first signup claims the installation. Do this before giving anyone else shell access. Back up the auth, artifacts and PostgreSQL volumes together. Preserve file permissions and encrypt backups. Each installation supports one API writer. Tokens expire after seven days, with ten active sessions per account. Signing keys and token hashes live in `operator/sessions.json` on the auth volume. For emergency revocation stop the API, remove only this session file and start the API again. Restoring an old session file can revive a revoked session. Keep accounts.json intact.
+The first signup claims the installation. Do this before giving anyone else shell access. Back up the auth, artifacts, PostgreSQL and MongoDB volumes together. Preserve file permissions and encrypt backups. Each installation supports one API writer. Tokens expire after seven days, with ten active sessions per account. Accounts, signing keys and token hashes live in PostgreSQL. Upgrading from a version that kept them on the auth volume imports the account at the first start and ends its sessions.
+
+## Reset sessions after a restore
+
+For the scheduled VPS backup, follow [encrypted backups and recovery](backups.md). Its restore script runs this reset automatically in a new project. Use the manual procedure below for other restores.
+
+Restoring PostgreSQL can reactivate old cookies. Keep ingress closed and the API stopped during recovery. Restore matching PostgreSQL, MongoDB, auth and artifact backups on an isolated host. Use the matching release with the accounts migration applied. Run the following from its directory before serving traffic. The same reset works for emergency revocation on an existing installation.
+
+```bash
+set -euo pipefail
+stack=(docker compose -p stylenome --env-file "$HOME/stylenome/.env" -f compose.yml -f compose.vps.yml)
+if grep -Eq '^STYLENOME_DOMAIN=.' "$HOME/stylenome/.env"; then
+  stack+=(-f compose.domain.yml)
+fi
+"${stack[@]}" stop gateway api worker
+"${stack[@]}" up -d --wait postgres
+"${stack[@]}" run --rm --no-deps --build migrate node /app/packages/database/dist/reset-sessions.js operator
+```
+
+The command takes the API writer lock, rotates the signing key and clears active sessions for `operator` in one transaction. An active writer or unknown installation stops the reset. Leave ingress closed on failure. For database-backed local mode use the installation name `local`. For file mode, remove only the restored `sessions.json` in that account directory with the API stopped. Do this for legacy account files before rolling back to a file-backed release.
+
+After a successful reset, start the stack privately with `"${stack[@]}" up -d --build --wait`. Run `bash infrastructure/deploy/check.sh`, verify that an old browser session needs a new login, and check a saved report and export. Review restored share links separately before reopening ingress. Session reset does not revoke them.
 
 ## Deploy a tagged alpha on one server
 
@@ -77,23 +105,23 @@ These are separate decisions. A green build permits review, a deployment changes
 | Stage                              | In place                                                                                                                                                                                                                                    | Next verification                                                                                                                                                                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Integration and continuous testing | [CI](../../.github/workflows/ci.yml) runs on pushes and pull requests. It checks formatting, dependencies, WASM parity, lint, types, builds, unit, security, integration and browser tests, worker isolation and the private Compose stack. | Require successful checks before promotion. Exercise migration from a previous alpha with disposable fixture data.                                                                                                                                                        |
-| Security                           | [Security](../../.github/workflows/security.yml) runs dependency, security and secret checks on pull requests and weekly.                                                                                                                   | Add secret scanning for direct main pushes, scan production images and record their digests and dependency inventories.                                                                                                                                                   |
+| Security                           | [Security](../../.github/workflows/security.yml) runs dependency, security and secret checks on pull requests and weekly. Pushes to main also run the secret scan.                                                                          | Scan production images and record their digests and dependency inventories.                                                                                                                                                                                               |
 | Delivery                           | The alpha can be installed by tag. Opt-in deployment rebuilds the tested source on the host and checks readiness, the web page and the session endpoint.                                                                                    | Rehearse a failed rollout on a separate staging host. Promote the same tested images by digest once builds are reproducible.                                                                                                                                              |
 | Releases                           | [Package publication](../github-packages.md#manual-release) requires manual confirmation. [Version tags](../../CONTRIBUTING.md#release-tags) identify the source.                                                                           | Create a [GitHub Release](https://github.com/HetulMistry/Stylenome/releases) for each application milestone. Mark alphas, betas and release candidates as prereleases. Include the tested SHA, CI link, upgrade notes and known limits. Link library versions separately. |
-| Monitoring and recovery            | Compose health checks and the release script detect startup failures. Application rollback retains migrations.                                                                                                                              | Add ongoing alerts and scheduled encrypted backups. Rehearse restoration before enabling unattended deployment.                                                                                                                                                           |
+| Monitoring and recovery            | Compose health checks and the release script detect startup failures. Rollback retains migrations. A [nightly encrypted backup](backups.md) is available. CI rehearses recovery.                                                            | Monitor backup age, test off-host copies and measure real recovery time before unattended deployment.                                                                                                                                                                     |
 | Feedback and improvement           | Operators can inspect service logs and report issues.                                                                                                                                                                                       | Review failures after each alpha. Turn reproducible defects into controlled regression fixtures. Track time to recover and failed deployments without sending scan data or enabling telemetry.                                                                            |
 
 ### Authentication and security priorities
 
-1. Keep one API writer. Test first signup, failed login throttling, exact-origin checks, expiry, logout and revocation across restarts. Verify development credentials are unavailable in production. Test restoring an old backup without reactivating revoked sessions. Follow the [session recovery procedure](#start-locally) and [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
-2. Before considering additional users, test authorization on each project, artifact, export and MCP endpoint. The current API sees the gateway address. Before relying on per-client limits, restrict [Fastify proxy trust](https://fastify.dev/docs/latest/Reference/Server/#trustproxy) to the intended gateway and test that client-supplied forwarding headers cannot change the result.
-3. Follow [ADR 0015](../adr/0015-redis.md) before scaling out. Move file-backed accounts, sessions and library state to transactional storage first. Measure PostgreSQL-backed shared rate limits and failed-login counters under concurrent load. Consider optional Redis only if these counters cause measurable contention. Keep scan creation and pg-boss enqueue in one transaction.
+1. Keep one API writer. Test first signup, failed login throttling, exact-origin checks, expiry, logout and revocation across restarts. Verify development credentials are unavailable in production. Test restoring an old backup without reactivating revoked sessions. Follow the [session recovery procedure](#reset-sessions-after-a-restore) and [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+2. Before considering additional users, test authorization on each project, artifact, export and MCP endpoint. Nginx reports the client address, and the API believes only that one hop, so request limits apply per client behind Caddy.
+3. Request and failed-login counts are shared in Redis, and accounts and sessions are in PostgreSQL. The API still keeps account and session state in memory, so follow the [limits in ADR 0016](../adr/0016-databases.md#limits) before scaling out. Keep scan creation and pg-boss enqueue in one transaction.
 
 ### Operational checks to add
 
 Monitor readiness from inside the host, age of the oldest queued job, failed scans, worker restarts, disk space and the last successful backup. A healthy API alone cannot demonstrate that a worker finishes jobs. Use a controlled fixture scan for that check. Keep credentials, URLs and captured content out of alerts.
 
-Record the active SHA and backup time before an upgrade. Restore PostgreSQL, auth and artifacts together on an isolated host and verify login, a saved report and an export. Record elapsed recovery time and the latest recovered scan. Agree on acceptable downtime and data loss before automating promotion.
+Record the active SHA and backup time before an upgrade. Restore PostgreSQL, MongoDB, auth and artifacts together on an isolated host and verify login, a saved report and an export. Record elapsed recovery time and the latest recovered scan. Agree on acceptable downtime and data loss before automating promotion.
 
 ## Optional landing preview
 
@@ -113,4 +141,4 @@ Run `ngrok http http://127.0.0.1:8081 --traffic-policy-file ~/stylenome/preview.
 
 ## Optional Rust and WebAssembly path
 
-The DNA analyzer uses a typed array for median spacing by default. With Rust installed, run `rustup target add wasm32-unknown-unknown` once and `bun run dev:wasm` to build and activate the optional kernel. See [spacing benchmarks and rollback](../wasm.md). The fixture-only Docker stack does not run site analysis.
+The DNA analyzer uses a typed array for median spacing by default. With Rust installed, run `rustup target add wasm32-unknown-unknown` once and `bun run dev:wasm` to build and activate the optional kernel. See [spacing benchmarks and rollback](../wasm.md). The Docker images do not include it.

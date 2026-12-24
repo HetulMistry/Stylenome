@@ -1,7 +1,9 @@
 # Local Compose deployment
 
-The Compose stack uses Bun, Node.js, PostgreSQL, and filesystem volumes. The `migrate` service applies new SQL migrations and the API initializes the pg-boss schema. Preserve the PostgreSQL, auth and artifact volumes when restarting or backing up. Compose binds both HTTP ports to loopback and PostgreSQL is reachable only on the internal network.
+The Compose stack uses Bun, Node.js, PostgreSQL, MongoDB, Redis and filesystem volumes. The README lists [every container and image](../../README.md#containers-and-images). The `migrate` service applies new SQL migrations and the API initializes the pg-boss schema. Preserve the PostgreSQL, MongoDB, auth and artifact volumes when restarting or backing up. Compose binds both HTTP ports to loopback and the databases are reachable only on internal networks.
 
-Chromium requires a sandbox-capable host. If Docker’s default policy blocks unprivileged user namespaces, configure a Docker seccomp profile that supports Chromium user namespaces using the [Playwright configuration guidance](https://playwright.dev/docs/docker#crawling-and-scraping) and set it on the worker via a Compose override. The same host sandbox requirements apply to Linux development and CI.
+To run local mode with your own `./data` in containers, use `bun run stack:up` instead, as described in the [README](../../README.md#everything-in-docker-on-this-computer).
 
-Register the single operator on the private signup page before using the worker. The worker accepts only the bundled fixture. See [private releases](pipeline.md) for Nginx and CI deployment.
+Chromium requires a sandbox-capable host. The scanner uses the [seccomp profile](../../infrastructure/docker/chromium-seccomp.json) that Playwright publishes for this. If the worker reports sandbox errors when it scans the fixture, set the same profile on it in a Compose override. The same host sandbox requirements apply to Linux development and CI.
+
+Register the single operator on the private signup page. Public websites are read by the [isolated scanner](isolation.md). See [private releases](pipeline.md) for Nginx and CI deployment, and [Caddy](caddy.md) for a public domain.
