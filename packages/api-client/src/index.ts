@@ -1,4 +1,5 @@
 import type {
+  ActiveSession,
   ApiError,
   Bookmark,
   DesignComparison,
@@ -49,9 +50,7 @@ export interface LibraryDetail extends LibraryItem {
     components: ComponentGroup[];
     breakpoints?: { width: number; components: ComponentGroup[] }[];
   };
-  /** When the result that the last rescan replaced was captured. */
   previousAt: string | null;
-  /** The design file as Markdown. */
   markdown: string | null;
   themes?: {
     version: 1;
@@ -70,7 +69,8 @@ export interface LibraryDetail extends LibraryItem {
       }[];
     }[];
   };
-  /** Link to the text of every page, when it was saved. */
+  /** A sample page in this design. */
+  preview: string | null;
   content: string | null;
   principles: {
     summary: string;
@@ -81,12 +81,18 @@ export interface LibraryDetail extends LibraryItem {
   type: { role: string; size: number; weight: number }[];
   pages: { path: string; sections: string[] }[];
   screenshots: { url: string; path: string; width: number }[];
-  /** Rebuilt animations, when the scan asked for them. */
   motion: {
     summary: {
       counts: Record<string, number>;
       libraries: string[];
       notes: string[];
+      scene?: { summary: string; replay: boolean } | undefined;
+    } | null;
+    /** How the site behaves, in words. Null for older scans. */
+    experience: {
+      character: string;
+      moments: { when: string; what: string; ref: string }[];
+      counts: Record<string, number>;
     } | null;
     files: { name: string; url: string }[];
   } | null;
@@ -94,7 +100,6 @@ export interface LibraryDetail extends LibraryItem {
   provenance: Record<string, string> | null;
   /** The AI's in-depth reading of the design. Null for a mashup. */
   brief: {
-    /** Whether an AI model is configured to write one. */
     available: boolean;
     status: "none" | "writing" | "ready" | "failed";
     step: string | null;
@@ -162,7 +167,6 @@ export function createApiClient(origin: string) {
         "/version",
         signal ? { signal } : {},
       ),
-    /** Creates a project for the URL and queues its first scan. */
     async startScan(url: string): Promise<ScanSummary> {
       const project = await post<{ id: string }>("/projects", {
         name: new URL(url).hostname.slice(0, 100) || "Website",
@@ -180,6 +184,12 @@ export function createApiClient(origin: string) {
     login: (email: string, password: string) =>
       post("/auth/login", { email, password }),
     logout: () => call("/auth/logout", { method: "POST" }),
+    sessions: () => call<ActiveSession[]>("/auth/sessions"),
+    revokeSession: (id: string) =>
+      call("/auth/sessions/" + encodeURIComponent(id) + "/revoke", {
+        method: "POST",
+      }),
+    logoutAll: () => call("/auth/logout-all", { method: "POST" }),
     bookmarks: () => call<Bookmark[]>("/bookmarks"),
     bookmark: (url: string) => post<Bookmark>("/bookmarks", { url }),
     deleteBookmark: (id: string) =>
@@ -201,12 +211,10 @@ export function createApiClient(origin: string) {
       post<LibraryItem>("/library/scans", { url, maxPages, fullText, motion }),
     rescanItem: (id: string) =>
       call<LibraryItem>(`/library/${id}/rescan`, { method: "POST" }),
-    /** Creates the share link, or returns the one that is active. */
     shareItem: (id: string) =>
       call<DesignShare>(`/library/${id}/share`, { method: "POST" }),
     revokeShare: (id: string) =>
       call(`/library/${id}/share/revoke`, { method: "POST" }),
-    /** Compares a scan with an earlier one, or with what it replaced. */
     compareScans: (id: string, earlier: string) =>
       owned<DesignComparison>(
         `/library/${id}/compare?with=${encodeURIComponent(earlier)}`,
@@ -221,6 +229,11 @@ export function createApiClient(origin: string) {
       post<Record<string, MashupPreview>>("/library/mashups/sources", { ids }),
     previewMashup: (request: MashupRequest) =>
       post<MashupPreview>("/library/mashups/preview", request),
+    mashupPage: (request: MashupRequest, theme?: "light" | "dark") =>
+      post<{ html: string }>(
+        `/library/mashups/page${theme ? `?theme=${theme}` : ""}`,
+        request,
+      ),
     suggestMashup: (request: MashupSuggestionInput) =>
       post<MashupSuggestion>("/library/mashups/suggest", request),
     createMashup: (request: MashupRequest) =>
