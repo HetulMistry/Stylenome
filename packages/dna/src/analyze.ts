@@ -74,7 +74,6 @@ const ringLayer =
 const rings = (shadow: string) =>
   splitCss(shadow).flatMap((layer) => ringLayer.exec(layer)?.[1] ?? []);
 
-/** Gives the measured colors the jobs they do on the page. */
 export function colorRolesFrom(elements: CapturedElement[]): DnaColor[] {
   const areas = new Map<string, number>();
   const texts = new Map<string, number>();
@@ -542,7 +541,6 @@ const cleanStates = (states: StateRule[]) =>
     return safe && name ? [{ state, selector: name, declarations: safe }] : [];
   });
 
-/** Describes each component's look, naming colors by role so they can move. */
 export function groupComponents(
   elements: CapturedElement[],
   colors: DnaColor[],
@@ -724,7 +722,6 @@ function rootVariables(pages: PageSample[], css: CssFacts) {
   };
 }
 
-/** Writes runs of the same section once, with a count. */
 const collapse = (sections: string[]) =>
   sections
     .reduce<[string, number][]>((runs, name) => {
@@ -856,7 +853,6 @@ function accessibility(
   };
 }
 
-/** Turns the captures of a site into its design DNA. */
 export function analyzeSite(input: AnalyzeInput): SiteDna {
   const desktop = input.pages.flatMap((page) => page.captures.slice(0, 1));
   const home = input.pages[0];

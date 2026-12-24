@@ -1,3 +1,4 @@
+import { frontMatter } from "./front-matter.js";
 import { principles } from "./principles.js";
 import { visibleShadow } from "./analyze.js";
 import { splitCss } from "./css.js";
@@ -86,7 +87,6 @@ function animations(dna: SiteDna) {
     .map(([name, value]) => `\`${oneLine(`${name}: ${value}`)}\``);
 }
 
-/** The recipes of one component as CSS, each followed by its states. */
 export const componentCss = ({
   kind,
   variants,
@@ -112,6 +112,51 @@ export const componentCss = ({
       ].join("\n");
     })
     .join("\n\n");
+
+/** What a visitor sees happen, for whoever has to build it again. */
+function experienceReport({ experience }: SiteDna) {
+  if (!experience) return "";
+  const { character, moments, timing, easings, scene, libraries } = experience;
+  const groups = new Map<string, string[]>();
+  for (const { when, what, ref } of moments)
+    groups.set(when, [
+      ...(groups.get(when) ?? []),
+      `${oneLine(what[0]!.toUpperCase() + what.slice(1))}. (\`${ref}\`)`,
+    ]);
+  return [
+    "## Experience and interaction",
+    `${oneLine(character)} This was recorded by loading, scrolling, pointing, tabbing and pressing like a visitor. The names in brackets are classes in motion.css, when that file is included.`,
+    ...[...groups].map(([when, items]) => `### ${when}\n\n${list(items)}`),
+    scene
+      ? `### 3D scene\n\n${list(
+          [
+            oneLine(scene.summary),
+            scene.camera.length
+              ? `The camera moves with ${scene.camera.join(" and ")}.`
+              : "The camera stands still.",
+            scene.materials.length
+              ? `Materials: ${oneLine(scene.materials.join(", "))}.`
+              : "",
+            "SCENE.md lists the camera path, lights, materials and objects to rebuild it with your own models. Offer a still image where WebGL or motion is not wanted.",
+          ].filter(Boolean),
+        )}`
+      : "",
+    `### Choreography\n\n${list(
+      [
+        timing
+          ? `Movements last ${timing.shortest} to ${timing.longest}ms, typically ${timing.typical}ms. Use the short end for feedback and the long end for entrances.`
+          : "",
+        easings.length
+          ? `Curves by use: ${easings.map((easing) => `\`${oneLine(easing)}\``).join(", ")}.`
+          : "",
+        libraries.length ? `Built with: ${libraries.join(", ")}.` : "",
+        "Animate transform and opacity. Tie scroll effects to position, not time. Give reduced motion a finished, still version.",
+      ].filter(Boolean),
+    )}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
 
 const scaleTable = (steps: TypeStep[]) =>
   table(
@@ -150,6 +195,7 @@ export function renderDna(
       )
       .join("\n\n");
   const sections = [
+    frontMatter(dna),
     `# Design DNA: ${dna.title}`,
     `> ${summary}`,
     `## How to use this file
@@ -324,6 +370,7 @@ _Measured evidence — ${evidence.join(" / ")}_`,
         "Respect prefers-reduced-motion by removing non-essential movement.",
       ].filter(Boolean),
     )}`,
+    experienceReport(dna),
     [
       "## Content voice",
       list(

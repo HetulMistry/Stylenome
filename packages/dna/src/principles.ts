@@ -7,7 +7,6 @@ export interface Principle {
   evidence: string;
 }
 
-/** Infers the design and UX ideas behind the measurements. */
 export function principles(dna: SiteDna) {
   if (dna.construction) {
     const design: Principle[] = [];

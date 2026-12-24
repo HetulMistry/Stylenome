@@ -14,7 +14,6 @@ export interface TokenChange {
   after: string | null;
   /** False for differences that are too small or too loosely tied to a role. */
   drift: boolean;
-  /** How far apart two comparable values are. */
   difference: string | null;
   evidence: { before: TokenEvidence | null; after: TokenEvidence | null };
 }
