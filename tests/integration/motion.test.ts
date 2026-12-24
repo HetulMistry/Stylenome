@@ -167,6 +167,10 @@ it("records load, scroll, hover, focus and click motion and replays it", async (
       await expect
         .poll(() => replay.locator("#phase").innerText())
         .toContain("Exit");
+      // Home only counts as input once the exit has moved the slider.
+      await expect
+        .poll(() => replay.locator("#seek").inputValue())
+        .not.toBe("0");
       await replay.locator("#seek").press("Home");
       expect(await replay.locator("#seek").inputValue()).toBe("0");
       expect(errors).toEqual([]);
