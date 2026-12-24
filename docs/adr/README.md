@@ -14,4 +14,5 @@
 - [Browser isolation and destination policy](0012-ssrf.md)
 - [Apache-2.0 licensing](0013-license.md)
 - [Frontend implementation and interaction design](0014-frontend.md)
-- [No Redis for caching or rate limiting yet](0015-redis.md)
+- [No Redis for caching or rate limiting yet](0015-redis.md) (replaced by 0016)
+- [PostgreSQL, MongoDB and Redis storage](0016-databases.md)

@@ -1,6 +1,6 @@
 # No Redis for caching or rate limiting yet
 
-Status: accepted, December 2026. Keep rate limits in the API process and results on disk. Do not add Redis to the stack.
+Status: replaced by [ADR 0016](0016-databases.md), December 2026. The original decision was: keep rate limits in the API process and results on disk. Do not add Redis to the stack.
 
 ## What it would serve
 

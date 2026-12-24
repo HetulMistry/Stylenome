@@ -74,10 +74,12 @@ bun run dev:local
 
 **Coming back?** Run `bun run dev:local` and [log in](http://127.0.0.1:3000/login). Stop `bun run dev` first. It uses the same ports and a separate operator account directory.
 
-Local mode keeps transient projects and scan jobs in memory. Accounts, saved dashboard entries and artifacts persist under `STORAGE_ROOT` (default `./data`). Back up this directory before changing storage settings.
+Local mode keeps transient projects and scan jobs in memory. Accounts, saved dashboard entries and artifacts persist under `STORAGE_ROOT` (default `./data`). Back up this directory before changing storage settings. To keep them in PostgreSQL and MongoDB instead, see [database storage](docs/adr/0016-databases.md).
 
 <details>
 <summary><strong>Development settings, account files and session security</strong></summary>
+
+Select the shield beside **Log out** in the dashboard to open **Active sessions**. Check the sign-in and expiry times, end another session, or choose **Log out everywhere**. This includes your current browser. To stop access through a shared design link, revoke that link separately. See the [session API](docs/api/foundation.md#accounts).
 
 The development server redirects `localhost:3000` to `127.0.0.1:3000` for cookie and origin checks.
 
@@ -122,7 +124,7 @@ How should a heading scale on a phone? If the heading shrinks while body text st
 In **Themes**, choose a desktop page and a theme to compare with the default. Split swatches show the default on the left. Expand the rows for computed styles, CSS variables, switch transitions, animation frames and changes under reduced motion. The design Markdown includes a summary. Older designs remain readable and need a rescan to collect theme evidence.
 
 > [!NOTE]
-> **All pages** follows public links. Login-only screens and content that requires a form or a non-GET request can be missing. On Three.js, WebGL and canvas sites, a screenshot may show a frame. Stylenome measures the surrounding HTML and CSS but cannot reconstruct the scene, shaders, camera motion or canvas interactions. See [advanced interactive capture](ROADMAP.md#advanced-interactive-capture).
+> **All pages** follows public links. Login-only screens and content that requires a form or a non-GET request can be missing. On Three.js, WebGL and canvas sites, a screenshot may show a frame. With the motion option on, Stylenome also records a WebGL2 scene on the first page and replays it offline. WebGL1, WebGPU and scenes drawn in workers or frames are not recorded. See [advanced interactive capture](ROADMAP.md#advanced-interactive-capture).
 
 <details>
 <summary><strong>Scan coverage, responsive sampling and time limits</strong></summary>
@@ -190,7 +192,7 @@ A role counts as drifted if it appears, disappears or changes beyond the thresho
 
 1. Select at least two indexed websites in **Scan history** or **Library** and choose **Mash up selected**.
 2. Pick a source for each part of the design. Try the colors of one site with the typography and spacing of another. You can also mix shape, components, motion, responsive behavior and voice.
-3. Adjust accent, hue, radius, spacing or motion in the local preview. It uses extracted tokens and available local fonts. Select **Create mashup** to save.
+3. Adjust accent, hue, radius, spacing or motion in the local preview. A sample page shows the mix with its buttons, cards, form, dark theme and movement. It uses extracted tokens and available local fonts. Select **Create mashup** to save.
 
 To switch sources, expand **Choose indexed websites** and start a new draft. Only selected designs feed previews, menus and suggestions. A new draft replaces unsaved edits.
 
@@ -199,7 +201,7 @@ To switch sources, expand **Choose indexed websites** and start a new draft. Onl
 
 In Scan history, Library and Mashup, click a checkbox and Shift-click another to check or uncheck the range between them. Shift-click again to adjust the endpoint. **Select all** adds every eligible item matching the current filter. **Deselect all** clears the entire selection, including hidden items.
 
-**With AI enabled**, the editor requests five directions at once. The first fills the controls. Compare another card with your draft before applying it. Labeled presets replace missing or duplicate options. Manual changes take priority while suggestions load.
+**With AI enabled**, the editor requests five directions at once. The first fills the controls. Compare another card with your draft before applying it. When the model gives fewer, mixes built from the measurements of your designs fill in. They are labeled **Measured**, and the editor says why. Manual changes take priority while suggestions load.
 
 Try **Preview edit** with `Keep the colors, set the gap to 12px and remove motion`, or choose **Suggest 5 designs** with or without a prompt. Compare, apply or discard the result before saving.
 
@@ -237,6 +239,12 @@ Chromium scrolls, hovers, tabs through controls and presses buttons, tabs and di
 | `motion.js`   | Run scroll reveals and click states without dependencies                    |
 | `motion.json` | Read the structured capture                                                 |
 | `MOTION.md`   | Look up effects and element order                                           |
+| `scene.html`  | Replay a recorded 3D scene. Scroll, point or drag to move through it        |
+| `SCENE.md`    | Read the camera, objects, lights and materials, with a three.js start       |
+
+The last two appear only when the page has a WebGL2 scene. Recording one adds one to three minutes to a scan. Shaders, models and textures belong to the source website, so use the replay for study and build your own scene from `SCENE.md`. Elements that follow scrolling or the pointer are listed separately, with CSS that uses `animation-timeline`.
+
+The **Experience and interaction** section of `DESIGN.md` says in words how the site behaves: its pace, entrances, reveals, pinned scenes and pointer response.
 
 ### Inspect a sequence
 
@@ -357,7 +365,7 @@ STYLENOME_AI_API_KEY=<your OpenRouter key>
 STYLENOME_AI_MODEL=openrouter/free
 ```
 
-**OmniRoute** runs locally and forwards prompts to connected services. Set routes and budgets in its dashboard. The free-model restriction does not apply. See the [OmniRoute setup guide](docs/omniroute.md).
+**OmniRoute** runs locally and forwards prompts to connected services. Set routes and budgets in its dashboard. The free-model restriction does not apply. Once it is set in `.env`, `bun run dev:local` and `bun run stack:up` start it in Docker too. See the [OmniRoute setup guide](docs/omniroute.md). Set `STYLENOME_AI_BACKUP_KEY` to an OpenRouter key to use its free models whenever OmniRoute fails.
 
 ```sh
 STYLENOME_AI_PROVIDER=omniroute
@@ -388,15 +396,48 @@ The brief appears on the design page, in `brief.json` and under **In-depth desig
 ## Self-host
 
 > [!NOTE]
-> For public website design scans, use [local mode](#quick-start). The PostgreSQL worker and CLI `scan` command accept only the bundled fixture at `https://stylenome.test/`.
+> The CLI `scan` command accepts only the bundled fixture at `https://stylenome.test/`. The containers scan public websites through an [isolated scanner](docs/deployment/isolation.md).
 
-For the Docker Compose stack, keep the committed lockfile, run `bun install` and use `bun run setup` to create `.env`. Set a URL-safe `POSTGRES_PASSWORD`, then start the stack.
+### Everything in Docker on this computer
+
+This runs local mode in containers: the web app, API, scanner, PostgreSQL, MongoDB, Redis, Nginx and [OmniRoute](docs/omniroute.md). It shares its databases and `./data` with `bun run dev:local`, so stop that first.
+
+```sh
+bun run stack:up
+```
+
+Open <http://127.0.0.1:8080>. `bun run stack:stop` turns the stack off and `bun run stack:up` turns it on again. `bun run infra:down` also removes the containers, but keeps the images and data. The first build takes several minutes.
+
+### On a server
+
+The server stack has one operator account and requires a login for every scan. Keep the committed lockfile, run `bun install` and use `bun run setup` to create `.env`. Set a URL-safe `POSTGRES_PASSWORD`, then start the stack.
 
 ```sh
 docker compose up -d --build
 ```
 
-Migrations run before the API starts. PostgreSQL and artifacts use separate persistent volumes. The web and API ports bind to loopback. See the [deployment guide](docs/deployment/local-compose.md) for Chromium sandbox requirements and [deployment and rollback](docs/deployment/pipeline.md) for the private VPS, Nginx gateway and Rust/Wasm build.
+Migrations run before the API starts. PostgreSQL, MongoDB and artifacts use separate persistent volumes. Redis holds only short-lived counts. The web and API ports bind to loopback. See the [deployment guide](docs/deployment/local-compose.md) for Chromium sandbox requirements and [deployment and rollback](docs/deployment/pipeline.md) for the private VPS, Nginx gateway and Rust/Wasm build. To share one VPS between projects with HTTPS, see [Caddy](docs/deployment/caddy.md).
+
+### Containers and images
+
+**Computer** is `bun run stack:up`. **Server** is the VPS stack from the [deployment guide](docs/deployment/pipeline.md).
+
+| Container   | Image                                       | What it does                                                                   | Runs on          |
+| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------ | ---------------- |
+| `gateway`   | `nginxinc/nginx-unprivileged:stable-alpine` | Nginx. The one address you open. Passes requests to `web` and `api`            | Both             |
+| `web`       | Built here (Bun)                            | The website and dashboard                                                      | Both             |
+| `api`       | Built here (Node.js)                        | Accounts, saved designs, scans and AI requests                                 | Both             |
+| `scanner`   | Built here (Node.js, Chromium)              | Opens websites in an isolated browser                                          | Both             |
+| `egress`    | Built here (Node.js)                        | The scanner's only way out. Blocks private addresses                           | Both             |
+| `worker`    | Built here (Node.js, Chromium)              | Runs queued single-page scans                                                  | Server           |
+| `migrate`   | Built here (Node.js)                        | Updates the PostgreSQL tables, then exits                                      | Both             |
+| `postgres`  | `postgres:17.7-alpine`                      | Accounts, sessions, bookmarks and design records                               | Both             |
+| `mongo`     | `mongo:7`                                   | Files of saved designs, such as screenshots and text                           | Both             |
+| `redis`     | `redis:7-alpine`                            | Short-lived request and failed-login counts                                    | Both             |
+| `omniroute` | `cheaperinference/omniroute:3.8.56`         | Optional AI router. See the [guide](docs/omniroute.md)                         | Both             |
+| `caddy`     | `caddy:2-alpine`                            | HTTPS and domains for every project. See the [guide](docs/deployment/caddy.md) | Server, separate |
+
+`migrate` shows as exited once it has finished. Caddy is in its own Compose project, [compose.caddy.yml](compose.caddy.yml), because one Caddy serves all projects on a server. A computer without a public domain does not need it.
 
 <a name="run-locally"></a>
 
@@ -414,7 +455,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Development Compose publishes PostgreSQL on `127.0.0.1:55433` to avoid conflicts with local PostgreSQL installations. If you already have an .env file using the previous Compose port, change the port in DATABASE_URL from 5432 to 55433 and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
+Development Compose publishes PostgreSQL on `127.0.0.1:55433`, MongoDB on `57017` and Redis on `56379`, all on loopback, to avoid conflicts with local installations. MongoDB is used only by local mode with [database storage](docs/adr/0016-databases.md). If you already have an .env file using the previous Compose port, change the port in DATABASE_URL from 5432 to 55433 and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
 
 Without Compose, skip `bun run infra:up` and set `DATABASE_URL` in `.env` to your local database before migrating.
 
@@ -436,10 +477,11 @@ Six libraries are available on [GitHub Packages](https://github.com/HetulMistry?
 | ----------------------- | ------------------------------------------------------------------- |
 | `apps/web`              | Astro landing page, dashboard and design reports                    |
 | `apps/api`              | Fastify project and scan endpoints, request validation, and OpenAPI |
-| `apps/worker`           | PostgreSQL-backed fixture execution                                 |
+| `apps/worker`           | PostgreSQL-backed single-page scans                                 |
+| `apps/scanner`          | Isolated public scans and their egress gateway                      |
 | `apps/cli`              | Fixture analysis, website text, motion and artifact exports         |
 | `packages/`             | Contracts, deterministic engines, and infrastructure adapters       |
-| `infrastructure/`       | Docker build stages                                                 |
+| `infrastructure/`       | Docker build stages, Nginx, Caddy and deployment scripts            |
 | `tests/`, `benchmarks/` | Controlled verification and [benchmarks](docs/performance.md)       |
 
 <table>

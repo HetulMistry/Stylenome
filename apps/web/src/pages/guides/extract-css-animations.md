@@ -33,7 +33,7 @@ Start with `replay.html`. Find the effect you want, choose **View CSS** and copy
 
 ## What is left out
 
-- Canvas and WebGL drawings, and Lottie artwork.
+- Drawings on a 2D canvas, WebGL1 and WebGPU scenes, and Lottie artwork. A WebGL2 scene on the first page is recorded in `scene.html` and described in `SCENE.md`.
 - Mobile gestures.
 - Motion behind links, forms or a login.
 
