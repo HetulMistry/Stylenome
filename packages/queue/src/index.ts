@@ -4,6 +4,7 @@ import { scanJob } from "@stylenome/contracts";
 export const queueName = "scan.fixture";
 /** Jobs that failed every attempt, so that their scans can be closed. */
 const deadQueue = "scan.fixture.dead";
+const jobTimeoutSeconds = 120;
 
 interface TransactionConnection {
   query(
@@ -21,7 +22,7 @@ export function openQueue(url: string, onError: (error: Error) => void) {
       await boss.start();
       await boss.createQueue(deadQueue);
       const options = {
-        expireInSeconds: 120,
+        expireInSeconds: jobTimeoutSeconds,
         retryLimit: 2,
         retryDelay: 5,
         retryBackoff: true,
@@ -54,6 +55,22 @@ export function openQueue(url: string, onError: (error: Error) => void) {
           await execute(scanJob.parse(job.data).scanId, job.signal);
         });
       }
+    },
+    workerReady(concurrency: number, now = Date.now()) {
+      const workers = boss.getWipData();
+      // An occupied consumer does not poll again until its job finishes.
+      const healthy = workers.filter(
+        (worker) =>
+          worker.state === "active" &&
+          worker.lastFetchedOn !== null &&
+          now - worker.lastFetchedOn <
+            (worker.count ? jobTimeoutSeconds + 10 : 30) * 1000,
+      );
+      return (
+        healthy.some((worker) => worker.name === deadQueue) &&
+        healthy.filter((worker) => worker.name === queueName).length ===
+          concurrency
+      );
     },
     close: () => boss.stop({ graceful: true, timeout: 50_000 }),
   };
