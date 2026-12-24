@@ -8,15 +8,6 @@ import {
   snapshotSchema,
 } from "@stylenome/design-schema";
 
-export interface Extractor<TInput, TOutput> {
-  readonly id: string;
-  readonly version: string;
-  extract(
-    input: TInput,
-    context: { sourceUrl: string; signal: AbortSignal },
-  ): Promise<TOutput>;
-}
-
 export const computedStyles = {
   id: "chromium-computed-style",
   version: "1",
@@ -107,7 +98,4 @@ export const computedStyles = {
     });
     return { snapshot, screenshot };
   },
-} satisfies Extractor<
-  Page,
-  { snapshot: import("@stylenome/design-schema").Snapshot; screenshot: Buffer }
->;
+};

@@ -83,7 +83,6 @@ const spaces: Record<
 };
 
 export interface Color {
-  /** Six-digit sRGB, without the alpha. */
   hex: string;
   alpha: number;
 }
@@ -139,7 +138,6 @@ function readColor(value: string): Color | undefined {
   };
 }
 
-/** Converts an opaque computed color to sRGB hex. */
 export function normalizeColor(value: string): string | undefined {
   const color = parseColor(value);
   return color?.alpha === 1 ? color.hex : undefined;
