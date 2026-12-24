@@ -55,13 +55,11 @@ const families =
 
 const channels = (hex: string) =>
   [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-/** The largest difference in one channel. */
 const apart = (a: string, b: string) => {
   const other = channels(b);
   return Math.max(...channels(a).map((c, i) => Math.abs(c - other[i]!)));
 };
 
-/** Colors in a value, as written and as sRGB hex. */
 const colorsIn = (property: string, value: string) =>
   painted.test(property) || property.startsWith("--")
     ? [...value.matchAll(colorPattern)].flatMap(([written]) => {
@@ -74,7 +72,6 @@ const pixels = (value: string) =>
     ([, amount, unit]) => Number(amount) * (unit === "rem" ? 16 : 1),
   );
 
-/** Which measured scale a property has to follow. */
 function scaleOf(property: string) {
   if (property === "font-size") return "text";
   if (/^border(-[a-z]+)*-radius$/.test(property)) return "radius";
@@ -88,7 +85,6 @@ const scaleNames = {
   space: "spacing scale",
 };
 
-/** Splits `font` into its size and its families. */
 const shorthand = (value: string) =>
   /(?:^|\s)([\d.]+(?:px|rem|em|%))(?:\s*\/\s*\S+)?\s+(\S.*)$/.exec(value);
 
@@ -117,7 +113,6 @@ function* declarations(css: string) {
   }
 }
 
-/** Everything that the design file itself uses. */
 function allowed(dna: SiteDna) {
   const { base, dark } = designTokens(dna);
   const tokens = [...base, ...dark];
