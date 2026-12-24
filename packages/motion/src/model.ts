@@ -22,7 +22,6 @@ const trackSchema = z.object({
     "state-change",
   ]),
   name: z.string().nullable(),
-  /** The button or tab that was pressed, for click tracks. */
   control: z.string().nullable(),
   selector: z.string(),
   duration: z.number(),
@@ -38,10 +37,36 @@ const trackSchema = z.object({
     width: z.number(),
     height: z.number(),
     style,
+    /** What it looked like on the page. */
+    image: z
+      .string()
+      .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/)
+      .optional(),
   }),
   /** How many elements moved exactly like this one. */
   uses: z.number(),
 });
+
+const matrix = z.array(z.number()).length(16);
+/** Something that follows an input instead of playing by itself. */
+const linkSchema = z.object({
+  id: z.string().regex(/^sn-l\d+$/),
+  page: z.string(),
+  input: z.enum(["scroll", "pointer"]),
+  selector: z.string(),
+  element: trackSchema.shape.element,
+  x: z.number(),
+  scripted: z.boolean(),
+  properties: z.array(z.string()),
+  /** Scroll positions in pixels between which it changes. */
+  range: z.tuple([z.number(), z.number()]).nullable(),
+  pinned: z.tuple([z.number(), z.number()]).nullable(),
+  keyframes: z.array(keyframeSchema),
+  /** The transform at rest and its change from the middle of the window to an edge. */
+  response: z.object({ rest: matrix, x: matrix, y: matrix }).nullable(),
+  cursor: z.boolean(),
+});
+export type Link = z.infer<typeof linkSchema>;
 
 const cueSchema = z.object({
   track: z.string(),
@@ -79,11 +104,94 @@ const legacyReport = z.object({
   notes: z.array(z.string()),
 });
 
+const point = z.array(z.number()).length(3);
+const inputSchema = z.enum(["time", "scroll", "pointer", "drag"]);
+/** A 3D scene, as far as the page's WebGL context and three.js reveal it. */
+export const stageSchema = z.object({
+  page: z.string(),
+  engine: z.string().nullable(),
+  canvases: z.array(
+    z.object({
+      kind: z.string(),
+      width: z.number(),
+      height: z.number(),
+      position: z.string(),
+    }),
+  ),
+  draws: z.number(),
+  triangles: z.number(),
+  passes: z.number(),
+  /** Shader uniforms by the input they follow. */
+  uniforms: z.partialRecord(inputSchema, z.array(z.string())),
+  scene: z
+    .object({
+      camera: z
+        .object({
+          type: z.string(),
+          fov: z.number().nullable(),
+          near: z.number(),
+          far: z.number(),
+          position: point,
+          rotation: point,
+          moves: z.array(inputSchema),
+        })
+        .nullable(),
+      path: z.array(
+        z.object({
+          kind: inputSchema,
+          at: z.tuple([z.number(), z.number()]),
+          position: point,
+          rotation: point,
+        }),
+      ),
+      background: z.string().nullable(),
+      fog: z.string().nullable(),
+      toneMapping: z.string(),
+      shadows: z.boolean(),
+      lights: z.array(
+        z.object({
+          type: z.string(),
+          color: z.string(),
+          intensity: z.number(),
+          position: point,
+        }),
+      ),
+      objects: z.array(
+        z.object({
+          name: z.string(),
+          type: z.string(),
+          geometry: z.string(),
+          vertices: z.number(),
+          material: z.string(),
+          properties: z.record(z.string(), z.string()),
+          instances: z.number(),
+          position: point,
+          size: z.number(),
+          moves: z.array(inputSchema),
+        }),
+      ),
+      objectCount: z.number(),
+    })
+    .nullable(),
+  /** Compressed frames for scene.html, in base64. */
+  replay: z
+    .string()
+    .max(20_000_000)
+    .regex(/^[A-Za-z0-9+/=]+$/)
+    .nullable()
+    .default(null),
+  /** GPU commands that could not be recorded. */
+  missed: z.number(),
+});
+export type SceneStage = z.infer<typeof stageSchema>;
+
 export const motionReportSchema = z.discriminatedUnion("schemaVersion", [
   legacyReport,
   legacyReport.extend({
     schemaVersion: z.literal("2"),
     scenes: z.array(sceneSchema),
+    links: z.array(linkSchema).optional(),
+    stage: stageSchema.optional(),
   }),
 ]);
 

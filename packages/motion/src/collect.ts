@@ -13,6 +13,7 @@ export interface RawElement {
   width: number;
   height: number;
   style: Record<string, string>;
+  image?: string;
 }
 export interface RawRecord {
   start?: number;
@@ -43,7 +44,29 @@ export interface RawCapture {
   elements: Record<number, RawElement>;
   scrollLinked: number;
 }
+/** How the page looked at chosen scroll and pointer positions. */
+export interface RawLinks {
+  width: number;
+  height: number;
+  elements: {
+    element: RawElement;
+    inline: boolean;
+    /** Large enough to be a pinned section. */
+    section: boolean;
+    samples: {
+      kind: "idle" | "scroll" | "pointer";
+      at: [number, number];
+      top: number;
+      tall: number;
+      style: Record<string, string>;
+    }[];
+  }[];
+}
 export interface Recorder {
+  /** Reads every element at one position of the page or the pointer. */
+  sample(kind: "idle" | "scroll" | "pointer", x: number, y: number): void;
+  /** Returns the elements that were not the same at every position. */
+  samples(): RawLinks;
   /** Returns what moved since the last call. */
   take(): RawCapture;
   /** Remembers how things look before an interaction. */
@@ -206,6 +229,30 @@ export function installRecorder() {
     }
     return id;
   };
+  const pseudos = new Map<string, number>();
+  /** Pseudo-elements are no nodes, so they get an ID and a description here. */
+  const registerPseudo = (element: Element, pseudo: string) => {
+    const key = `${idOf(element)}${pseudo}`;
+    const id = pseudos.get(key) ?? count++;
+    pseudos.set(key, id);
+    const host = elements[register(element)]!;
+    const style = getComputedStyle(element, pseudo);
+    elements[id] = {
+      ...host,
+      ancestors: [idOf(element), ...host.ancestors!],
+      selector: host.selector + pseudo,
+      text: "",
+      width: Math.round(parseFloat(style.width)) || host.width,
+      height: Math.round(parseFloat(style.height)) || host.height,
+      style: Object.fromEntries(
+        appearance.map((name) => [
+          name,
+          style.getPropertyValue(name).slice(0, 300),
+        ]),
+      ),
+    };
+    return id;
+  };
   const kebab = (name: string) =>
     name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
@@ -218,7 +265,6 @@ export function installRecorder() {
       seen.add(animation);
       const effect = animation.effect;
       if (!(effect instanceof KeyframeEffect) || !effect.target) continue;
-      if (effect.pseudoElement) continue;
       if (!animation.timeline) continue;
       const linked = animation.timeline !== document.timeline;
       if (linked) scrollLinked++;
@@ -262,7 +308,9 @@ export function installRecorder() {
         name: keyframed
           ? String((animation as CSSAnimation).animationName)
           : animation.id || null,
-        element: register(effect.target),
+        element: effect.pseudoElement
+          ? registerPseudo(effect.target, effect.pseudoElement)
+          : register(effect.target),
         start: linked ? 0 : Math.max(0, Math.round(start - phaseStart)),
         linked,
         composite: effect.composite,
@@ -395,7 +443,86 @@ export function installRecorder() {
     style.display !== "none" &&
     style.visibility !== "hidden" &&
     Number(style.opacity) > 0.01;
+  const linkable = [
+    "transform",
+    "translate",
+    "scale",
+    "rotate",
+    "opacity",
+    "filter",
+    "clip-path",
+    "background-color",
+    "background-position",
+    "color",
+    "stroke-dashoffset",
+  ];
+  type Samples = RawLinks["elements"][number]["samples"];
+  const positions = new Map<Element, Samples>();
   const recorder: Recorder = {
+    sample(kind, x, y) {
+      // shortcut: the first 3000 elements, raise it if long pages lose effects.
+      if (!positions.size)
+        for (const element of Array.from(
+          document.querySelectorAll("body *"),
+        ).slice(0, 3000))
+          if (!element.closest("svg svg, head, script, style, template"))
+            positions.set(element, []);
+      for (const [element, samples] of positions) {
+        const box = element.getBoundingClientRect();
+        samples.push({
+          kind,
+          at: [x, y],
+          top: box.top,
+          tall: box.height,
+          style: read(element, linkable),
+        });
+      }
+    },
+    samples() {
+      const varied = (samples: Samples) =>
+        samples.some((sample) =>
+          linkable.some(
+            (name) => sample.style[name] !== samples[0]!.style[name],
+          ),
+        );
+      const still = (samples: Samples) =>
+        samples.some(
+          (sample, i) =>
+            i > 0 &&
+            sample.kind === "scroll" &&
+            sample.at[0] !== samples[i - 1]!.at[0] &&
+            Math.abs(sample.top - samples[i - 1]!.top) < 2,
+        );
+      const found: RawLinks["elements"] = [];
+      const held = new Set<Element>();
+      for (const [element, samples] of positions) {
+        if (found.length >= 200) break;
+        const parent = positions.get(element.parentElement!);
+        for (const sample of samples)
+          // Text color is inherited, so only the outermost element counts.
+          if (
+            parent?.[samples.indexOf(sample)]?.style.color ===
+            sample.style.color
+          )
+            sample.style.color = "";
+        // The children of a pinned section stand still with it.
+        const pinned = still(samples) && !held.has(element.parentElement!);
+        if (still(samples)) held.add(element);
+        const box = element as HTMLElement;
+        const large = pinned && (box.offsetHeight ?? 0) > innerHeight * 0.3;
+        if (!varied(samples) && !large) continue;
+        if (!element.isConnected || samples.every(({ tall }) => !tall))
+          continue;
+        found.push({
+          element: elements[register(element)]!,
+          inline: Boolean(element.getAttribute("style")),
+          section: large,
+          samples,
+        });
+      }
+      positions.clear();
+      return { width: innerWidth, height: innerHeight, elements: found };
+    },
     take,
     snapshot(target) {
       before = new Map(

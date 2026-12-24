@@ -129,6 +129,13 @@ export function mountStudio(
       node.title = t.selector;
       for (const [key, value] of Object.entries(t.style))
         node.style.setProperty(key, value);
+      if (t.image) {
+        const picture = new Image();
+        picture.src = t.image;
+        picture.alt = t.text;
+        node.replaceChildren(picture);
+        node.style.padding = "0";
+      }
       const w = Math.max(24, Math.min(t.width, 4096)),
         h = Math.max(24, Math.min(t.height, 4096));
       Object.assign(node.style, {

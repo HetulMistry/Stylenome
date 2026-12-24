@@ -1,8 +1,10 @@
-/** Writes a report out as a stylesheet, a small player and a replay page. */
+import { linkRules } from "./links.js";
+import { describeStage, renderStageMarkdown } from "./stage-notes.js";
+import { renderStage } from "./stage-render.js";
 import { createSequence } from "./sequence.js";
 import { mountStudio } from "./studio.js";
 import { triggers } from "./model.js";
-import type { Keyframe, MotionReport, Style, Track } from "./model.js";
+import type { Keyframe, Link, MotionReport, Style, Track } from "./model.js";
 import { par, trackAnimation } from "./timeline.js";
 
 const declarations = (style: Style) =>
@@ -11,6 +13,11 @@ const declarations = (style: Style) =>
     .join(" ");
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const linksOf = (report: MotionReport) =>
+  report.schemaVersion === "2" ? (report.links ?? []) : [];
+const stageOf = (report: MotionReport) =>
+  report.schemaVersion === "2" ? report.stage : undefined;
 
 function keyframes(id: string, frames: Keyframe[]) {
   const steps = frames.map(({ offset, easing, style }) => {
@@ -67,7 +74,7 @@ export function renderMotionCss(report: MotionReport) {
   const source = encodeURI(report.sourceUrl).replace(/\*/g, "%2A");
   return `/* Motion reconstructed by Stylenome from ${source} */
 
-${report.tracks.map(rules).join("\n\n")}
+${[...report.tracks.map(rules), ...linksOf(report).map((link) => linkRules(link))].join("\n\n")}
 
 @media (prefers-reduced-motion: reduce) {
   [class*="sn-"] {
@@ -77,11 +84,13 @@ ${report.tracks.map(rules).join("\n\n")}
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
   }
+  [class*="sn-l"] {
+    animation: none !important;
+  }
 }
 `;
 }
 
-/** Starts scroll reveals and flips click states. No dependencies. */
 export const motionPlayer = `window.StylenomeSequence = ${createSequence.toString()};
 document.documentElement.classList.add("sn-ready");
 const reveal = new IntersectionObserver((entries) => {
@@ -93,6 +102,23 @@ const reveal = new IntersectionObserver((entries) => {
   }
 }, { threshold: 0.15 });
 document.querySelectorAll("[data-sn-scroll]").forEach((element) => reveal.observe(element));
+// Effects that follow the pointer read these two, from -1 to 1.
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const pointer = { x: 0, y: 0, toX: 0, toY: 0, frame: 0 };
+  const follow = () => {
+    pointer.x += (pointer.toX - pointer.x) * 0.15;
+    pointer.y += (pointer.toY - pointer.y) * 0.15;
+    document.documentElement.style.setProperty("--sn-x", pointer.x.toFixed(4));
+    document.documentElement.style.setProperty("--sn-y", pointer.y.toFixed(4));
+    const moving = Math.abs(pointer.toX - pointer.x) + Math.abs(pointer.toY - pointer.y) > 0.001;
+    pointer.frame = moving ? requestAnimationFrame(follow) : 0;
+  };
+  document.addEventListener("pointermove", (event) => {
+    pointer.toX = (event.clientX / innerWidth) * 2 - 1;
+    pointer.toY = (event.clientY / innerHeight) * 2 - 1;
+    pointer.frame ||= requestAnimationFrame(follow);
+  });
+}
 document.addEventListener("click", (event) => {
   const control = event.target.closest("[data-sn-toggle]");
   if (!control) return;
@@ -125,6 +151,10 @@ function standIn(track: Track) {
     for (const name of Object.keys(frame.style))
       if (name !== "display") delete box[name];
   if (parseFloat(box["font-size"] ?? "") > 28) box["font-size"] = "28px";
+  if (element.image) {
+    const scale = Math.min(1, 240 / element.width, 110 / element.height);
+    return `<span class="${id}" id="el-${id}"><img src="${element.image}" alt="${escape(element.text || element.tag)}" style="display: block; width: ${Math.round(element.width * scale)}px;"></span>`;
+  }
   // The wrapper is animated and the inner box carries the captured look.
   return `<span class="${id}" id="el-${id}"><span style="${escape(declarations(box))}">${escape(element.text || element.tag)}</span></span>`;
 }
@@ -167,6 +197,44 @@ function card(track: Track) {
 </div></figcaption></figure>`;
 }
 
+/** A small window at the size the page had, with the element at its place. */
+function linkCard(link: Link) {
+  const { element } = link;
+  const body = element.image
+    ? `<img src="${element.image}" alt="${escape(element.text || element.tag)}" style="display: block; width: 100%;">`
+    : escape(element.text || element.tag);
+  const left = Math.max(
+    0,
+    Math.min(1440 - Math.min(element.width, 1440), link.x),
+  );
+  const detail = [
+    link.range ? `${link.range[0]}px to ${link.range[1]}px` : "",
+    link.pinned ? `pinned from ${link.pinned[0]}px to ${link.pinned[1]}px` : "",
+    link.cursor ? "follows the cursor" : "",
+    link.properties.join(", "),
+  ].filter(Boolean);
+  const css = linkRules(link);
+  return `<figure><div class="window"><div class="page"><div class="place" style="left: ${left}px; width: ${element.width}px; height: ${element.height}px;"><div class="${link.id} linked" ${link.range ? `data-range="${link.range.join()}"` : ""} style="${element.image ? "" : escape(declarations(element.style))}">${body}</div></div></div></div><figcaption><code>${escape(link.selector)}</code><small>${escape(detail.join(" · "))}</small>
+<details><summary>View CSS</summary><pre tabindex="0">${escape(css)}</pre></details></figcaption></figure>`;
+}
+
+function linkSections(report: MotionReport) {
+  const links = linksOf(report);
+  const scrolled = links.filter(
+    ({ input, keyframes: frames }) => input === "scroll" && frames.length,
+  );
+  const pointed = links.filter(({ input }) => input === "pointer");
+  const end = Math.max(1, ...scrolled.map(({ range }) => range![1]));
+  return [
+    scrolled.length
+      ? `<section><h2>Follows scrolling <small>${scrolled.length}</small></h2><p>These move with the page instead of playing once. Drag the slider to scroll.</p><input type="range" id="scrub" min="0" max="${end}" value="0" aria-label="Scroll position in pixels"><output id="scrub-at">0px</output><div class="grid">${scrolled.map(linkCard).join("")}</div></section>`
+      : "",
+    pointed.length
+      ? `<section><h2>Follows the pointer <small>${pointed.length}</small></h2><p>Move the pointer anywhere in this window.</p><div class="grid">${pointed.map(linkCard).join("")}</div></section>`
+      : "",
+  ].filter(Boolean);
+}
+
 // A separate animation name restarts the track even after its original trigger
 // has finished. Reuse the measured keyframes for touch previews of hover effects.
 function previewRules(track: Track) {
@@ -199,11 +267,12 @@ const studio = `<section aria-labelledby="sequences">
 <p>Drag the timeline to inspect a frame. Each row shows one effect on a sample element. Infinite loops run for one cycle or the length of the sequence.</p>
 </section>`;
 
-/** A single file that plays every reconstructed animation on a stand-in. */
 export function renderReplay(report: MotionReport) {
   const hasScenes = report.schemaVersion === "2" && report.scenes.length > 0;
   // Encoded as text in a template, never evaluated as source.
-  const data = hasScenes ? escape(JSON.stringify(report)) : "";
+  const data = hasScenes
+    ? escape(JSON.stringify({ ...report, links: undefined, stage: undefined }))
+    : "";
   const sections = triggers.flatMap((trigger) => {
     const tracks = report.tracks.filter((track) => track.trigger === trigger);
     if (!tracks.length) return [];
@@ -218,7 +287,7 @@ export function renderReplay(report: MotionReport) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
 <title>Motion replay</title>
 <style>
 :root { color-scheme: light dark; --line: light-dark(#dedee3, #34343b); }
@@ -242,7 +311,14 @@ header, main { width: min(1120px, 92%); margin: 24px auto; }
 figure { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .stage { display: grid; place-content: center; width: 100%; height: 160px; padding: 0; border: 0; border-bottom: 1px solid var(--line); background: light-dark(#f4f4f6, #1a1a1e); color: inherit; font: inherit; overflow: hidden; }
 .stage > span { display: block; }
+#board img { width: 100%; height: 100%; object-fit: cover; }
 body { overflow-wrap: anywhere; }
+#scrub { width: 100%; margin: 8px 0; }
+#scrub-at { display: block; margin-bottom: 16px; font-variant-numeric: tabular-nums; }
+.window { container-type: inline-size; aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); background: light-dark(#f4f4f6, #1a1a1e); }
+.page { position: relative; width: 1440px; height: 900px; transform-origin: 0 0; scale: calc(100cqw / 1440px); }
+.place { position: absolute; top: 50%; translate: 0 -50%; }
+.linked { width: 100%; height: 100%; overflow: hidden; }
 .tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-top: 8px; }
 .tools button, summary { font: inherit; cursor: pointer; }
 .tools button { padding: 4px 12px; }
@@ -253,12 +329,17 @@ figcaption { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; pad
 code, small { overflow-wrap: anywhere; opacity: 0.75; font-size: 12px; }
 ${report.tracks.map(previewRules).join("\n").replace(/</g, "")}
 ${renderMotionCss(report).replace(/</g, "")}
+${linksOf(report)
+  .map((link) => linkRules(link, true))
+  .join("\n")
+  .replace(/</g, "")}
 </style>
 </head>
 <body>
 <header>
 <h1>Motion replay</h1>
-<p>${escape(report.sourceUrl)} · ${report.tracks.length} animations${libraries}</p>
+<p>${escape(report.sourceUrl)} · ${report.tracks.length} animations${linksOf(report).length ? ` · ${linksOf(report).length} linked to scrolling or the pointer` : ""}${libraries}</p>
+${stageOf(report) ? `<p>${escape(describeStage(stageOf(report)!))} See scene.html.</p>` : ""}
 <div class="controls">
 <button type="button" id="again">Replay individual effects</button>
 <label>Speed <input type="range" id="speed" min="0.1" max="2" step="0.1" value="1"> <output id="rate">1×</output></label>
@@ -266,17 +347,27 @@ ${renderMotionCss(report).replace(/</g, "")}
 </div>
 ${report.notes.length ? `<ul>${report.notes.map((note) => `<li>${escape(note)}</li>`).join("")}</ul>` : ""}
 </header>
-<main>${hasScenes ? studio : ""}${sections.join("\n") || "<p>No motion was found on this website.</p>"}</main>
+<main>${hasScenes ? studio : ""}${[...linkSections(report), ...sections].join("\n") || "<p>No motion was found on this website.</p>"}</main>
 <template id="capture">${data}</template>
 <script>
 ${motionPlayer}
+const scrub = document.getElementById("scrub");
+const linked = [...document.querySelectorAll(".linked[data-range]")].flatMap((element) => {
+  const [from, to] = element.dataset.range.split(",").map(Number);
+  return element.getAnimations().map((animation) => ({ animation, from, to }));
+});
+scrub?.addEventListener("input", () => {
+  document.getElementById("scrub-at").textContent = scrub.value + "px";
+  for (const { animation, from, to } of linked)
+    animation.currentTime = Math.min(1, Math.max(0, (scrub.value - from) / (to - from || 1))) * 999.9;
+});
 const speed = document.getElementById("speed");
-const individualEffects=()=>document.getAnimations().filter(animation=>!animation.id.startsWith("sequence-"));
+const individualEffects=()=>document.getAnimations().filter(animation=>!animation.id.startsWith("sequence-")&&!linked.some((link)=>link.animation===animation));
 const pace = () => individualEffects().forEach((animation) => (animation.playbackRate = Number(speed.value)));
 speed.addEventListener("input", () => { document.getElementById("rate").textContent = speed.value + "×"; pace(); });
 document.addEventListener("animationstart", pace);
 document.addEventListener("transitionrun", pace);
-document.querySelectorAll("figure").forEach((card) => {
+document.querySelectorAll("figure:has([data-play])").forEach((card) => {
   const target = card.querySelector(".stage > span");
   const reset = () => target.classList.remove("preview");
   card.querySelector("[data-play]").addEventListener("click", () => {
@@ -300,7 +391,6 @@ ${hasScenes ? `(${mountStudio.toString()})(JSON.parse(document.getElementById("c
 `;
 }
 
-/** The same findings as notes for a developer or a coding agent. */
 export function renderMotionMarkdown(report: MotionReport) {
   const intro = report.tracks.filter(
     (track) => track.trigger === "load" && track.iterations !== null,
@@ -341,6 +431,44 @@ export function renderMotionMarkdown(report: MotionReport) {
       lines.push("");
     });
   }
+  const links = linksOf(report);
+  if (links.length)
+    lines.push(
+      "",
+      "## Follows the visitor",
+      "",
+      "These do not play by themselves. Scroll effects use a CSS scroll timeline over the listed pixels. Pointer effects read `--sn-x` and `--sn-y`, which motion.js sets. Adjust the ranges to the length of your page.",
+      "",
+      "| Class | Element | Follows | Changes |",
+      "| --- | --- | --- | --- |",
+      ...links.map((link) => {
+        const what = [
+          link.range
+            ? `scrolling, ${link.range[0]}px to ${link.range[1]}px`
+            : "",
+          link.pinned
+            ? `pinned from ${link.pinned[0]}px to ${link.pinned[1]}px`
+            : "",
+          link.cursor
+            ? "the cursor itself"
+            : link.input === "pointer"
+              ? "the pointer"
+              : "",
+        ].filter(Boolean);
+        const first = link.keyframes[0];
+        const change = first
+          ? `${declarations(first.style)} to ${declarations(link.keyframes.at(-1)!.style)}`
+          : link.properties.join(", ") || "stays in place";
+        return `| ${link.id} | \`${link.selector}\` | ${what.join(", ")} | ${change} |`;
+      }),
+    );
+  if (stageOf(report))
+    lines.push(
+      "",
+      "## 3D scene",
+      "",
+      `${describeStage(stageOf(report)!)} SCENE.md describes it.`,
+    );
   for (const trigger of triggers) {
     const tracks = report.tracks.filter((track) => track.trigger === trigger);
     if (!tracks.length) continue;
@@ -379,13 +507,37 @@ export const motionFileNames = [
   "MOTION.md",
 ] as const;
 export type MotionFile = (typeof motionFileNames)[number];
+/** Only written when the page had a 3D scene. */
+export const sceneFileNames = ["scene.html", "SCENE.md"] as const;
+export type SceneFile = (typeof sceneFileNames)[number];
 
-export function motionFiles(report: MotionReport): Record<MotionFile, string> {
+export function motionFiles(
+  report: MotionReport,
+): Record<MotionFile, string> & Partial<Record<SceneFile, string>> {
+  const stage = stageOf(report);
+  const note =
+    "Shaders, models and textures belong to the source website. This replay is for study.";
   return {
+    ...(stage?.replay
+      ? {
+          "scene.html": renderStage(
+            stage.replay,
+            `${escape(describeStage(stage))} ${note}`,
+          ),
+        }
+      : {}),
+    ...(stage
+      ? { "SCENE.md": renderStageMarkdown(stage, report.sourceUrl) }
+      : {}),
     "replay.html": renderReplay(report),
     "motion.css": renderMotionCss(report),
     "motion.js": motionPlayer,
-    "motion.json": JSON.stringify(report, null, 2),
+    "motion.json": JSON.stringify(
+      report,
+      // The frames are already in scene.html.
+      (key, value: unknown) => (key === "replay" ? undefined : value),
+      2,
+    ),
     "MOTION.md": renderMotionMarkdown(report),
   };
 }
