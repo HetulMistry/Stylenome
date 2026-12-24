@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
 import { devLogin, LocalAccounts } from "../../apps/api/src/auth.js";
 import { MemoryStore } from "../../apps/api/src/memory.js";
+import type { ActiveSession } from "@stylenome/contracts";
 
 const origin = "http://127.0.0.1:3000";
 const credentials = {
@@ -192,7 +193,6 @@ it("locks an email after repeated failed logins, even with the right password", 
         .statusCode,
     ).toBe(401);
   expect((await post("login", login)).statusCode).toBe(429);
-  // Other accounts are not affected.
   await post("register", { ...credentials, email: "other@example.com" });
   expect(
     (await post("login", { ...login, email: "other@example.com" })).statusCode,
@@ -261,6 +261,102 @@ it("disables old test credentials and cookies when seeding is off", async () => 
   expect((await post("login", devLogin)).statusCode).toBe(401);
 });
 
+it("lists only the caller's sessions and persists selective revocation", async () => {
+  const older = cookieOf(await post("register", credentials));
+  const current = cookieOf(await post("login", login));
+  const other = cookieOf(
+    await post("register", { ...credentials, email: "other@example.com" }),
+  );
+  const response = await get("/auth/sessions", current);
+  expect(response.headers["cache-control"]).toBe("no-store");
+  const sessions = response.json<ActiveSession[]>();
+  expect(sessions.map((s) => s.current)).toEqual([true, false]);
+  const [self, target] = sessions;
+  const stored = JSON.parse(
+    await readFile(join(root, "sessions.json"), "utf8"),
+  );
+  for (const session of sessions) {
+    expect(Object.keys(session).sort()).toEqual([
+      "createdAt",
+      "current",
+      "expiresAt",
+      "id",
+    ]);
+    expect(Date.parse(session.expiresAt) - Date.parse(session.createdAt)).toBe(
+      7 * 86400_000,
+    );
+    expect(JSON.stringify(stored)).not.toContain(session.id);
+  }
+  expect((await get("/auth/sessions", other)).json()).toHaveLength(1);
+  const revoke = (id: string, cookie: string, from = origin) =>
+    post("sessions/" + id + "/revoke", undefined, { cookie, origin: from });
+  expect((await get("/auth/sessions")).statusCode).toBe(401);
+  expect((await revoke(target!.id, "")).statusCode).toBe(401);
+  expect((await revoke(target!.id, other)).statusCode).toBe(404);
+  expect(
+    (await revoke(target!.id, current, "https://other.test")).statusCode,
+  ).toBe(403);
+  expect((await revoke(self!.id, current)).statusCode).toBe(409);
+  expect((await revoke("invalid", current)).statusCode).toBe(400);
+  expect((await get("/auth/sessions", older)).statusCode).toBe(200);
+  await app.close();
+  app = await open();
+  const ended = await revoke(target!.id, current);
+  expect(ended.statusCode).toBe(200);
+  expect(ended.headers["set-cookie"]).toBeUndefined();
+  expect((await revoke(target!.id, current)).statusCode).toBe(404);
+  await app.close();
+  app = await open();
+  expect((await get("/auth/sessions", older)).statusCode).toBe(401);
+  expect((await get("/auth/sessions", current)).json()).toEqual([self]);
+});
+
+it("logs out everywhere only for the authenticated account and fails safely on disk errors", async () => {
+  const first = cookieOf(await post("register", credentials));
+  const second = cookieOf(await post("login", login));
+  const other = cookieOf(
+    await post("register", { ...credentials, email: "other@example.com" }),
+  );
+  const logoutAll = (cookie: string) =>
+    post("logout-all", undefined, { origin, cookie });
+  expect((await logoutAll("")).statusCode).toBe(401);
+  expect(
+    (await post("logout-all", undefined, { cookie: first })).statusCode,
+  ).toBe(403);
+  vi.spyOn(storage, "writeFileAtomic").mockRejectedValueOnce(
+    new Error("Unavailable"),
+  );
+  const failed = await logoutAll(first);
+  expect(failed.statusCode).toBe(500);
+  expect(failed.headers["set-cookie"]).toBeUndefined();
+  expect((await get("/auth/sessions", first)).json()).toHaveLength(2);
+  const ended = await logoutAll(first);
+  expect(ended.statusCode).toBe(200);
+  expect(ended.headers["set-cookie"]).toContain("Max-Age=0");
+  await app.close();
+  app = await open();
+  for (const cookie of [first, second]) {
+    expect((await get("/projects", cookie)).statusCode).toBe(401);
+    expect((await logoutAll(cookie)).statusCode).toBe(401);
+  }
+  expect((await get("/projects", other)).statusCode).toBe(200);
+});
+
+it("evicts the oldest login at ten sessions and omits expired sessions", async () => {
+  const account = await LocalAccounts.open(root);
+  const first = await account.register(credentials);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const second = await account.login(login);
+  vi.setSystemTime(Date.now() + 60_000);
+  let latest = second;
+  for (let i = 0; i < 9; i++) latest = await account.login(login);
+  expect(await account.find(first)).toBeUndefined();
+  expect(await account.listSessions(latest)).toHaveLength(10);
+  vi.setSystemTime(Date.now() + 7 * 86400_000 - 60_000);
+  expect(await account.listSessions(latest)).toHaveLength(9);
+  expect(await account.find(second)).toBeUndefined();
+});
+
 it("keeps the operator account but invalidates restored cookies after session reset", async () => {
   await app.close();
   app = await open(false, true);
@@ -302,4 +398,77 @@ it("limits the private worker deployment to one operator and protects scan route
       })
     ).statusCode,
   ).toBe(403);
+});
+
+it("checks the owner before reading artifacts or queuing scans with a revoked login", async () => {
+  await app.close();
+  const db = new MemoryStore(
+    async () => {
+      throw new Error("Fixture only");
+    },
+    () => undefined,
+  );
+  const read = vi.fn(async () => Buffer.from("fixture"));
+  app = await createApp({
+    db,
+    enqueue: async () => null,
+    origin,
+    storage: { get: read },
+    auth: { account: await LocalAccounts.open(root) },
+  });
+  const older = cookieOf(await post("register", credentials));
+  const owner = cookieOf(await post("login", login));
+  const other = cookieOf(
+    await post("register", { ...credentials, email: "other@example.com" }),
+  );
+  const create = (cookie: string, from = origin) =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/projects",
+      headers: { cookie, origin: from },
+      payload: { name: "Fixture", url: "https://stylenome.test/" },
+    });
+  const project = (await create(owner)).json();
+  const queue = (cookie: string, from = origin) =>
+    app.inject({
+      method: "POST",
+      url: "/api/v1/projects/" + project.id + "/scans",
+      headers: { cookie, origin: from },
+      payload: { mode: "single-page" },
+    });
+  expect((await create(owner, "https://other.test")).statusCode).toBe(403);
+  expect((await queue(owner, "https://other.test")).statusCode).toBe(403);
+  expect((await queue(other)).statusCode).toBe(404);
+  const id = (await queue(owner)).json().id;
+  const scan = (await db.getScan(id))!;
+  for (const format of ["json", "css", "png"])
+    scan.artifacts.push({
+      id: crypto.randomUUID(),
+      scanId: id,
+      key: id + "." + format,
+      bytes: 7,
+      contentType: "application/octet-stream",
+      sha256: "0".repeat(64),
+    });
+  const sessions = (await get("/auth/sessions", owner)).json<ActiveSession[]>();
+  const target = sessions.find((s) => !s.current)!;
+  expect(
+    (
+      await post("sessions/" + target.id + "/revoke", undefined, {
+        cookie: owner,
+        origin,
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect((await create(older)).statusCode).toBe(401);
+  expect((await queue(older)).statusCode).toBe(404);
+  for (const format of ["json", "css", "png"]) {
+    const path = "/scans/" + id + "/artifacts/" + format;
+    read.mockClear();
+    for (const cookie of ["", older, other])
+      expect((await get(path, cookie)).statusCode).toBe(404);
+    expect(read).not.toHaveBeenCalled();
+    expect((await get(path, owner)).body).toBe("fixture");
+    expect(read).toHaveBeenCalledOnce();
+  }
 });

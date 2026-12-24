@@ -119,7 +119,6 @@ it("serves a design to an MCP client, without AI by default", async () => {
     expect(tools).toContain("get_design_overview");
     expect(tools).toContain("check_css");
     expect(tools).not.toContain("ask_design");
-    // This design has neither saved text nor motion.
     expect(tools).not.toContain("search_website_text");
     expect(tools).not.toContain("get_motion");
 
@@ -146,7 +145,6 @@ it("serves a design to an MCP client, without AI by default", async () => {
   }
 });
 
-/** The start of a JPEG file, up to its height. */
 const jpeg = (height: number) =>
   Buffer.from([
     0xff,
