@@ -15,7 +15,6 @@ import {
 import { Button, buttonVariants } from "./ui/button";
 import { Spectrum } from "./spectrum";
 
-// The two color schemes and example selectors from the bundled Fixture Studio.
 export type Token = {
   selector: string;
   property: string;

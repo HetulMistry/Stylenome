@@ -18,7 +18,6 @@ export interface MenuHandle {
   close: () => void;
 }
 
-/** A popover menu placed at the pointer. */
 export function Menu({
   ref,
   label,

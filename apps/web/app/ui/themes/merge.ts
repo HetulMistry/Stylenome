@@ -9,67 +9,34 @@
  * multi-rect clip-path, everything else is a live overlay.
  */
 import type { CinemaSide } from "./cinema";
+import { clamp, ease, el, MONO, mount, OPTS, overlay, pseudo } from "./effects";
 import { fxMs } from "./speed";
 
 const BASE_TOTAL = 1500; // ms for the whole effect (including the verdict hold)
 const ACTIVE = 0.8; // fraction of TOTAL spent weaving; the rest holds the verdict
 const SAMPLES = 54;
 
-let running = false;
-
-const ease = (t: number) =>
-  t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-const clamp = (v: number) => Math.min(1, Math.max(0, v));
-
-function el(css: Partial<CSSStyleDeclaration>, text?: string): HTMLDivElement {
-  const d = document.createElement("div");
-  Object.assign(d.style, css);
-  if (text) d.textContent = text;
-  return d;
-}
-
 export function playThemeMerge(
   mutate: () => void,
   from: CinemaSide,
   to: CinemaSide,
 ) {
-  const doc = document as Document & {
-    startViewTransition: (cb: () => void) => {
-      ready: Promise<void>;
-      finished: Promise<void>;
-    };
-  };
-  if (running) {
-    mutate();
-    return;
-  }
-  running = true;
   const TOTAL = fxMs(BASE_TOTAL);
 
   const W = window.innerWidth;
   const H = window.innerHeight;
   const N = Math.max(8, Math.round(H / 46));
   const rowH = H / N;
-  const dur = 0.55; // each strip's share of the active window
+  const dur = 0.55;
   const stagger = (1 - dur) / (N - 1);
   const accent = to.accent;
 
-  // progress of strip i at global normalised time t (0..1)
   const progress = (i: number, t: number) => {
     const tt = clamp(t / ACTIVE);
     return ease(clamp((tt - i * stagger) / dur));
   };
 
-  /* --------------------------------- overlay -------------------------------------- */
-  const fx = el({
-    position: "fixed",
-    inset: "0",
-    zIndex: "2147483000",
-    pointerEvents: "none",
-    overflow: "hidden",
-  });
-  fx.style.setProperty("view-transition-name", "theme-fx");
-  fx.setAttribute("aria-hidden", "true");
+  const fx = overlay();
 
   const edges: HTMLDivElement[] = [];
   for (let i = 0; i < N; i++) {
@@ -104,7 +71,7 @@ export function playThemeMerge(
         padding: "2px 7px",
         borderRadius: "3px",
         background: "rgba(0,0,0,0.62)",
-        font: "600 10px/14px 'JetBrains Mono', ui-monospace, monospace",
+        font: `600 10px/14px ${MONO}`,
         whiteSpace: "pre",
         color: isDivider ? "#94a3b8" : fromLeft ? "#f87171" : "#4ade80",
       } as Partial<CSSStyleDeclaration>,
@@ -130,7 +97,7 @@ export function playThemeMerge(
       border: `1px solid ${accent}88`,
       background: "rgba(6,8,12,0.9)",
       boxShadow: `0 0 60px -6px ${accent}`,
-      font: "600 14px/20px 'JetBrains Mono', ui-monospace, monospace",
+      font: `600 14px/20px ${MONO}`,
       color: "#e5e7eb",
       whiteSpace: "pre",
       opacity: "0",
@@ -138,12 +105,6 @@ export function playThemeMerge(
     `✓ 0 conflicts  ·  merged theme/${to.name} → main`,
   );
   fx.append(verdict);
-
-  /* ------------------------------- transition ------------------------------------- */
-  const transition = doc.startViewTransition(() => {
-    document.body.append(fx);
-    mutate();
-  });
 
   const rects = (t: number) => {
     let d = "";
@@ -155,76 +116,55 @@ export function playThemeMerge(
     return `path("${d}")`;
   };
 
-  transition.ready
-    .then(() => {
-      const root = document.documentElement;
-      const frames: Keyframe[] = [];
+  mount(mutate, fx, (root) => {
+    const frames: Keyframe[] = [];
+    for (let s = 0; s <= SAMPLES; s++) {
+      const t = s / SAMPLES;
+      frames.push({ clipPath: rects(t), offset: t });
+    }
+    const opts = OPTS(TOTAL);
+    pseudo(root, "new", frames, TOTAL);
+    root.animate(
+      {
+        filter: ["brightness(1)", "brightness(0.82)"],
+        offset: [0, ACTIVE],
+      },
+      {
+        ...opts,
+        easing: "ease-in",
+        pseudoElement: "::view-transition-old(root)",
+      },
+    );
+
+    edges.forEach((wrap, i) => {
+      const left = i % 2 === 0;
+      const kf: Keyframe[] = [];
       for (let s = 0; s <= SAMPLES; s++) {
         const t = s / SAMPLES;
-        frames.push({ clipPath: rects(t), offset: t });
+        const p = progress(i, t);
+        const x = left ? p * W : W - p * W;
+        kf.push({
+          transform: `translateX(${x.toFixed(1)}px)`,
+          opacity: p > 0.002 && p < 0.998 ? 1 : 0,
+          offset: t,
+        });
       }
-      const opts: KeyframeAnimationOptions = {
-        duration: TOTAL,
-        easing: "linear",
-        fill: "both",
-      };
-      root.animate(frames, {
-        ...opts,
-        pseudoElement: "::view-transition-new(root)",
-      });
-      root.animate(
-        {
-          filter: ["brightness(1)", "brightness(0.82)"],
-          offset: [0, ACTIVE],
-        },
-        {
-          ...opts,
-          easing: "ease-in",
-          pseudoElement: "::view-transition-old(root)",
-        },
-      );
-
-      edges.forEach((wrap, i) => {
-        const left = i % 2 === 0;
-        const kf: Keyframe[] = [];
-        for (let s = 0; s <= SAMPLES; s++) {
-          const t = s / SAMPLES;
-          const p = progress(i, t);
-          const x = left ? p * W : W - p * W;
-          kf.push({
-            transform: `translateX(${x.toFixed(1)}px)`,
-            opacity: p > 0.002 && p < 0.998 ? 1 : 0,
-            offset: t,
-          });
-        }
-        wrap.animate(kf, opts);
-      });
-
-      verdict.animate(
-        {
-          opacity: [0, 0, 1, 1, 0],
-          transform: [
-            "translate(-50%, -50%) scale(0.9)",
-            "translate(-50%, -50%) scale(0.9)",
-            "translate(-50%, -50%) scale(1)",
-            "translate(-50%, -50%) scale(1)",
-            "translate(-50%, -50%) scale(1.02)",
-          ],
-          offset: [0, ACTIVE - 0.03, ACTIVE + 0.04, 0.96, 1],
-        },
-        {
-          duration: TOTAL,
-          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-          fill: "both",
-        },
-      );
-    })
-    .catch(() => {
-      /* transition skipped */
+      wrap.animate(kf, opts);
     });
 
-  transition.finished.finally(() => {
-    fx.remove();
-    running = false;
+    verdict.animate(
+      {
+        opacity: [0, 0, 1, 1, 0],
+        transform: [
+          "translate(-50%, -50%) scale(0.9)",
+          "translate(-50%, -50%) scale(0.9)",
+          "translate(-50%, -50%) scale(1)",
+          "translate(-50%, -50%) scale(1)",
+          "translate(-50%, -50%) scale(1.02)",
+        ],
+        offset: [0, ACTIVE - 0.03, ACTIVE + 0.04, 0.96, 1],
+      },
+      { ...opts, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+    );
   });
 }

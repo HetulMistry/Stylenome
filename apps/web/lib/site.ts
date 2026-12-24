@@ -2,7 +2,6 @@ export const repo = "https://github.com/HetulMistry/Stylenome";
 
 export interface GuideInfo {
   title: string;
-  /** A short name for links. */
   name: string;
   description: string;
   /** The day the text last changed, as YYYY-MM-DD. */
