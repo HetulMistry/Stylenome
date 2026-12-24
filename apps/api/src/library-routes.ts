@@ -1,4 +1,4 @@
-import { semanticTokens } from "@stylenome/dna";
+import { renderPreview, semanticTokens } from "@stylenome/dna";
 import type {
   FastifyInstance,
   FastifyPluginAsync,
@@ -15,8 +15,8 @@ import {
   shareToken,
   siteScanInput,
 } from "@stylenome/contracts";
-import { motionFileNames } from "@stylenome/core";
-import type { MotionFile } from "@stylenome/core";
+import { motionFileNames, sceneFileNames } from "@stylenome/core";
+import type { MotionFile, SceneFile } from "@stylenome/core";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import type { AIProvider } from "@stylenome/ai";
 import { previewMashup, suggestMashup } from "./mashup.js";
@@ -25,13 +25,22 @@ import type { LocalAccounts } from "./auth.js";
 import type { Library } from "./library.js";
 
 const params = z.object({ id: z.uuid() });
-const motionTypes: Record<MotionFile, string> = {
+const motionTypes: Record<MotionFile | SceneFile, string> = {
   "replay.html": "text/html",
   "motion.css": "text/css",
   "motion.js": "text/javascript",
   "motion.json": "application/json",
   "MOTION.md": "text/markdown",
+  "scene.html": "text/html",
+  "SCENE.md": "text/markdown",
 };
+/**
+ * These pages are built from another site's styles, so they get an origin of
+ * their own and may not load or send anything.
+ */
+const isolated =
+  "sandbox allow-scripts; default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+const themeQuery = z.object({ theme: z.enum(["light", "dark"]).optional() });
 const fileName = z
   .enum(["DESIGN.md", "CLAUDE.md", "AGENTS.md"])
   .default("DESIGN.md");
@@ -221,6 +230,25 @@ export function libraryRoutes(
         ),
     );
     app.post(
+      "/library/mashups/page",
+      {
+        schema: {
+          summary: "Get a sample page of a mix without saving",
+          body: json(mashupInput),
+          querystring: json(themeQuery),
+        },
+      },
+      async (request) => ({
+        html: renderPreview(
+          library.composeMashup(
+            await user(request),
+            mashupInput.parse(request.body),
+          ),
+          themeQuery.parse(request.query),
+        ),
+      }),
+    );
+    app.post(
       "/library/mashups/suggest",
       {
         config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
@@ -377,7 +405,6 @@ function designFiles(
   }: {
     path: string;
     reader: string;
-    /** Refuses the request, or says which design it may read. */
     open: (request: FastifyRequest) => Promise<{ id: string; base?: string }>;
   },
 ) {
@@ -401,20 +428,24 @@ function designFiles(
     async (request, reply) => {
       const { id } = await open(request);
       const { file } = z
-        .object({ file: z.enum(motionFileNames) })
+        .object({ file: z.enum([...motionFileNames, ...sceneFileNames]) })
         .parse(request.params);
-      return (
-        reply
-          .type(`${motionTypes[file]}; charset=utf-8`)
-          // The page is built from another site's styles, so it gets an
-          // origin of its own and may not load or send anything.
-          .header(
-            "content-security-policy",
-            "sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
-          )
-          .header("content-disposition", disposition(request, file))
-          .send(await library.motionFile(id, file))
-      );
+      return reply
+        .type(`${motionTypes[file]}; charset=utf-8`)
+        .header("content-security-policy", isolated)
+        .header("content-disposition", disposition(request, file))
+        .send(await library.motionFile(id, file));
+    },
+  );
+  app.get(
+    `${path}/preview.html`,
+    { schema: { summary: `See a sample page in ${reader}` } },
+    async (request, reply) => {
+      const { id } = await open(request);
+      return reply
+        .type("text/html; charset=utf-8")
+        .header("content-security-policy", isolated)
+        .send(library.preview(id, themeQuery.parse(request.query).theme));
     },
   );
   app.get(

@@ -1,39 +1,75 @@
 import { join } from "node:path";
-import { aiFromEnv, constructOrKeep, writeBrief } from "@stylenome/ai";
-import { loadConfig } from "@stylenome/config";
-import { fixtureUrl } from "@stylenome/contracts";
-import { captureMotion, scanPage, scanSite, scrapeSite } from "@stylenome/core";
+import { aiFromEnv } from "@stylenome/ai";
+import { databaseUrl, loadConfig, optionalUrls } from "@stylenome/config";
+import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
-import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import { LocalStorage } from "@stylenome/storage";
 import { createApp } from "./app.js";
 import { LocalAccounts } from "./auth.js";
+import { openCounts } from "./counts.js";
+import {
+  DatabaseAccounts,
+  DatabaseDesigns,
+  DesignContent,
+  openRecords,
+} from "./database-store.js";
 import { Library } from "./library.js";
-import type { WriteBrief } from "./library.js";
 import { MemoryStore } from "./memory.js";
+import { openScans } from "./scans.js";
+import { publicTarget } from "./target.js";
 
-// Single-operator mode: no PostgreSQL or worker, and public pages are allowed.
+// Local mode: no worker, and public pages are allowed. Databases are optional.
 const config = loadConfig();
 const logger = createLogger("api-local", config.LOG_LEVEL);
 const storage = new LocalStorage(config.STORAGE_ROOT);
 const stopping = new AbortController();
 const ai = aiFromEnv();
-// Without a model there is no brief, and the design file is measurements only.
-const brief: WriteBrief | undefined = ai.capabilities.text
-  ? (options) => writeBrief({ ai, ...options })
-  : undefined;
+const scans = openScans(
+  ai,
+  logger,
+  stopping.signal,
+  config.STYLENOME_SCANNER_URL,
+);
 
 const db = new MemoryStore(
   ({ id, url }, progress) =>
-    scanPage({ id, url, storage, progress, signal: stopping.signal }),
+    scans.scanPage({ id, url, storage, progress, signal: stopping.signal }),
   (err, scanId) => logger.error({ err, scanId }, "Scan failed"),
 );
 const publicUrl =
   process.env.STYLENOME_PUBLIC_URL ??
   `http://127.0.0.1:${config.STYLENOME_API_PORT}`;
-const account = await LocalAccounts.open(config.STORAGE_ROOT, {
-  secure: new URL(publicUrl).protocol === "https:",
-});
+const { MONGODB_URL, REDIS_URL } = optionalUrls();
+const counts = openCounts(REDIS_URL, "local", (err) =>
+  logger.error({ err }, "Redis error"),
+);
+const libraryRoot = join(config.STORAGE_ROOT, "library");
+const databases = MONGODB_URL ? await openDatabases(MONGODB_URL) : undefined;
+
+async function openDatabases(mongodb: string) {
+  const database = new Database(databaseUrl());
+  const content = new DesignContent(mongodb);
+  await content.connect();
+  const records = await openRecords(
+    database,
+    "local",
+    { accounts: config.STORAGE_ROOT, library: libraryRoot, content },
+    (err, id) => logger.error({ err, id }, "Import skipped a design"),
+  );
+  return {
+    accounts: new DatabaseAccounts(records),
+    designs: new DatabaseDesigns(records, content),
+    close: () => Promise.all([content.close(), database.close()]),
+  };
+}
+
+const account = await LocalAccounts.open(
+  databases?.accounts ?? config.STORAGE_ROOT,
+  {
+    secure: new URL(publicUrl).protocol === "https:",
+    attempts: counts.attempts,
+  },
+);
 // A known test login for development. Never seeded in production.
 if (
   process.env.NODE_ENV !== "production" &&
@@ -41,39 +77,9 @@ if (
 )
   await account.seedDevLogin();
 const library = await Library.open({
-  root: join(config.STORAGE_ROOT, "library"),
+  root: databases?.designs ?? libraryRoot,
   publicUrl,
-  scan: async (options) => {
-    const signal = AbortSignal.any([options.signal, stopping.signal]);
-    const result = await scanSite({ ...options, signal });
-    if (!ai.capabilities.text) return result;
-    const { coverage } = result.dna;
-    options.progress({
-      step: "Constructing design DNA with AI",
-      phase: "analysis",
-      scanned: coverage.scanned,
-      discovered: coverage.discovered,
-      total: options.maxPages,
-    });
-    return {
-      ...result,
-      dna: await constructOrKeep(ai, result, signal, (err) =>
-        logger.error({ err, url: options.url }, "AI construction failed"),
-      ),
-    };
-  },
-  scrape: (options) =>
-    scrapeSite({
-      ...options,
-      signal: AbortSignal.any([options.signal!, stopping.signal]),
-    }),
-  ...(brief ? { brief } : {}),
-  motion: (options) =>
-    captureMotion({
-      ...options,
-      signal: AbortSignal.any([options.signal!, stopping.signal]),
-    }),
-  onError: (err, id) => logger.error({ err, id }, "Scan task failed"),
+  ...scans.library,
 });
 
 const app = await createApp({
@@ -92,12 +98,18 @@ const app = await createApp({
   enqueue: async () => null,
   origin: config.STYLENOME_WEB_ORIGIN,
   loggerInstance: logger,
-  resolveTarget: async (input) => {
-    const { href } = normalizeUrl(input);
-    if (href !== fixtureUrl) await assertPublicDestination(href);
-    return href;
-  },
+  redis: counts.redis,
+  trustProxy: config.STYLENOME_TRUST_PROXY === "1",
+  resolveTarget: publicTarget,
   storage,
+});
+
+app.addHook("onClose", async () => {
+  await counts.close();
+  if (!databases) return;
+  // Stopped scans still save their state.
+  await library.idle();
+  await databases.close();
 });
 
 function shutdown() {
@@ -107,5 +119,9 @@ function shutdown() {
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
 
-// Always loopback: scans can be started without logging in.
-await app.listen({ host: "127.0.0.1", port: config.STYLENOME_API_PORT });
+// Loopback, because scans can be started without logging in. In the Compose
+// stack the gateway publishes the API, also on loopback only.
+await app.listen({
+  host: config.STYLENOME_SCANNER_URL ? config.STYLENOME_HOST : "127.0.0.1",
+  port: config.STYLENOME_API_PORT,
+});
