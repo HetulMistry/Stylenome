@@ -1,0 +1,54 @@
+# Stylenome libraries
+
+The six experimental libraries below are prepared for GitHub Packages. A checked-in README or a workflow preview does not mean a version is available. Check [HetulMistry’s packages](https://github.com/HetulMistry?tab=packages) for releases.
+
+| Package and example                                                           | Use it to                                                           |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| [`@hetulmistry/stylenome-design-schema`](../packages/design-schema/README.md) | Validate observations, snapshots and reports.                       |
+| [`@hetulmistry/stylenome-intelligence`](../packages/intelligence/README.md)   | Normalize colors and rank observations with evidence IDs.           |
+| [`@hetulmistry/stylenome-generator`](../packages/generator/README.md)         | Convert a snapshot into a validated design report.                  |
+| [`@hetulmistry/stylenome-exporters`](../packages/exporters/README.md)         | Write a report as JSON or extract CSS color variables.              |
+| [`@hetulmistry/stylenome-dna`](../packages/dna/README.md)                     | Inspect CSS, analyze page captures and compare design fingerprints. |
+| [`@hetulmistry/stylenome-motion`](../packages/motion/README.md)               | Compose timelines and sample CSS animation frames.                  |
+
+For a snapshot pipeline, parse the input with `snapshotSchema`, pass it to `generate`, then call `cssExport.export` or `jsonExport.export`. DNA uses richer page captures and has a separate data model. The examples use local data.
+
+## Install a released package
+
+Use Node.js 24.12 and ESM. Add the following line to the consuming project's `.npmrc` so other scopes keep their usual registry.
+
+```ini
+@hetulmistry:registry=https://npm.pkg.github.com
+```
+
+[GitHub's npm registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry) requires authentication even for public packages. Log in with your GitHub username and a personal access token (classic) with `read:packages` as the password. Keep credentials out of the repository.
+
+```sh
+npm login --scope=@hetulmistry --auth-type=legacy --registry=https://npm.pkg.github.com
+npm install @hetulmistry/stylenome-motion
+```
+
+## Verify locally
+
+Use the repository's Bun 1.4.5, Node.js 24.12 with npm, and Rust with rustup. From the repository root run
+
+```sh
+bun install --frozen-lockfile
+rustup target add wasm32-unknown-unknown
+bun run packages:check
+```
+
+The check builds the DNA kernel and workspace dependencies. It compiles fresh ESM and declaration files in temporary directories, rewrites internal imports and pins each workspace dependency to its release version. Source workspaces stay private under `@stylenome`. Only the six packages listed in [the packaging script](../scripts/github-packages.mjs) are staged.
+
+Each archive includes its README, license and notice. The check installs the archives together offline with the locked copy of Zod, type-checks the first TypeScript example from each README and executes it. No registry credentials are needed. On success, inspect `dist/github-packages/release.txt` for the current archives in dependency order. Older local archives may remain in that directory.
+
+## Manual release
+
+[GitHub Packages](../.github/workflows/github-packages.yml) runs only through manual dispatch. It is separate from the Changesets review and deployment workflows. The workflow must be present on the default branch before it can be dispatched.
+
+1. For a preview, open **Actions → GitHub Packages → Run workflow** and leave the confirmation field blank. Download the `stylenome-packages` Actions artifact within seven days to inspect the archives. This job has read-only repository access.
+2. Before a later release, bump each changed package's version in its workspace manifest. Bump dependents whenever their pinned versions change. Include documentation and bundled binary changes in this review. Run the preview again.
+3. To release, select `main` in `HetulMistry/Stylenome` and enter exactly `PUBLISH`. The workflow repeats verification. Only the separate publish job receives `packages: write` and uses the repository's `GITHUB_TOKEN` with `https://npm.pkg.github.com`. It publishes the verified archives in order. No npmjs.com token is used.
+4. GitHub defaults new packages to private. Review the repository link and [change visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) for each package and its dependencies before advertising public installs. The workflow leaves visibility to the owner.
+
+Publication is sequential. If it stops partway, inspect the failed step and rerun the failed publish job with the same artifacts. It skips versions with matching integrity and stops on conflicting contents. For a conflict, bump the affected versions and verify again. For permission errors, check Actions package write access and the linked repository's access to any existing packages.

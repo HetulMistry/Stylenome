@@ -427,6 +427,8 @@ The interactive report uses a static selection of fixture colors and typography.
 
 ## Repository
 
+Explore the [six TypeScript libraries prepared for GitHub Packages](docs/github-packages.md), with runnable examples for design analysis, CSS exports and motion timelines.
+
 | Area                    | Responsibility                                                      |
 | ----------------------- | ------------------------------------------------------------------- |
 | `apps/web`              | Astro landing page, dashboard and design reports                    |
