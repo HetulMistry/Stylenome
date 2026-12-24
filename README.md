@@ -31,6 +31,7 @@
     <a href="#mcp-server">MCP</a> ·
     <a href="#optional-ai">Optional AI</a> ·
     <a href="#self-host">Self-host</a> ·
+    <a href="docs/github-packages.md">Packages</a> ·
     <a href="#repository">Repository</a>
   </p>
 
@@ -427,7 +428,9 @@ The interactive report uses a static selection of fixture colors and typography.
 
 ## Repository
 
-Explore the [six TypeScript libraries prepared for GitHub Packages](docs/github-packages.md), with runnable examples for design analysis, CSS exports and motion timelines.
+Stylenome is a TypeScript monorepo. [Bun workspaces](package.json) link the apps and libraries. [Turborepo](turbo.json) schedules builds and type checks in dependency order and caches their results.
+
+Six libraries are available on [GitHub Packages](https://github.com/HetulMistry?tab=packages). See the [installation guide and examples](docs/github-packages.md) for design analysis, CSS exports and motion timelines.
 
 | Area                    | Responsibility                                                      |
 | ----------------------- | ------------------------------------------------------------------- |

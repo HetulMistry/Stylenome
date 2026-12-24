@@ -4,7 +4,7 @@ Group equivalent opaque colors and typography values while retaining the observa
 
 ## Installation
 
-Experimental ESM package with TypeScript declarations for Node.js 24.12. After release, [configure GitHub Packages](https://github.com/HetulMistry/Stylenome/blob/main/docs/github-packages.md#install-a-released-package) and run
+[`@hetulmistry/stylenome-intelligence`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-intelligence) is an experimental ESM package with TypeScript declarations for Node.js 24.12. [Configure GitHub Packages and sign in](https://github.com/HetulMistry/Stylenome/blob/main/docs/github-packages.md#install-a-released-package), then run
 
 ```sh
 npm install @hetulmistry/stylenome-intelligence

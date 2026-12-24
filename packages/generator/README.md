@@ -4,7 +4,7 @@ Build a versioned report from a captured snapshot. The result keeps the original
 
 ## Installation
 
-Experimental ESM package with TypeScript declarations for Node.js 24.12. After release, [configure GitHub Packages](https://github.com/HetulMistry/Stylenome/blob/main/docs/github-packages.md#install-a-released-package) and run
+[`@hetulmistry/stylenome-generator`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-generator) is an experimental ESM package with TypeScript declarations for Node.js 24.12. [Configure GitHub Packages and sign in](https://github.com/HetulMistry/Stylenome/blob/main/docs/github-packages.md#install-a-released-package), then run
 
 ```sh
 npm install @hetulmistry/stylenome-generator

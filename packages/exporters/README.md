@@ -4,7 +4,7 @@ Turn a Stylenome report into CSS custom properties or a formatted JSON document.
 
 ## Installation
 
-Experimental ESM package with TypeScript declarations for Node.js 24.12. After release, [configure GitHub Packages](https://github.com/HetulMistry/Stylenome/blob/main/docs/github-packages.md#install-a-released-package) and run
+[`@hetulmistry/stylenome-exporters`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-exporters) is an experimental ESM package with TypeScript declarations for Node.js 24.12. [Configure GitHub Packages and sign in](https://github.com/HetulMistry/Stylenome/blob/main/docs/github-packages.md#install-a-released-package), then run
 
 ```sh
 npm install @hetulmistry/stylenome-exporters

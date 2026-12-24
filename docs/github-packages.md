@@ -1,15 +1,15 @@
 # Stylenome libraries
 
-The six experimental libraries below are prepared for GitHub Packages. A checked-in README or a workflow preview does not mean a version is available. Check [HetulMistry’s packages](https://github.com/HetulMistry?tab=packages) for releases.
+All six experimental libraries are public on [GitHub Packages](https://github.com/HetulMistry?tab=packages). The [first release](https://github.com/HetulMistry/Stylenome/actions/runs/51611397458) published version `0.1.0` of each library. Use the registry links below to check available versions. The examples track `main`.
 
-| Package and example                                                           | Use it to                                                           |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| [`@hetulmistry/stylenome-design-schema`](../packages/design-schema/README.md) | Validate observations, snapshots and reports.                       |
-| [`@hetulmistry/stylenome-intelligence`](../packages/intelligence/README.md)   | Normalize colors and rank observations with evidence IDs.           |
-| [`@hetulmistry/stylenome-generator`](../packages/generator/README.md)         | Convert a snapshot into a validated design report.                  |
-| [`@hetulmistry/stylenome-exporters`](../packages/exporters/README.md)         | Write a report as JSON or extract CSS color variables.              |
-| [`@hetulmistry/stylenome-dna`](../packages/dna/README.md)                     | Inspect CSS, analyze page captures and compare design fingerprints. |
-| [`@hetulmistry/stylenome-motion`](../packages/motion/README.md)               | Compose timelines and sample CSS animation frames.                  |
+| GitHub Packages                                                                                                             | Example                                            | Use it to                                                           |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
+| [`@hetulmistry/stylenome-design-schema`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-design-schema) | [Usage](../packages/design-schema/README.md#usage) | Validate observations, snapshots and reports.                       |
+| [`@hetulmistry/stylenome-intelligence`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-intelligence)   | [Usage](../packages/intelligence/README.md#usage)  | Normalize colors and rank observations with evidence IDs.           |
+| [`@hetulmistry/stylenome-generator`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-generator)         | [Usage](../packages/generator/README.md#usage)     | Convert a snapshot into a validated design report.                  |
+| [`@hetulmistry/stylenome-exporters`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-exporters)         | [Usage](../packages/exporters/README.md#usage)     | Write a report as JSON or extract CSS color variables.              |
+| [`@hetulmistry/stylenome-dna`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-dna)                     | [Usage](../packages/dna/README.md#usage)           | Inspect CSS, analyze page captures and compare design fingerprints. |
+| [`@hetulmistry/stylenome-motion`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-motion)               | [Usage](../packages/motion/README.md#usage)        | Compose timelines and sample CSS animation frames.                  |
 
 For a snapshot pipeline, parse the input with `snapshotSchema`, pass it to `generate`, then call `cssExport.export` or `jsonExport.export`. DNA uses richer page captures and has a separate data model. The examples use local data.
 
@@ -49,6 +49,6 @@ Each archive includes its README, license and notice. The check installs the arc
 1. For a preview, open **Actions → GitHub Packages → Run workflow** and leave the confirmation field blank. Download the `stylenome-packages` Actions artifact within seven days to inspect the archives. This job has read-only repository access.
 2. Before a later release, bump each changed package's version in its workspace manifest. Bump dependents whenever their pinned versions change. Include documentation and bundled binary changes in this review. Run the preview again.
 3. To release, select `main` in `HetulMistry/Stylenome` and enter exactly `PUBLISH`. The workflow repeats verification. Only the separate publish job receives `packages: write` and uses the repository's `GITHUB_TOKEN` with `https://npm.pkg.github.com`. It publishes the verified archives in order. No npmjs.com token is used.
-4. GitHub defaults new packages to private. Review the repository link and [change visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) for each package and its dependencies before advertising public installs. The workflow leaves visibility to the owner.
+4. Check the package versions and repository links on the [public profile](https://github.com/HetulMistry?tab=packages) while signed out. The workflow leaves [package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) unchanged.
 
 Publication is sequential. If it stops partway, inspect the failed step and rerun the failed publish job with the same artifacts. It skips versions with matching integrity and stops on conflicting contents. For a conflict, bump the affected versions and verify again. For permission errors, check Actions package write access and the linked repository's access to any existing packages.

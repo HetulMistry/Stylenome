@@ -187,14 +187,14 @@
     },
     "packages/design-schema": {
       "name": "@stylenome/design-schema",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "zod": "^4.1.0",
       },
     },
     "packages/dna": {
       "name": "@stylenome/dna",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@stylenome/intelligence": "workspace:*",
         "zod": "^4.1.0",
@@ -206,7 +206,7 @@
     },
     "packages/exporters": {
       "name": "@stylenome/exporters",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@stylenome/design-schema": "workspace:*",
       },
@@ -223,7 +223,7 @@
     },
     "packages/generator": {
       "name": "@stylenome/generator",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@stylenome/design-schema": "workspace:*",
         "@stylenome/intelligence": "workspace:*",
@@ -231,7 +231,7 @@
     },
     "packages/intelligence": {
       "name": "@stylenome/intelligence",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "@stylenome/design-schema": "workspace:*",
       },
@@ -257,7 +257,7 @@
     },
     "packages/motion": {
       "name": "@stylenome/motion",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": {
         "zod": "^4.1.0",
       },
