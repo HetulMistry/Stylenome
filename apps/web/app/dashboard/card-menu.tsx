@@ -24,7 +24,7 @@ import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button } from "../ui/button";
 import { CopyItem, Menu, type MenuHandle } from "../ui/menu";
-import { buildPrompt, running, useRescan } from "./shared";
+import { buildPrompt, running, useDelete, useRescan } from "./shared";
 
 export function useCardMenu() {
   const menu = useRef<MenuHandle>(null);
@@ -69,7 +69,6 @@ function CardMenu({
   onClose: () => void;
 }) {
   const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: ["library"] });
   const update = useMutation({
     mutationFn: ({
       id,
@@ -79,12 +78,9 @@ function CardMenu({
       name?: string;
       saved?: boolean;
     }) => api.updateItem(id, change),
-    onSettled: refresh,
+    onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
   });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.deleteItem(id),
-    onSettled: refresh,
-  });
+  const remove = useDelete();
   const rescan = useRescan();
   const error = update.error ?? remove.error ?? rescan.error;
 

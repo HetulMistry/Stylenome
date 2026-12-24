@@ -1,7 +1,5 @@
 import type { MashupPreview } from "@stylenome/api-client";
-import { Monitor, Moon, Smartphone, Sun } from "lucide-react";
 import { memo, useState } from "react";
-import { Button } from "../ui/button";
 import { ColorSwatch } from "./color-swatch";
 
 const scenes = [
@@ -63,10 +61,16 @@ export const Coast = memo(function Coast({
   );
 });
 
-export function Sample({ data, name }: { data: MashupPreview; name: string }) {
+export function Sample({
+  data,
+  name,
+  dark,
+}: {
+  data: MashupPreview;
+  name: string;
+  dark: boolean;
+}) {
   const [scene, setScene] = useState(0);
-  const [dark, setDark] = useState(false);
-  const [mobile, setMobile] = useState(false);
   const [saved, setSaved] = useState(false);
   const palette =
     dark && data.dark ? { ...data.colors, ...data.dark } : data.colors;
@@ -86,47 +90,12 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
         : "Field notes";
   return (
     <>
-      <div className="mix-row preview-controls">
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label="Full width"
-          title="Full width"
-          aria-pressed={!mobile}
-          onClick={() => setMobile(false)}
-        >
-          <Monitor aria-hidden />
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          aria-label="Phone width"
-          title="Phone width"
-          aria-pressed={mobile}
-          onClick={() => setMobile(true)}
-        >
-          <Smartphone aria-hidden />
-        </Button>
-        {data.dark && (
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label="Dark palette"
-            title={dark ? "Light palette" : "Dark palette"}
-            aria-pressed={dark}
-            onClick={() => setDark(!dark)}
-          >
-            {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
-          </Button>
-        )}
-      </div>
       <div
         className="mix-paper"
         style={{
           background,
           color: text,
           fontFamily: fontStack(data.body),
-          maxWidth: mobile ? 320 : "100%",
           gap,
         }}
       >
@@ -169,10 +138,7 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
               style={{
                 fontFamily: fontStack(data.heading),
                 fontWeight: data.weight,
-                fontSize: Math.min(
-                  60,
-                  Math.max(18, mobile ? data.mobileSize : data.size),
-                ),
+                fontSize: Math.min(60, Math.max(18, data.size)),
                 lineHeight: 1.1,
                 textTransform:
                   data.casing === "upper"
@@ -218,7 +184,7 @@ export function Sample({ data, name }: { data: MashupPreview; name: string }) {
       <div className="mix-spec">
         <dl>
           <dt>Heading</dt>
-          <dd>{data.heading.split(",")[0]}</dd>
+          <dd>{data.heading.split(",")[0]?.replace(/["']/g, "")}</dd>
           <dt>Spacing</dt>
           <dd>{data.gap}px</dd>
           <dt>Motion</dt>

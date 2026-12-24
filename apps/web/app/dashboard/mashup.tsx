@@ -16,6 +16,7 @@ import { Select } from "../ui/select";
 import { Palette } from "./shared";
 import { SourcePicker } from "./mashup-selection";
 import { Sample } from "./mashup-preview";
+import { PagePreview } from "./page-preview";
 
 const aspects = [
   ["color", "Color"],
@@ -81,6 +82,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
   const started = useRef(false);
   const shown = offer && !compare ? offer.draft : draft;
   const [choices, setChoices] = useState<MashupDirection[]>([]);
+  const [notice, setNotice] = useState<string>();
   const ids = items.map((item) => item.id);
   const preview = useQuery({
     queryKey: [
@@ -97,6 +99,21 @@ function Editor({ items }: { items: LibraryItem[] }) {
     gcTime: 30000,
   });
   const data = preview.data && composePreview(preview.data, shown);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [settled, setSettled] = useState(shown);
+  // The page reloads for every change, so wait until a slider rests.
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(shown), 350);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  const page = useQuery({
+    queryKey: ["mashup-page", { ...settled, name: "Mashup" }, theme],
+    queryFn: () => api.mashupPage({ ...settled, name: "Mashup" }, theme),
+    enabled: Boolean(preview.data),
+    placeholderData: (previous) => previous,
+    retry: false,
+    gcTime: 30000,
+  });
   const dragging = useRef<MashupRequest | null>(null);
   function update(next: MashupRequest, explanation = "") {
     revision.current++;
@@ -142,7 +159,10 @@ function Editor({ items }: { items: LibraryItem[] }) {
         prompt: mode === "initial" ? "" : prompt.trim(),
       }),
     onSuccess: (result, { mode, at }) => {
-      if (result.directions) setChoices(result.directions);
+      if (result.directions) {
+        setChoices(result.directions);
+        setNotice(result.notice);
+      }
       if (at !== revision.current) {
         setStale(true);
         return;
@@ -150,14 +170,11 @@ function Editor({ items }: { items: LibraryItem[] }) {
       setStale(false);
       const first = result.directions?.[0] ?? result;
       if (mode === "initial") update(first.draft, first.reason);
-      else if (
-        mode === "suggest" &&
-        result.directions?.every((d) => d.origin === "preset")
-      ) {
-        setOffer(undefined);
-        setCompare(false);
-      } else {
-        setOffer(first);
+      else {
+        const presets =
+          mode === "suggest" &&
+          result.directions?.every((d) => d.origin === "preset");
+        setOffer(presets ? undefined : first);
         setCompare(false);
       }
     },
@@ -185,9 +202,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
             {ai.isPending && ai.variables.mode !== "edit"
               ? "Preparing five directions…"
               : choices.length
-                ? choices.some((c) => c.origin === "preset")
-                  ? "Presets fill in when AI suggestions are unavailable."
-                  : "Select a design to preview it."
+                ? (notice ?? "Select a design to preview it.")
                 : ""}
           </span>
         </div>
@@ -410,7 +425,20 @@ function Editor({ items }: { items: LibraryItem[] }) {
         {preview.error ? (
           <p role="alert">{explain(preview.error)}</p>
         ) : (
-          data && <Sample data={data} name={shown.name} />
+          data && (
+            <>
+              {page.data && (
+                <PagePreview
+                  page={{ srcDoc: page.data.html }}
+                  dark={Boolean(data.dark)}
+                  theme={theme}
+                  setTheme={setTheme}
+                />
+              )}
+              {page.error && <p role="alert">{explain(page.error)}</p>}
+              <Sample data={data} name={shown.name} dark={theme === "dark"} />
+            </>
+          )
         )}
         <div className="mix-row">
           <Button

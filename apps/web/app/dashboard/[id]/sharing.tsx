@@ -35,7 +35,6 @@ function CopyButton({ label, text }: { label: string; text: string }) {
   );
 }
 
-/** The one way to read a design without its owner's login. */
 export function Sharing({ item }: { item: LibraryDetail }) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
