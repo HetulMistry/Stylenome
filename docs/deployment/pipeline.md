@@ -13,6 +13,27 @@ Use http://127.0.0.1:8080/signup through an SSH tunnel on a trusted machine. Run
 
 The first signup claims the installation. Do this before giving anyone else shell access. Back up the auth, artifacts and PostgreSQL volumes together. Preserve file permissions and encrypt backups. Each installation supports one API writer. Tokens expire after seven days, with ten active sessions per account. Signing keys and token hashes live in `operator/sessions.json` on the auth volume. For emergency revocation stop the API, remove only this session file and start the API again. Restoring an old session file can revive a revoked session. Keep accounts.json intact.
 
+## Deploy a tagged alpha on one server
+
+Use this path for a private installation when you want to choose each revision. Leave `DEPLOY_VPS` unset. Bun workspaces and Turborepo organize the source and build. Compose runs the web app, API, worker, PostgreSQL and Nginx on one host. The migration container runs before the API starts. The images build from the repository, so the server needs no GitHub Packages token.
+
+Follow the [VPS setup](vps-private.md) through Docker installation. Install Git and clone `https://github.com/HetulMistry/Stylenome.git` on the server. As the deploy user, create `~/stylenome/.env` as described in step 1 below. From the clone, run the following in Bash. Use a fresh release directory for each tag.
+
+```bash
+set -euo pipefail
+tag=v0.1.0-alpha.1
+git fetch origin "refs/tags/$tag:refs/tags/$tag"
+git show --no-patch "$tag"
+release="$HOME/stylenome/releases/$tag"
+mkdir -p "$HOME/stylenome/releases"
+mkdir "$release"
+git archive "$tag" | tar -xf - -C "$release"
+bash "$release/infrastructure/deploy/release.sh"
+curl -fsS http://127.0.0.1:8080/ready
+```
+
+Connect through the SSH tunnel above, claim the account and run a fixture scan. Check that the report opens and an export downloads. If Chromium fails to start, inspect `docker compose -p stylenome logs worker` and keep sandboxing enabled. Before upgrading, test a restore of the database, auth and artifacts on an isolated host. Monitor free disk space, worker failures and gateway readiness. A single host can go offline during updates or host failure.
+
 ## Enable GitHub Actions delivery
 
 1. Provision a dedicated SSH deployment user with Docker access. Treat this account as privileged. Create `~/stylenome/.env` outside the release directories with mode 600. Set `POSTGRES_PASSWORD` to a unique URL-safe value of at least 24 characters. Preserve any existing database password when migrating. The deployment script validates the password format.
