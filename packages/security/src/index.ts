@@ -4,6 +4,7 @@ import { DomainError } from "@stylenome/errors";
 import type { Destination } from "./egress.js";
 
 export { openEgressProxy } from "./egress.js";
+export { createEgressGateway, openGatewaySession } from "./gateway.js";
 export type { Destination } from "./egress.js";
 
 export function normalizeUrl(input: string): URL {
