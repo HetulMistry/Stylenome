@@ -83,13 +83,30 @@
   font-size: 14px;
   font-weight: 500;
 }
-.shot-pairs img {
-  width: 100%;
+.comparison .shot-frame {
+  display: block;
   height: 320px;
-  object-fit: cover;
-  object-position: top;
+  margin: 0;
+  overflow: auto;
   border: 1px solid var(--color-border);
   border-radius: 8px;
+}
+.shot-frame > span {
+  position: relative;
+  display: block;
+}
+.shot-frame img {
+  display: block;
+  width: 100%;
+}
+.shot-frame i {
+  position: absolute;
+  border: 2px solid #d4380d;
+  outline: 1px solid #fff;
+}
+.comparison > .row,
+.comparison > button {
+  margin-top: 16px;
 }
 @media (max-width: 640px) {
   .comparison thead {
@@ -123,7 +140,7 @@
     content: attr(data-label);
     color: var(--color-muted);
   }
-  .shot-pairs img {
+  .comparison .shot-frame {
     height: 200px;
   }
 }

@@ -9,16 +9,22 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Plug,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Providers } from "../providers";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { Button } from "../ui/button";
+import { lazyPart } from "../ui/lazy";
 import { Wordmark } from "../wordmark";
 import { Dashboard, type Tab } from "./dashboard";
 import { useSession } from "../account";
 import { AccountBar } from "./session";
+
+const DesignDetail = lazyPart(
+  async () => (await import("./[id]/detail")).DesignDetail,
+);
 
 const tabs = [
   ["home", "Home", House],
@@ -27,21 +33,31 @@ const tabs = [
   ["bookmarks", "Bookmarks", Bookmark],
   ["palettes", "Palettes", Palette],
   ["mashup", "Mashup", Layers],
+  ["agents", "Agents", Plug],
 ] as const satisfies readonly [Tab, string, typeof History][];
 
 export default function DashboardPage({
   tab: requested,
+  design,
 }: {
-  tab: string | undefined;
+  tab?: string | undefined;
+  /** Shows the report of this design in place of a tab. */
+  design?: string;
 }) {
   return (
     <Providers>
-      <Workspace requested={requested} />
+      <Workspace requested={requested} design={design} />
     </Providers>
   );
 }
 
-function Workspace({ requested }: { requested: string | undefined }) {
+function Workspace({
+  requested,
+  design,
+}: {
+  requested: string | undefined;
+  design: string | undefined;
+}) {
   const fixture = useSession().data?.fixtureOnly;
   const [route, setRoute] = useState({ requested, search: "" });
   const [tab, title] = tabs.find(([key]) => key === route.requested) ?? tabs[1];
@@ -75,12 +91,15 @@ function Workspace({ requested }: { requested: string | undefined }) {
   }
 
   useEffect(() => {
+    if (design) return;
     window.addEventListener("popstate", showLocation);
     return () => window.removeEventListener("popstate", showLocation);
-  }, []);
+  }, [design]);
 
   function navigate(event: MouseEvent<HTMLDivElement>) {
+    // A report has a document of its own, so its links load normally.
     if (
+      design ||
       event.defaultPrevented ||
       event.button !== 0 ||
       event.metaKey ||
@@ -184,7 +203,9 @@ function Workspace({ requested }: { requested: string | undefined }) {
                 aria-label={label}
                 title={label}
                 aria-current={
-                  (fixture ? "home" : tab) === key ? "page" : undefined
+                  !design && (fixture ? "home" : tab) === key
+                    ? "page"
+                    : undefined
                 }
               >
                 <Icon aria-hidden />
@@ -276,13 +297,19 @@ function Workspace({ requested }: { requested: string | undefined }) {
         className="scan dashboard-content"
         ref={main}
         tabIndex={-1}
-        aria-label={title}
+        aria-label={design ? "Design report" : title}
       >
-        <Dashboard
-          key={tab === "mashup" ? route.search : tab}
-          tab={tab}
-          title={title}
-        />
+        {design ? (
+          <Suspense fallback={<p role="status">Loading the design</p>}>
+            <DesignDetail id={design} />
+          </Suspense>
+        ) : (
+          <Dashboard
+            key={tab === "mashup" ? route.search : tab}
+            tab={tab}
+            title={title}
+          />
+        )}
       </main>
     </div>
   );

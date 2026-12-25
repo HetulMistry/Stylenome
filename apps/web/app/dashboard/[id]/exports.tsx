@@ -1,8 +1,18 @@
-import type { LibraryDetail } from "@stylenome/api-client";
+import type { DesignDownload, LibraryDetail } from "@stylenome/api-client";
 import { Download } from "lucide-react";
 import { api } from "../../../lib/api";
 import { buttonVariants } from "../../ui/button";
+import { ComponentSample } from "./sample";
 import "./exports.css";
+
+const downloads: [DesignDownload, string][] = [
+  ["tokens.json", "DTCG JSON"],
+  ["tokens.css", "CSS variables"],
+  ["figma-tokens.zip", "Figma variables"],
+  ["penpot-tokens.json", "Penpot tokens"],
+  ["storybook.zip", "Storybook stories"],
+  ["brand-kit.zip", "Brand kit ZIP"],
+];
 
 export function DesignExports({ item }: { item: LibraryDetail }) {
   const assets = item.brand?.assets;
@@ -17,18 +27,17 @@ export function DesignExports({ item }: { item: LibraryDetail }) {
         stylesheet.
       </p>
       <div className="row">
-        {(["tokens.json", "tokens.css", "brand-kit.zip"] as const).map(
-          (file, i) =>
-            file === "brand-kit.zip" && item.kind !== "scan" ? null : (
-              <a
-                key={file}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-                href={api.designDownload(item.id, file)}
-              >
-                <Download aria-hidden />
-                {["DTCG JSON", "CSS variables", "Brand kit ZIP"][i]}
-              </a>
-            ),
+        {downloads.map(([file, label]) =>
+          file === "brand-kit.zip" && item.kind !== "scan" ? null : (
+            <a
+              key={file}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              href={api.designDownload(item.id, file)}
+            >
+              <Download aria-hidden />
+              {label}
+            </a>
+          ),
         )}
       </div>
       {assets?.length ? (
@@ -94,87 +103,101 @@ export function ComponentComparison({ item }: { item: LibraryDetail }) {
             ? "Compare computed styles and matching CSS rules. Variants are ranked by frequency within each width. Each width covers the same sample of up to four pages."
             : "Only default styles are available for this design."}
       </p>
-      {kinds.map((kind) => {
-        const groups = views.map((v) =>
-          v.components.find((g) => g.kind === kind),
-        );
-        const states = [
-          ...new Set(
-            groups.flatMap(
-              (g) =>
-                g?.variants.flatMap(
-                  (v) => v.states?.map((s) => s.state) ?? [],
-                ) ?? [],
+      <div className="component-list">
+        {kinds.map((kind) => {
+          const groups = views.map((v) =>
+            v.components.find((g) => g.kind === kind),
+          );
+          const states = [
+            ...new Set(
+              groups.flatMap(
+                (g) =>
+                  g?.variants.flatMap(
+                    (v) => v.states?.map((s) => s.state) ?? [],
+                  ) ?? [],
+              ),
             ),
-          ),
-        ];
-        return (
-          <details key={kind}>
-            <summary>
-              {kind} ·{" "}
-              {views
-                .map(
-                  (v, i) =>
-                    (v.width ? v.width + "px" : "Default") +
-                    " (" +
-                    (groups[i]?.variants.length ?? 0) +
-                    ")",
-                )
-                .join(" · ")}
-            </summary>
-            <div
-              className="variant-grid"
-              style={{
-                gridTemplateColumns:
-                  "repeat(" + views.length + ", minmax(0,1fr))",
-              }}
-            >
-              {views.map(({ width }, i) => (
-                <div key={i}>
-                  <h3>{width ? width + " px" : "Default"}</h3>
-                  {groups[i]?.variants.map((variant, j) => (
-                    <div key={j} className="variant-sample">
-                      <strong>
-                        Variant {j + 1} · {variant.count}×
-                      </strong>
-                      <dl>
-                        {Object.entries(variant.style).map(
-                          ([property, value]) => (
-                            <div key={property}>
-                              <dt>{property}</dt>
-                              <dd>{value}</dd>
-                            </div>
-                          ),
-                        )}
-                      </dl>
-                      {states.map((state) => {
-                        const matches = variant.states?.filter(
-                          (s) => s.state === state,
-                        );
-                        return (
-                          <div key={state}>
-                            <strong>:{state}</strong>
-                            {matches?.length ? (
-                              matches.map((rule, k) => (
-                                <code key={k}>
-                                  {rule.selector}{" "}
-                                  {"{ " + rule.declarations + " }"}
-                                </code>
-                              ))
-                            ) : (
-                              <p>No matching rule</p>
+          ];
+          // The widest view has the most common styles of the site.
+          const variants = groups.find((g) => g?.variants.length)?.variants;
+          return (
+            <article key={kind}>
+              {variants && (
+                <ComponentSample
+                  kind={kind}
+                  variants={variants}
+                  colors={item.colors}
+                  families={item.foundations?.families}
+                />
+              )}
+              <details>
+                <summary>
+                  {kind} ·{" "}
+                  {views
+                    .map(
+                      (v, i) =>
+                        (v.width ? v.width + "px" : "Default") +
+                        " (" +
+                        (groups[i]?.variants.length ?? 0) +
+                        ")",
+                    )
+                    .join(" · ")}
+                </summary>
+                <div
+                  className="variant-grid"
+                  style={{
+                    gridTemplateColumns:
+                      "repeat(" + views.length + ", minmax(0,1fr))",
+                  }}
+                >
+                  {views.map(({ width }, i) => (
+                    <div key={i}>
+                      <h3>{width ? width + " px" : "Default"}</h3>
+                      {groups[i]?.variants.map((variant, j) => (
+                        <div key={j} className="variant-sample">
+                          <strong>
+                            Variant {j + 1} · {variant.count}×
+                          </strong>
+                          <dl>
+                            {Object.entries(variant.style).map(
+                              ([property, value]) => (
+                                <div key={property}>
+                                  <dt>{property}</dt>
+                                  <dd>{value}</dd>
+                                </div>
+                              ),
                             )}
-                          </div>
-                        );
-                      })}
+                          </dl>
+                          {states.map((state) => {
+                            const matches = variant.states?.filter(
+                              (s) => s.state === state,
+                            );
+                            return (
+                              <div key={state}>
+                                <strong>:{state}</strong>
+                                {matches?.length ? (
+                                  matches.map((rule, k) => (
+                                    <code key={k}>
+                                      {rule.selector}{" "}
+                                      {"{ " + rule.declarations + " }"}
+                                    </code>
+                                  ))
+                                ) : (
+                                  <p>No matching rule</p>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )) ?? <p>Not observed</p>}
                     </div>
-                  )) ?? <p>Not observed</p>}
+                  ))}
                 </div>
-              ))}
-            </div>
-          </details>
-        );
-      })}
+              </details>
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }

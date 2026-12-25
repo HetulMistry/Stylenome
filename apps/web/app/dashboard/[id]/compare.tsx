@@ -25,14 +25,13 @@ export function Comparison({ item }: { item: LibraryDetail }) {
         Number(site(a.url) === site(item.url)),
     );
   const options = [
-    ...(item.previousAt
-      ? [
-          {
-            value: "previous",
-            label: `Before the last rescan, ${date.format(new Date(item.previousAt))}`,
-          },
-        ]
-      : []),
+    ...(
+      item.versions ??
+      (item.previousAt ? [{ id: "previous", capturedAt: item.previousAt }] : [])
+    ).map(({ id, capturedAt }) => ({
+      value: id,
+      label: `${id === "previous" ? "Before the last rescan" : "Earlier version"}, ${date.format(new Date(capturedAt))}`,
+    })),
     ...others.map(({ id, name, createdAt }) => ({
       value: id,
       label: `${name}, ${date.format(new Date(createdAt))}`,
@@ -81,7 +80,7 @@ export function Comparison({ item }: { item: LibraryDetail }) {
 
 function Report({ report }: { report: DesignComparison }) {
   const [all, setAll] = useState(false);
-  const { before, after, changes, unchanged, notes } = report;
+  const { before, after, changes, unchanged, notes, visual } = report;
   const drift = changes.filter((change) => change.drift);
   const minor = changes.length - drift.length;
   const shown = all ? changes : drift;
@@ -90,8 +89,13 @@ function Report({ report }: { report: DesignComparison }) {
     const earlier = before.screenshots.find(
       ({ path, width }) => path === shot.path && width === shot.width,
     );
-    return earlier ? [{ earlier, shot }] : [];
+    const change = visual?.find(
+      ({ path, width }) => path === shot.path && width === shot.width,
+    );
+    return earlier ? [{ earlier, shot, change }] : [];
   });
+  shots.sort((a, b) => (b.change?.changed ?? 0) - (a.change?.changed ?? 0));
+  const different = shots.filter(({ change }) => change?.changed).length;
   const captured = (scan: DesignComparison["before"]) =>
     date.format(new Date(scan.capturedAt));
 
@@ -146,23 +150,49 @@ function Report({ report }: { report: DesignComparison }) {
           <summary>
             Compare {shots.length}{" "}
             {shots.length === 1 ? "screenshot" : "screenshots"}
+            {Boolean(visual?.length) &&
+              `, ${different} ${different === 1 ? "looks" : "look"} different`}
           </summary>
           <ul className="shot-pairs">
-            {shots.map(({ earlier, shot }) => (
+            {shots.map(({ earlier, shot, change }) => (
               <li key={shot.url}>
                 <h3>
                   {shot.path} at {shot.width}px
+                  {change && (
+                    <small>
+                      {change.changed
+                        ? `${Math.max(0.1, 100 * change.changed).toFixed(1)}% of the page looks different`
+                        : "No visible change"}
+                    </small>
+                  )}
                 </h3>
                 {[
                   { label: "Before", url: earlier.url },
                   { label: "After", url: shot.url },
                 ].map(({ label, url }) => (
                   <a key={label} href={url} target="_blank" rel="noreferrer">
-                    <img
-                      src={url}
-                      alt={`${label}: ${shot.path} at ${shot.width} pixels wide`}
-                      loading="lazy"
-                    />
+                    <span className="shot-frame">
+                      <span>
+                        <img
+                          src={url}
+                          alt={`${label}: ${shot.path} at ${shot.width} pixels wide`}
+                          loading="lazy"
+                        />
+                        {label === "After" &&
+                          change?.regions.map((region, i) => (
+                            <i
+                              key={i}
+                              aria-hidden="true"
+                              style={{
+                                left: `${100 * region.left}%`,
+                                top: `${100 * region.top}%`,
+                                width: `${100 * region.width}%`,
+                                height: `${100 * region.height}%`,
+                              }}
+                            />
+                          ))}
+                      </span>
+                    </span>
                     <small>{label}</small>
                   </a>
                 ))}
