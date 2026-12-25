@@ -26,7 +26,7 @@
     },
     "apps/api": {
       "name": "@stylenome/api",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@fastify/cors": "^11.0.0",
         "@fastify/rate-limit": "^10.3.0",
@@ -54,7 +54,7 @@
     },
     "apps/cli": {
       "name": "@stylenome/cli",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "bin": {
         "stylenome": "./dist/index.js",
       },
@@ -65,7 +65,7 @@
     },
     "apps/scanner": {
       "name": "@stylenome/scanner",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/core": "workspace:*",
         "@stylenome/errors": "workspace:*",
@@ -76,7 +76,7 @@
     },
     "apps/web": {
       "name": "@stylenome/web",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@astrojs/node": "^11.2.1",
         "@astrojs/react": "^7.1.10",
@@ -104,7 +104,7 @@
     },
     "apps/worker": {
       "name": "@stylenome/worker",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/config": "workspace:*",
         "@stylenome/contracts": "workspace:*",
@@ -118,7 +118,7 @@
     },
     "packages/ai": {
       "name": "@stylenome/ai",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@openrouter/sdk": "1.5.276",
         "@stylenome/dna": "workspace:*",
@@ -135,7 +135,7 @@
     },
     "packages/browser": {
       "name": "@stylenome/browser",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/contracts": "workspace:*",
         "@stylenome/crawler": "workspace:*",
@@ -145,7 +145,7 @@
     },
     "packages/config": {
       "name": "@stylenome/config",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "zod": "^4.1.0",
       },
@@ -159,7 +159,7 @@
     },
     "packages/core": {
       "name": "@stylenome/core",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/browser": "workspace:*",
         "@stylenome/contracts": "workspace:*",
@@ -177,7 +177,7 @@
     },
     "packages/crawler": {
       "name": "@stylenome/crawler",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/contracts": "workspace:*",
         "@stylenome/errors": "workspace:*",
@@ -187,7 +187,7 @@
     },
     "packages/database": {
       "name": "@stylenome/database",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/contracts": "workspace:*",
         "@stylenome/design-schema": "workspace:*",
@@ -208,7 +208,7 @@
     },
     "packages/dna": {
       "name": "@stylenome/dna",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "@stylenome/intelligence": "workspace:*",
         "zod": "^4.1.0",
@@ -216,7 +216,7 @@
     },
     "packages/errors": {
       "name": "@stylenome/errors",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
     },
     "packages/exporters": {
       "name": "@stylenome/exporters",
@@ -227,7 +227,7 @@
     },
     "packages/extractor": {
       "name": "@stylenome/extractor",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/contracts": "workspace:*",
         "@stylenome/crawler": "workspace:*",
@@ -252,14 +252,14 @@
     },
     "packages/logger": {
       "name": "@stylenome/logger",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "pino": "^10.0.0",
       },
     },
     "packages/mcp": {
       "name": "@stylenome/mcp",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@modelcontextprotocol/server": "^2.5.0",
         "@stylenome/ai": "workspace:*",
@@ -271,14 +271,14 @@
     },
     "packages/motion": {
       "name": "@stylenome/motion",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": {
         "zod": "^4.1.0",
       },
     },
     "packages/queue": {
       "name": "@stylenome/queue",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/contracts": "workspace:*",
         "pg-boss": "^12.0.0",
@@ -286,7 +286,7 @@
     },
     "packages/security": {
       "name": "@stylenome/security",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/errors": "workspace:*",
         "ipaddr.js": "^2.2.0",
@@ -294,18 +294,18 @@
     },
     "packages/storage": {
       "name": "@stylenome/storage",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
       "dependencies": {
         "@stylenome/utils": "workspace:*",
       },
     },
     "packages/ui": {
       "name": "@stylenome/ui",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
     },
     "packages/utils": {
       "name": "@stylenome/utils",
-      "version": "0.1.0",
+      "version": "0.1.0-alpha.2",
     },
   },
   "trustedDependencies": [

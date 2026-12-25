@@ -3,7 +3,8 @@ import { maxSitePages } from "./limits.js";
 
 export * from "./limits.js";
 
-export const version = "0.1.0";
+/** The application version, as in the root package.json. */
+export const version = "0.1.0-alpha.2";
 export const apiVersion = "v1";
 export const fixtureUrl = "https://stylenome.test/";
 export const viewport = { width: 1280, height: 800 } as const;
