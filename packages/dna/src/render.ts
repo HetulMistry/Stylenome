@@ -3,18 +3,15 @@ import { principles } from "./principles.js";
 import { visibleShadow } from "./analyze.js";
 import { splitCss } from "./css.js";
 import { cssTokens } from "./tokens.js";
-import type { Brief, SiteDna, Theme, TypeStep } from "./model.js";
-
-const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
-const table = (head: string[], rows: (string | number)[][]) =>
-  [
-    `| ${head.join(" | ")} |`,
-    `| ${head.map(() => "---").join(" | ")} |`,
-    ...rows.map((row) => `| ${row.join(" | ")} |`),
-  ].join("\n");
-
-const oneLine = (value: string) =>
-  value.replace(/[\x00-\x1f<>\x60|\u2028\u2029]/g, " ");
+import {
+  auditReport,
+  layoutReport,
+  list,
+  oneLine,
+  scaleTable,
+  table,
+} from "./reports.js";
+import type { Brief, SiteDna, Theme } from "./model.js";
 
 /**
  * One entry per theme, however many pages it was seen on, with the palette and
@@ -158,19 +155,6 @@ function experienceReport({ experience }: SiteDna) {
     .join("\n\n");
 }
 
-const scaleTable = (steps: TypeStep[]) =>
-  table(
-    ["Role", "Size", "Line height", "Weight", "Tracking", "Case"],
-    steps.map((s) => [
-      s.role,
-      `${s.size}px`,
-      s.lineHeight ?? "normal",
-      s.weight,
-      s.letterSpacing,
-      s.transform === "none" ? "as written" : s.transform,
-    ]),
-  );
-
 /**
  * The design file handed to a coding agent. Text taken from the scanned site is
  * sanitised on capture and labelled here as sample data.
@@ -294,6 +278,7 @@ _Measured evidence — ${evidence.join(" / ")}_`,
           : "",
       ].filter(Boolean),
     )}`,
+    layoutReport(dna),
     `## Shape and depth\n\n${list(
       [
         `Controls ${shape.pill ? "are pill shaped" : `use a ${shape.controlRadius}px radius`}, cards use ${shape.cardRadius}px.`,
@@ -407,6 +392,7 @@ _Measured evidence — ${evidence.join(" / ")}_`,
           : "Use header, nav, main and footer landmarks.",
       ].filter(Boolean),
     )}`,
+    auditReport(dna),
     dna.pages.length
       ? `## Page patterns\n\n${dna.pages.map((p) => `- \`${p.path}\`: ${p.sections.join(" → ") || "single view"}`).join("\n")}`
       : "",

@@ -199,6 +199,87 @@ function evidence(dna: SiteDna, token: Token): TokenEvidence {
   };
 }
 
+export interface VisualChange {
+  path: string;
+  width: number;
+  /** The share of the picture that looks different, from 0 to 1. */
+  changed: number;
+  /** Where, as shares of the width and height of the later picture. */
+  regions: { left: number; top: number; width: number; height: number }[];
+}
+
+// JPEG noise and font smoothing stay below this, out of 255.
+const blockTolerance = 8;
+const maxRegions = 12;
+
+/**
+ * Compares the screenshots both scans took of the same page and width.
+ * shortcut: blocks are compared in place, so content that moved down counts as
+ * changed. Align the rows first if long pages report too much.
+ */
+export function compareScreens(before: SiteDna, after: SiteDna) {
+  return after.screenshots.flatMap((shot): VisualChange[] => {
+    const earlier = before.screenshots.find(
+      ({ path, width }) => path === shot.path && width === shot.width,
+    );
+    const { blocks } = shot;
+    const old = earlier?.blocks;
+    if (!blocks || !old || blocks.columns !== old.columns) return [];
+    const { columns } = blocks;
+    const count = (colors: string) => colors.length / 6;
+    const rows = Math.ceil(count(blocks.colors) / columns);
+    const total = Math.max(count(blocks.colors), count(old.colors));
+    const differs = (at: number) => {
+      const [a, b] = [old, blocks].map(({ colors }) =>
+        colors.slice(at * 6, at * 6 + 6),
+      ) as [string, string];
+      return (
+        a.length !== b.length ||
+        [0, 2, 4].some(
+          (i) =>
+            Math.abs(
+              parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16),
+            ) > blockTolerance,
+        )
+      );
+    };
+    let changed = 0;
+    const bands: {
+      top: number;
+      bottom: number;
+      left: number;
+      right: number;
+    }[] = [];
+    for (let at = 0; at < total; at++) {
+      if (!differs(at)) continue;
+      changed++;
+      const row = Math.floor(at / columns);
+      const column = at % columns;
+      // The later picture can be shorter. What it lost has no place in it.
+      if (row >= rows) continue;
+      const band = bands.at(-1);
+      if (band && row - band.bottom <= 1) {
+        band.bottom = row;
+        band.left = Math.min(band.left, column);
+        band.right = Math.max(band.right, column);
+      } else bands.push({ top: row, bottom: row, left: column, right: column });
+    }
+    return [
+      {
+        path: shot.path,
+        width: shot.width,
+        changed: total ? changed / total : 0,
+        regions: bands.slice(0, maxRegions).map((band) => ({
+          left: band.left / columns,
+          top: band.top / rows,
+          width: (band.right - band.left + 1) / columns,
+          height: (band.bottom - band.top + 1) / rows,
+        })),
+      },
+    ];
+  });
+}
+
 /**
  * Lists every token that differs between two scans, with what each scan saw.
  * The same two designs always give the same result.
@@ -265,5 +346,10 @@ export function compareDna(before: SiteDna, after: SiteDna) {
     );
   if (Boolean(before.construction) !== Boolean(after.construction))
     notes.push("Only one of these scans was organized with an AI model.");
-  return { changes, unchanged, notes };
+  const visual = compareScreens(before, after);
+  if (after.screenshots.length && !visual.length)
+    notes.push(
+      "The screenshots were not compared, because these scans have no measured screenshots of the same pages.",
+    );
+  return { changes, unchanged, visual, notes };
 }

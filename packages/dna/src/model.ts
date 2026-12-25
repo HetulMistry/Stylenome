@@ -140,6 +140,89 @@ const accessibilitySchema = z.object({
   imagesMissingAlt: z.number(),
   images: z.number(),
   landmarks: z.array(z.string()),
+  /** The evidence per page. Older scans only have the totals above. */
+  audit: z
+    .object({
+      version: z.literal(1),
+      checkedPages: z.number(),
+      pagesWithProblems: z.number(),
+      pages: z.array(
+        z.object({
+          path: z.string(),
+          contrast: z.object({
+            checked: z.number(),
+            /** Text over pictures, whose contrast has no single value. */
+            unmeasured: z.number(),
+            failed: z.number(),
+            failures: z.array(
+              z.object({
+                selector: z.string(),
+                text: z.string(),
+                background: z.string(),
+                ratio: z.number(),
+                required: z.number(),
+                fontSize: z.number(),
+                fontWeight: z.number(),
+                count: z.number(),
+              }),
+            ),
+          }),
+          focus: z
+            .object({
+              stops: z.number(),
+              visible: z.number(),
+              samples: z.array(
+                z.object({ selector: z.string(), indicator: z.string() }),
+              ),
+              missing: z.array(z.string()),
+            })
+            .nullable(),
+          images: z.number(),
+          imagesMissingAlt: z.number(),
+          unnamedButtons: z.number(),
+          landmarks: z.array(z.string()),
+        }),
+      ),
+    })
+    .optional(),
+});
+const layoutSchema = z.object({
+  version: z.literal(1),
+  /** The window the positions were measured in. */
+  width: z.number(),
+  pages: z.number(),
+  grids: z.array(
+    z.object({
+      columns: z.number(),
+      gap: z.number(),
+      rowGap: z.number(),
+      even: z.boolean(),
+      width: z.number(),
+      count: z.number(),
+      pages: z.number(),
+    }),
+  ),
+  /** The space between one kind of block and the next, by how common it is. */
+  pairs: z.array(
+    z.object({
+      from: z.string(),
+      to: z.string(),
+      gap: z.number(),
+      count: z.number(),
+      share: z.number(),
+      pages: z.number(),
+    }),
+  ),
+  edges: z.array(
+    z.object({
+      x: z.number(),
+      count: z.number(),
+      share: z.number(),
+      pages: z.number(),
+    }),
+  ),
+  /** Typical space inside a group of text, and between groups. */
+  proximity: z.object({ within: z.number(), between: z.number() }).nullable(),
 });
 
 const themeSchema = z.object({
@@ -247,6 +330,15 @@ export const experienceSchema = z.object({
       camera: z.array(z.string()),
       materials: z.array(z.string()),
       replay: z.boolean(),
+      preview: z.boolean().optional(),
+      interactions: z
+        .array(
+          z.object({
+            input: z.enum(["time", "scroll", "pointer", "drag"]),
+            status: z.enum(["replays", "differs", "unsure", "still"]),
+          }),
+        )
+        .optional(),
     })
     .nullable(),
   libraries: z.array(z.string()),
@@ -294,6 +386,7 @@ const storedDnaSchema = z.object({
   color: colorSectionSchema,
   typography: typographySchema,
   spacing: spacingSchema,
+  layout: layoutSchema.optional(),
   shape: shapeSchema,
   components: componentSectionSchema,
   motion: motionSchema,
@@ -323,6 +416,13 @@ const storedDnaSchema = z.object({
       width: z.number(),
       /** The same page in parts, from the top, when it is a tall one. */
       tiles: z.array(z.string()).optional(),
+      /** The average color of every block of the picture, row by row. */
+      blocks: z
+        .object({
+          columns: z.number().int().min(1).max(64),
+          colors: z.string().regex(/^([\da-f]{6})*$/),
+        })
+        .optional(),
     }),
   ),
   brand: z.object({ assets: z.array(brandAssetSchema).max(40) }).optional(),

@@ -2,9 +2,10 @@
 
 export function parseRobots(text: string) {
   const sitemaps: string[] = [];
-  const disallow: string[] = [];
-  const allow: string[] = [];
-  let applies = false;
+  const everyone = { disallow: [] as string[], allow: [] as string[] };
+  const ours = { disallow: [] as string[], allow: [] as string[] };
+  let named = false;
+  let groups: (typeof ours)[] = [];
   let grouping = false;
   for (const line of text.slice(0, 200_000).split("\n")) {
     const match = /^\s*([a-z-]+)\s*:\s*([^#]*)/i.exec(line);
@@ -14,16 +15,20 @@ export function parseRobots(text: string) {
     if (key === "sitemap") sitemaps.push(value);
     else if (key === "user-agent") {
       // Consecutive user-agent lines share one group of rules.
-      if (!grouping) applies = false;
+      if (!grouping) groups = [];
       grouping = true;
-      if (value === "*" || /stylenome/i.test(value)) applies = true;
-    } else {
+      if (value === "*") groups.push(everyone);
+      else if (/stylenome/i.test(value)) {
+        named = true;
+        groups.push(ours);
+      }
+    } else if (key === "disallow" || key === "allow") {
       grouping = false;
-      if (applies && value && key === "disallow") disallow.push(value);
-      if (applies && value && key === "allow") allow.push(value);
+      if (value) for (const group of groups) group[key].push(value);
     }
   }
-  return { sitemaps: sitemaps.slice(0, 10), disallow, allow };
+  // A group that names the crawler replaces the rules for everyone (RFC 9309).
+  return { sitemaps: sitemaps.slice(0, 10), ...(named ? ours : everyone) };
 }
 
 export function allowedByRobots(
