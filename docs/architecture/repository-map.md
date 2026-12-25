@@ -14,4 +14,6 @@ The optional Rust median kernel lives in `packages/dna/wasm`. Deployment uses `i
 
 `packages/dna/src/decisions.ts` derives guidance from sampled pages and measured styles. The JSON schema and Markdown renderer preserve the evidence alongside each recommendation.
 
+`packages/dna` also holds the audits and layout relationships (`audit.ts`), exports for design tools (`design-tools.ts`), guidelines and developer documentation (`handbooks.ts`) and the comparison of two scans (`compare.ts`). Schedules and earlier results are kept by `apps/api/src/library.ts`.
+
 [Advanced interactive capture](../../ROADMAP.md#advanced-interactive-capture) spans browser capture (`packages/core/src/stage.ts`), recording and replay (`packages/motion/src/stage*.ts`) and DNA evidence (`packages/core/src/experience.ts`). WebGL2 scenes on the first page are recorded. The linked section lists what is not.

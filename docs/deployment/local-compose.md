@@ -4,6 +4,6 @@ The Compose stack uses Bun, Node.js, PostgreSQL, MongoDB, Redis and filesystem v
 
 To run local mode with your own `./data` in containers, use `bun run stack:up` instead, as described in the [README](../../README.md#everything-in-docker-on-this-computer).
 
-Chromium requires a sandbox-capable host. The scanner uses the [seccomp profile](../../infrastructure/docker/chromium-seccomp.json) that Playwright publishes for this. If the worker reports sandbox errors when it scans the fixture, set the same profile on it in a Compose override. The same host sandbox requirements apply to Linux development and CI.
+Chromium requires a sandbox-capable host. The scanner and the worker use the [seccomp profile](../../infrastructure/docker/chromium-seccomp.json) that Playwright publishes for this. The same host sandbox requirements apply to Linux development and CI.
 
 Register the single operator on the private signup page. Public websites are read by the [isolated scanner](isolation.md). See [private releases](pipeline.md) for Nginx and CI deployment, and [Caddy](caddy.md) for a public domain.

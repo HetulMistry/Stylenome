@@ -20,6 +20,8 @@ Copy the MCP link into this command, or use the one on the design page:
 claude mcp add --transport http stylenome http://127.0.0.1:4000/api/v1/share/<token>/mcp
 ```
 
+The **Agents** page has the same setup for Cursor, VS Code and Codex, and shows how often each design was read.
+
 Other clients on the same computer that support Streamable HTTP can use the same link. A hosted assistant cannot open it, because the API listens on `127.0.0.1` only. Attach the downloaded `DESIGN.md` there instead.
 
 ## What the agent can ask for

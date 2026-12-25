@@ -6,22 +6,26 @@ In local mode (`bun run dev:local`), authenticated projects belong to the accoun
 
 Local mode also serves these routes. All but the share links need a session, a design answers only to its owner, and every `POST` except the MCP route needs the web origin.
 
-| Route                                                  | Purpose                                                                                   |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `POST /api/v1/library/scans`                           | Scan a website: `{"url":"https://example.com","maxPages":12,"motion":true}`               |
-| `GET /api/v1/library`, `GET /api/v1/library/<id>`      | Scan history and one design                                                               |
-| `POST /api/v1/library/<id>`, `<id>/delete`             | Rename, save or delete                                                                    |
-| `POST /api/v1/library/<id>/rescan`                     | Scan the website again; the id and design links stay                                      |
-| `POST /api/v1/library/<id>/brief`                      | Have the AI write or rewrite the design brief (needs a configured model)                  |
-| `POST /api/v1/library/mashups`                         | Combine finished designs                                                                  |
-| `POST /api/v1/library/<id>/share`, `<id>/share/revoke` | Create or get the share link, and revoke it                                               |
-| `GET /api/v1/library/<id>/compare?with=<id>`           | Compare with an earlier scan, or with `previous`                                          |
-| `GET /api/v1/dna/<id>/DESIGN.md`                       | Design file for its owner, also `CLAUDE.md`, `AGENTS.md`, `CONTENT.md` and `shots/<file>` |
-| `POST /api/v1/library/mashups/page`                    | A sample page of a mix, as `{"html":"..."}`; `?theme=light` or `dark`                     |
-| `GET /api/v1/dna/<id>/preview.html`                    | A sample page in the design; `?theme=light` or `dark`                                     |
-| `GET /api/v1/dna/<id>/motion/replay.html`              | Rebuilt motion; also `motion.css`, `.js`, `.json`, `MOTION.md`, `scene.html`, `SCENE.md`  |
-| `GET /api/v1/share/<token>/DESIGN.md`                  | The same files through a share link, without a session                                    |
-| `POST /api/v1/share/<token>/mcp`                       | MCP server of a shared design (streamable HTTP, no sessions)                              |
+| Route                                                  | Purpose                                                                                                   |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `POST /api/v1/library/scans`                           | Scan a website: `{"url":"https://example.com","maxPages":12,"motion":true}`                               |
+| `GET /api/v1/library`, `GET /api/v1/library/<id>`      | Scan history and one design                                                                               |
+| `POST /api/v1/library/<id>`, `<id>/delete`             | Rename, save or delete                                                                                    |
+| `POST /api/v1/library/<id>/rescan`                     | Scan the website again; the id and design links stay                                                      |
+| `POST /api/v1/library/<id>/schedule`                   | Repeat the scan: `{"every":"day"}`, `week` or `month`, and `null` to stop                                 |
+| `POST /api/v1/library/<id>/brief`                      | Have the AI write or rewrite the design brief (needs a configured model)                                  |
+| `POST /api/v1/library/mashups`                         | Combine finished designs                                                                                  |
+| `POST /api/v1/library/<id>/share`, `<id>/share/revoke` | Create or get the share link, and revoke it                                                               |
+| `GET /api/v1/library/<id>/compare?with=<id>`           | Compare with another design, or with an earlier version of this one                                       |
+| `GET /api/v1/dna/<id>/DESIGN.md`                       | Design file for its owner, also `CLAUDE.md`, `AGENTS.md`, `CONTENT.md` and `shots/<file>`                 |
+| `GET /api/v1/library/<id>/<file>`                      | `tokens.json`, `tokens.css`, `figma-tokens.zip`, `penpot-tokens.json`, `storybook.zip` or `brand-kit.zip` |
+| `GET /api/v1/dna/<id>/GUIDELINES.md`                   | Brand guidelines, and `DEVELOPER.md` for developers. Also under a share link                              |
+| `GET /api/v1/dna/<id>/<version>/shots/<file>`          | A screenshot of an earlier version                                                                        |
+| `POST /api/v1/library/mashups/page`                    | A sample page of a mix, as `{"html":"..."}`; `?theme=light` or `dark`                                     |
+| `GET /api/v1/dna/<id>/preview.html`                    | A sample page in the design; `?theme=light` or `dark`                                                     |
+| `GET /api/v1/dna/<id>/motion/replay.html`              | Rebuilt motion; also `motion.css`, `.js`, `.json`, `MOTION.md`, `scene.html`, `SCENE.md`                  |
+| `GET /api/v1/share/<token>/DESIGN.md`                  | The same files through a share link, without a session                                                    |
+| `POST /api/v1/share/<token>/mcp`                       | MCP server of a shared design (streamable HTTP, no sessions)                                              |
 
 `STYLENOME_PUBLIC_URL` changes the address written into design links.
 
@@ -31,11 +35,17 @@ Local mode also serves these routes. All but the share links need a session, a d
 
 ## Comparing scans
 
-`GET /api/v1/library/<id>/compare?with=<id|previous>` compares a scan with another one of the same account, or with the result its last rescan replaced. The response has `version: 1`, the two scans as `before` and `after`, `changes`, the number of `unchanged` tokens and `notes` on what makes the scans less comparable. Each change has `group`, `token`, `kind` (`changed`, `added` or `removed`), `before`, `after`, `drift`, `difference` and `evidence` for both sides. The schema is `comparisonSchema` in `@stylenome/contracts`.
+`GET /api/v1/library/<id>/compare?with=<id|version>` compares a scan with another one of the same account, or with one of its own earlier versions. `versions` in the library response lists their ids, newest first. `previous` always means the result that the last rescan replaced. The response has `version: 1`, the two scans as `before` and `after`, `changes`, the number of `unchanged` tokens and `notes` on what makes the scans less comparable. Each change has `group`, `token`, `kind` (`changed`, `added` or `removed`), `before`, `after`, `drift`, `difference` and `evidence` for both sides. `visual` lists the screenshots that both scans have, with the share of the page that `changed` and up to twelve `regions` as fractions of the page. It compares blocks of color at the same position, so content that moved down counts as changed. It is missing when a scan was made before this was measured. The schema is `comparisonSchema` in `@stylenome/contracts`.
+
+## Scheduled scans
+
+A schedule runs while the API runs, and a scan that came due meanwhile starts soon after it is back. It keeps the design brief and never starts an AI model. `schedule` in the library response is `{"every","nextAt"}` or `null`, and `changes` counts the drifted tokens and changed screenshots of the latest rescan. The current result and up to nine earlier ones are kept, with their screenshots, so plan disk space for frequent scans of large sites.
 
 ## MCP access
 
 `/api/v1/share/<token>/mcp` needs no session: the random token is the permission. It is stateless streamable HTTP. A request is refused with `403` when its `Origin` is not the web origin (`INVALID_ORIGIN`) or its `Host` is not the loopback address or the host of `STYLENOME_PUBLIC_URL` (`INVALID_HOST`). The route allows 600 requests a minute per client. `ask_design` and `plan_screen` need a configured model, run two at a time at most, and share a limit of 20 calls a minute; beyond it they return an error result.
+
+The API counts uses of a share link by UTC day and tool name, plus reads of `DESIGN.md` and its copies under the share address. It keeps the 30 latest days with uses in the design record, and stores no address, client name, argument or prompt. In library responses, `usage` is `{"lastAt","days"}` or `null`, `stats` holds the counts of the finished scan or `null`, and `rescannedAt` is a time or `null`. Counts are saved a few seconds after a use and on shutdown, so a crash can lose the latest ones.
 
 ## Accounts
 

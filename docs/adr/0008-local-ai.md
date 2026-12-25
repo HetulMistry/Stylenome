@@ -8,14 +8,18 @@ AI is off until `STYLENOME_AI_PROVIDER` names one. Everything deterministic work
 
 | Provider            | Where prompts go                                                                                                | Notes                                                                                                                        |
 | ------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `ollama`            | This computer                                                                                                   | Needs `STYLENOME_AI_MODEL`. Run `ollama pull <model>` first.                                                                 |
+| `ollama`            | This computer                                                                                                   | Needs `STYLENOME_AI_MODEL`. Run `ollama pull <model>` first. In Compose, also set `STYLENOME_AI_BASE_URL`.                   |
 | `openrouter`        | OpenRouter, and the free model's provider                                                                       | Free models only: `openrouter/free` or an id ending in `:free`.                                                              |
 | `omniroute`         | [OmniRoute](https://github.com/cheaper-inference/OmniRoute) on this computer, then the services connected to it | Uses `http://127.0.0.1:20128/v1` and the model `auto` unless `STYLENOME_AI_BASE_URL` and `STYLENOME_AI_MODEL` say otherwise. |
 | `gemini`            | Google, with your own key                                                                                       | Uses `gemini-flash-latest` unless `STYLENOME_AI_MODEL` names another.                                                        |
 | `anthropic`         | Anthropic, with your own key                                                                                    | Uses `claude-opus-5-6` unless `STYLENOME_AI_MODEL` names another. Paid.                                                      |
 | `openai-compatible` | The server named by `STYLENOME_AI_BASE_URL`                                                                     | Any server with the chat completions format.                                                                                 |
 
-OpenRouter is called through its official TypeScript SDK (`@openrouter/sdk`). The other providers share one small client for the chat completions format. `gemini` and `anthropic` use the compatible addresses of those services. Their models think before they answer, so requests to them carry no temperature and allow at least 16,000 output tokens. Both clients have the same time limit, refuse redirects and never put a key in an error.
+OpenRouter is called through its official TypeScript SDK (`@openrouter/sdk`). The other providers share one small client for the chat completions format. `gemini` and `anthropic` use the compatible addresses of those services. Their models think before they answer, so requests to them carry no temperature and allow at least 16,000 output tokens. Both clients have the same time limit, refuse redirects and never put a key in an error. A rejected key or a missing model ends the brief at once with that message, because asking again cannot help.
+
+In Compose, `STYLENOME_OMNIROUTE_URL` names the bundled gateway. It is apart from `STYLENOME_AI_BASE_URL`, so the prompts of another provider never go there.
+
+The Ollama path is tested against a stand-in server that speaks its format, and against Ollama itself without the model installed. Choosing a local model and measuring its answers is [future work](../../ROADMAP.md).
 
 ## Uses
 

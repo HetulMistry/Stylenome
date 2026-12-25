@@ -21,7 +21,7 @@ Use Conventional Commits (see the [committing guide](docs/committing.md) for com
 
 Use annotated Git tags on the exact tested commit. Keep application and package versions independent.
 
-- **Application** — Use `v<version>`, starting with `v0.1.0-alpha.1`. Increment the prerelease number for each alpha, then use `v0.1.0-beta.1` for the first beta and `v0.1.0` for the stable release. Tag only an approved application release after CI passes.
+- **Application** — Use `v<version>`, starting with `v0.1.0-alpha.1`. Increment the prerelease number for each alpha, then use `v0.1.0-beta.1` for the first beta and `v0.1.0` for the stable release. Tag only an approved application release after CI passes. The root manifest, `apps/*`, the workspaces that are never published, `version` in `packages/contracts` and the MCP server all carry this version, without the `v`.
 - **Libraries** — After [GitHub Packages publication](docs/github-packages.md#manual-release), tag each newly published version as `stylenome-<name>@<version>` on the workflow's head SHA. For example, `stylenome-dna@0.1.0` identifies the source for `@hetulmistry/stylenome-dna@0.1.0`. Skip previews, unpublished version bumps and versions already released.
 
 Push only the intended tag refs. Never move a published tag. A tag records a release. [VPS deployment](docs/deployment/pipeline.md) and package publication have separate triggers.

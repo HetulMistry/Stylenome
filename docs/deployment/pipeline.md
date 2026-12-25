@@ -96,6 +96,10 @@ Connect through the SSH tunnel above, claim the account and run a fixture scan. 
 
 The release script runs the gateway checks before switching `current`. If startup, a probe or the symlink update fails, it attempts to reactivate the previous release and reports failure even if recovery succeeds. The first installation has no fallback. Inspect the failing release's Compose logs before retrying. Releases predating the gateway script, including `v0.1.0-alpha.1`, use their original checks.
 
+### Upgrade from 0.1.0-alpha.1
+
+The migration only adds tables. Accounts, projects, scans and their files stay. Sessions do not carry over, so sign in again after the upgrade. This was checked on a disposable stack in December 2026: an alpha.1 installation with an account and a scan was upgraded, rolled back to alpha.1 on the migrated database, and upgraded again. The account and the scan opened each time. Designs made after the upgrade are invisible to alpha.1.
+
 Run `bash tests/deployment/release.sh` from the repository root on Linux to exercise promotion and rollback with simulated Docker and HTTP responses in a temporary home. CI also runs the probes against the live test stack.
 
 ## Delivery and operations plan

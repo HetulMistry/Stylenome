@@ -111,11 +111,17 @@ After signing in, [Home](http://127.0.0.1:3000/app) shows your first steps and r
   <img alt="A magnifying glass separates a website into a fan of color swatches" src="docs/assets/extract-light.svg" width="100%" />
 </picture>
 
+Download the design as DTCG tokens, CSS variables, Figma variables, Penpot tokens, Storybook stories or a brand kit. `GUIDELINES.md` explains the rules to designers, and `DEVELOPER.md` shows developers how to apply them.
+
 Start with `DESIGN.md` for a readable guide to the site's visual language. It covers color roles, type scales, spacing, shape, component states, responsive behavior, motion, voice, accessibility and page patterns. Reference screenshots help you check how the rules work together.
 
 ### Design decisions
 
 How should a heading scale on a phone? If the heading shrinks while body text stays the same size across every sampled width, **Design decisions** shows the size pairs and recommends keeping body text fixed. If the body size changes even once, the rule no longer applies.
+
+### Layout and accessibility
+
+**Layout relationships** lists the space between neighboring blocks, such as a heading and the text below it, and the column grids found. **Accessibility** counts text below AA contrast, controls that show no focus, controls without a name and images without alternative text, page by page. These are automatic checks. Test with a keyboard and a screen reader too.
 
 ### Components and themes
 
@@ -178,9 +184,11 @@ Owner-only downloads use `GET /api/v1/library/{id}/{tokens.json|tokens.css|brand
 
 ### Compare scans
 
-Open a finished website scan and choose an earlier one under **Token drift**. A rescan keeps the result it replaces, so **Before the last rescan** shows what changed on the website since then. You can also choose any other scan in your library.
+Open a finished website scan and choose an earlier one under **Token drift**. A rescan keeps the result it replaces, so **Before the last rescan** shows what changed on the website since then. Up to nine earlier results stay available, and you can also choose any other scan in your library. Screenshots of the same page are compared too, with the changed areas outlined.
 
-Each change shows the old and new values, element counts, components and CSS variables. Matching screenshots appear side by side. The comparison flags different websites or page counts and keeps only the last replaced result.
+Under **Repeat this scan**, choose every day, week or month. Scans run while Stylenome runs and never start an AI model.
+
+Each change shows the old and new values, element counts, components and CSS variables. Matching screenshots appear side by side. The comparison flags different websites or page counts.
 
 A role counts as drifted if it appears, disappears or changes beyond the threshold below. Smaller differences include changes below the threshold and values without a role. The comparison is deterministic and runs without AI.
 
@@ -400,7 +408,7 @@ The brief appears on the design page, in `brief.json` and under **In-depth desig
 
 ### Everything in Docker on this computer
 
-This runs local mode in containers: the web app, API, scanner, PostgreSQL, MongoDB, Redis, Nginx and [OmniRoute](docs/omniroute.md). It shares its databases and `./data` with `bun run dev:local`, so stop that first.
+This runs local mode in containers: the web app, API, scanner, PostgreSQL, MongoDB, Redis, Nginx and [OmniRoute](docs/omniroute.md). It shares its databases and `./data` with `bun run dev:local`, so stop that first. In the other direction, `bun run dev:local` removes these app containers itself and keeps the databases running.
 
 ```sh
 bun run stack:up
