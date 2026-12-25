@@ -72,6 +72,7 @@
     "prettier": "^3.7.0",
     "sharp": "^0.35.6",
     "turbo": "^2.6.0",
+    "three": "^0.188.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vitest": "^5.1.2"
