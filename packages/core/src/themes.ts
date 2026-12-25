@@ -35,56 +35,69 @@ async function switchTarget(
 }
 
 // Settle transitions before sampling instead of assuming a fixed theme duration.
+// Ending one can start others in elements that inherit from it, and a site's own
+// script may react to the switch a moment later, so look until a frame is quiet.
 async function settle(page: Page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const transitions: Record<string, string> = {};
-    for (const animation of document.getAnimations().slice(0, 1500)) {
-      const effect = animation.effect;
-      if (animation instanceof CSSTransition) {
-        if (
-          effect instanceof KeyframeEffect &&
-          effect.target &&
-          Object.keys(transitions).length < 20
-        ) {
-          const property = animation.transitionProperty;
-          const key = property.replace(/-([a-z])/g, (_, letter: string) =>
-            letter.toUpperCase(),
-          );
-          const values = effect
-            .getKeyframes()
-            .map((frame) => frame[key] ?? frame[property]);
-          const timing = effect.getTiming();
-          const label =
-            effect.target.localName +
-            Array.from(effect.target.classList)
-              .filter((c) => /^[\w-]{1,32}$/.test(c))
-              .slice(0, 2)
-              .map((c) => "." + c)
-              .join("");
-          const value =
-            values.join(" → ") +
-            " · " +
-            timing.duration +
-            "ms " +
-            timing.easing +
-            " · delay " +
-            timing.delay +
-            "ms";
+    for (let round = 0, quiet = 0; round < 12 && quiet < 2; round++) {
+      const first = !Object.keys(transitions).length;
+      quiet++;
+      for (const animation of document.getAnimations().slice(0, 1500)) {
+        const effect = animation.effect;
+        if (animation instanceof CSSTransition) {
+          quiet = 0;
           if (
-            values.every((v) => typeof v === "string") &&
-            !/url\(/i.test(value)
-          )
-            transitions[label + " · " + property] = value.slice(0, 240);
+            first &&
+            effect instanceof KeyframeEffect &&
+            effect.target &&
+            Object.keys(transitions).length < 20
+          ) {
+            const property = animation.transitionProperty;
+            const key = property.replace(/-([a-z])/g, (_, letter: string) =>
+              letter.toUpperCase(),
+            );
+            const values = effect
+              .getKeyframes()
+              .map((frame) => frame[key] ?? frame[property]);
+            const timing = effect.getTiming();
+            const label =
+              effect.target.localName +
+              Array.from(effect.target.classList)
+                .filter((c) => /^[\w-]{1,32}$/.test(c))
+                .slice(0, 2)
+                .map((c) => "." + c)
+                .join("");
+            const value =
+              values.join(" → ") +
+              " · " +
+              timing.duration +
+              "ms " +
+              timing.easing +
+              " · delay " +
+              timing.delay +
+              "ms";
+            if (
+              values.every((v) => typeof v === "string") &&
+              !/url\(/i.test(value)
+            )
+              transitions[label + " · " + property] = value.slice(0, 240);
+          }
+          animation.finish();
+        } else if (animation.timeline === document.timeline && effect) {
+          // Keep a looping animation from looking like a new palette on every probe.
+          animation.pause();
+          const timing = effect.getComputedTiming();
+          const midpoint = (timing.delay ?? 0) + Number(timing.duration) * 0.5;
+          if (Number.isFinite(midpoint))
+            animation.currentTime = Math.max(0, midpoint);
         }
-        animation.finish();
-      } else if (animation.timeline === document.timeline && effect) {
-        // Keep a looping animation from looking like a new palette on every probe.
-        animation.pause();
-        const timing = effect.getComputedTiming();
-        const midpoint = (timing.delay ?? 0) + Number(timing.duration) * 0.5;
-        if (Number.isFinite(midpoint))
-          animation.currentTime = Math.max(0, midpoint);
       }
+      // Two frames, or a timeout where the page draws none.
+      await new Promise<void>((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+        setTimeout(done, 100);
+      });
     }
     return transitions;
   });
