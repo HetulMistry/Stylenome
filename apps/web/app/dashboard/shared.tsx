@@ -15,14 +15,52 @@ export const date = new Intl.DateTimeFormat("en", {
 export const buildPrompt = (link: string) =>
   `Read the design file at ${link} (use curl if your web tool cannot open local addresses), open the screenshots it lists, and build me an app in this design: `;
 
-export const mcpCommand = (name: string, url: string) =>
-  `claude mcp add --transport http stylenome-${
+export const mcpName = (name: string) =>
+  `stylenome-${
     name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 40) || "design"
-  } ${url}`;
+  }`;
+
+export const mcpCommand = (name: string, url: string) =>
+  `claude mcp add --transport http ${mcpName(name)} ${url}`;
+
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+export function ago(at: string) {
+  const minutes = Math.round((Date.parse(at) - Date.now()) / 60_000);
+  if (minutes > -60) return relative.format(minutes, "minute");
+  if (minutes > -1440) return relative.format(Math.round(minutes / 60), "hour");
+  return relative.format(Math.round(minutes / 1440), "day");
+}
+
+export const plural = (total: number, noun: string) =>
+  `${total.toLocaleString("en")} ${noun}${total === 1 ? "" : "s"}`;
+
+/** Headline counts in one strip. */
+export function Stats({
+  label,
+  items,
+}: {
+  label: string;
+  items: { name: string; value: number | string; note?: string }[];
+}) {
+  return (
+    <dl className="stats" aria-label={label}>
+      {items.map(({ name, value, note }) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>
+            {typeof value === "number" ? value.toLocaleString("en") : value}
+            {note && <small>{note}</small>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function Helix() {
   return (
@@ -101,4 +139,14 @@ export function DeleteButton({
       )}
     </Button>
   );
+}
+
+export function statusText({ status, progress, failure }: LibraryItem) {
+  if (status === "failed") return failure ?? "Failed";
+  if (status === "queued") return "Waiting to start";
+  if (status === "completed") return failure ?? "Ready";
+  if (!progress) return "Starting";
+  return progress.scanned
+    ? `${progress.step} (${progress.scanned} indexed)`
+    : progress.step;
 }
