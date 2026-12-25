@@ -14,6 +14,8 @@ const number = (value: number) => String(Math.round(value * 1000) / 1000);
 /** What the scene does, in one or two sentences. */
 export function describeStage(stage: SceneStage) {
   const { scene } = stage;
+  if (stage.refused)
+    return "The page asked for a WebGL scene, and the scanning browser could not open one.";
   const followed = (["scroll", "pointer", "drag"] as const).filter(
     (input) =>
       stage.uniforms[input]?.length ||
@@ -25,6 +27,46 @@ export function describeStage(stage: SceneStage) {
     : `${stage.draws} draw calls`;
   return `${stage.engine ?? "A WebGL scene"} with ${what}, about ${stage.triangles.toLocaleString("en")} triangles in ${stage.passes} ${stage.passes === 1 ? "pass" : "passes"}. ${followed.length ? `It follows ${listed([...followed])}.` : "It does not follow scrolling or the pointer."}`;
 }
+
+/** Why the replay is missing or incomplete. Null for a complete one. */
+export function explainStage(stage: SceneStage) {
+  const shown = stage.preview
+    ? " The captured picture shows how the page looked."
+    : "";
+  if (stage.refused)
+    return `WebGL was not available, so the scene was not recorded.${shown}`;
+  if (!stage.replay)
+    return !stage.draws && stage.canvases.some(({ kind }) => kind === "webgl2")
+      ? `The 3D scene had not drawn anything after a minute, so it was not recorded. The website may have been slow to load. Scan it again.${shown}`
+      : `The 3D scene could be described but not replayed. It was too large, or it is drawn without WebGL 2.${shown}`;
+  const wrong = (stage.interactions ?? []).filter(
+    ({ status }) => status === "differs",
+  );
+  const missing = [
+    stage.missed
+      ? `${stage.missed} drawing commands could not be recorded`
+      : "",
+    wrong.length
+      ? `the replay looks different for ${wrong.map(({ input }) => inputs[input]).join(" and ")}`
+      : "",
+  ].filter(Boolean);
+  return missing.length
+    ? `The replay of the 3D scene is incomplete: ${missing.join(", and ")}.`
+    : null;
+}
+
+export const interactionVerdicts = {
+  replays: "Replays like the original",
+  differs: "The replay looks different from the original",
+  unsure: "The scene reacted, but the replay could not be compared with it",
+  still: "The scene did not react",
+};
+export const interactionNames = {
+  time: "Left alone",
+  scroll: "Scrolling",
+  pointer: "Moving the pointer",
+  drag: "Dragging",
+};
 
 /** The scene as something a developer or an agent can rebuild. */
 export function renderStageMarkdown(stage: SceneStage, source: string) {
@@ -178,10 +220,21 @@ export function renderStageMarkdown(stage: SceneStage, source: string) {
       "```",
     );
   }
-  if (stage.missed)
+  if (stage.interactions?.length)
     lines.push(
       "",
-      `${stage.missed} drawing commands could not be recorded, so scene.html may miss parts.`,
+      "## What was tried",
+      "",
+      "| Input | Result |",
+      "| --- | --- |",
+      ...stage.interactions.map(
+        ({ input, status }) =>
+          `| ${interactionNames[input]} | ${interactionVerdicts[status]} |`,
+      ),
+      "",
+      "scene.html shows the frames before and after each input.",
     );
+  const limits = explainStage(stage);
+  if (limits) lines.push("", "## Limits", "", limits);
   return `${lines.join("\n")}\n`;
 }

@@ -1,4 +1,5 @@
 import type { RawCapture, RawElement, RawRecord } from "./collect.js";
+import { explainStage } from "./stage-notes.js";
 import { motionReportSchema } from "./model.js";
 import type {
   Keyframe,
@@ -266,12 +267,7 @@ export function buildMotion(input: {
       scrollLinked
         ? `${scrollLinked} scroll-linked effects detected. Their progress is normalized to one second for scrubbing. Original scroll ranges are not preserved.`
         : "",
-      input.stage && !input.stage.replay
-        ? !input.stage.draws &&
-          input.stage.canvases.some(({ kind }) => kind === "webgl2")
-          ? "The 3D scene had not drawn anything after a minute, so it was not recorded. The website may have been slow to load. Scan it again."
-          : "The 3D scene could be described but not replayed. It was too large, or it is drawn without WebGL 2."
-        : "",
+      (input.stage && explainStage(input.stage)) ?? "",
       !input.stage && input.libraries.includes("canvas or WebGL drawing")
         ? "The page has a canvas, but no WebGL scene was found. Motion in 2D canvases is not recorded."
         : "",

@@ -1,5 +1,9 @@
 import { linkRules } from "./links.js";
-import { describeStage, renderStageMarkdown } from "./stage-notes.js";
+import {
+  describeStage,
+  explainStage,
+  renderStageMarkdown,
+} from "./stage-notes.js";
 import { renderStage } from "./stage-render.js";
 import { createSequence } from "./sequence.js";
 import { mountStudio } from "./studio.js";
@@ -507,7 +511,7 @@ export const motionFileNames = [
   "MOTION.md",
 ] as const;
 export type MotionFile = (typeof motionFileNames)[number];
-/** Only written when the page had a 3D scene. */
+/** Only written when the page had a 3D scene. scene.html needs a replay or a picture. */
 export const sceneFileNames = ["scene.html", "SCENE.md"] as const;
 export type SceneFile = (typeof sceneFileNames)[number];
 
@@ -518,11 +522,12 @@ export function motionFiles(
   const note =
     "Shaders, models and textures belong to the source website. This replay is for study.";
   return {
-    ...(stage?.replay
+    ...(stage?.replay || stage?.preview
       ? {
           "scene.html": renderStage(
-            stage.replay,
+            stage,
             `${escape(describeStage(stage))} ${note}`,
+            escape(explainStage(stage) ?? ""),
           ),
         }
       : {}),

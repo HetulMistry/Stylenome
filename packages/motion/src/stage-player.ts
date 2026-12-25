@@ -345,6 +345,8 @@ export async function playStage(
     path: (number[] | undefined)[];
     pointed: number[][];
     dragged: number[][];
+    /** The components that follow each input. The rest only change by themselves. */
+    parts: Partial<Record<TakeKind, number[]>>;
   }
   const reactions = new Map<number, Map<string, Reaction>>();
   recording.ops.forEach((_, id) => {
@@ -375,7 +377,7 @@ export async function playStage(
       const byItself = range(alone);
       const pointing = read(pointed);
       const dragging = read(dragged);
-      const answers = recording.answers?.[id]?.[name] ?? [];
+      const answers = recording.answers?.[id]?.[name] ?? {};
       const steps = alone.slice(1).map((v, i) => v[0]! - alone[i]![0]!);
       own.set(name, {
         idle: byItself && alone.length === idle.length ? alone : [],
@@ -386,17 +388,12 @@ export async function playStage(
             (value) =>
               Math.abs(value - steps[0]!) < Math.abs(steps[0]!) * 0.02 + 1e-9,
           ),
-        path: answers.includes("scroll")
-          ? path.map((take) => valueIn(take, id, name))
-          : [],
+        path: answers.scroll ? path.map((take) => valueIn(take, id, name)) : [],
         pointed:
-          answers.includes("pointer") && pointing.length === pointed.length
-            ? pointing
-            : [],
+          answers.pointer && pointing.length === pointed.length ? pointing : [],
         dragged:
-          answers.includes("drag") && dragging.length === dragged.length
-            ? dragging
-            : [],
+          answers.drag && dragging.length === dragged.length ? dragging : [],
+        parts: answers,
       });
     }
     if (own.size) reactions.set(id, own);
@@ -428,15 +425,21 @@ export async function playStage(
     const op = recording.ops[id]!;
     const values = { ...op.uniforms, ...change?.uniforms };
     for (const [name, reaction] of reactions.get(id) ?? []) {
-      let value = values[name];
+      const recorded = values[name];
       // A take can draw the same thing without this uniform.
-      if (!value) continue;
+      if (!recorded) continue;
+      const { parts } = reaction;
+      let value = recorded;
       if (reaction.path.length) {
         const place = progress * (path.length - 1);
         const from = Math.floor(place);
         const a = reaction.path[from];
         const b = reaction.path[Math.min(path.length - 1, from + 1)];
-        value = a && b ? mix(a, b, place - from) : (a ?? b ?? value);
+        const there = a && b ? mix(a, b, place - from) : (a ?? b);
+        if (there)
+          value = value.map((v, i) =>
+            parts.scroll!.includes(i) ? there[i]! : v,
+          );
       }
       const { idle: loop } = reaction;
       if (loop.length > 1 && span) {
@@ -455,19 +458,22 @@ export async function playStage(
             place - from,
           );
         }
-        value = reaction.path.length
-          ? value.map((v, i) => v + now[i]! - first[i]!)
-          : now;
+        value = value.map((v, i) =>
+          reaction.path.length && parts.scroll!.includes(i)
+            ? v + now[i]! - first[i]!
+            : now[i]!,
+        );
       }
       if (reaction.pointed.length && middle >= 0) {
         const rest = reaction.pointed[middle]!;
-        value = value.map(
-          (v, i) =>
-            v +
-            weight.reduce(
-              (sum, w, k) => sum + w * (reaction.pointed[k]![i]! - rest[i]!),
-              0,
-            ),
+        value = value.map((v, i) =>
+          parts.pointer!.includes(i)
+            ? v +
+              weight.reduce(
+                (sum, w, k) => sum + w * (reaction.pointed[k]![i]! - rest[i]!),
+                0,
+              )
+            : v,
         );
       }
       if (reaction.dragged.length) {
@@ -478,7 +484,9 @@ export async function playStage(
           reaction.dragged[Math.ceil(place)]!,
           place - from,
         );
-        value = value.map((v, i) => v + held[i]! - reaction.dragged[0]![i]!);
+        value = value.map((v, i) =>
+          parts.drag!.includes(i) ? v + held[i]! - reaction.dragged[0]![i]! : v,
+        );
       }
       values[name] = value;
     }
