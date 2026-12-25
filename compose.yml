@@ -127,6 +127,11 @@ services:
       context: .
       dockerfile: infrastructure/docker/services.Dockerfile
       target: worker
+    # Docker's default profile plus what Chromium needs to create its sandbox.
+    # The worker opens the bundled fixture itself.
+    security_opt: &chromium-sandbox
+      - "no-new-privileges:true"
+      - "seccomp=infrastructure/docker/chromium-seccomp.json"
     environment:
       <<: *database-env
       STORAGE_ROOT: /var/lib/stylenome
@@ -164,10 +169,7 @@ services:
       dockerfile: infrastructure/docker/services.Dockerfile
       target: worker
     command: ["node", "/app/apps/scanner/dist/index.js"]
-    # Docker's default profile plus what Chromium needs to create its sandbox.
-    security_opt:
-      - "no-new-privileges:true"
-      - "seccomp=infrastructure/docker/chromium-seccomp.json"
+    security_opt: *chromium-sandbox
     environment:
       STYLENOME_EGRESS_URL: http://egress:8888
     depends_on:
