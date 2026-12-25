@@ -1,5 +1,5 @@
 import { cleanText } from "./build.js";
-import { follows } from "./follow.js";
+import { followedParts, follows } from "./follow.js";
 import { stageSchema } from "./model.js";
 import type { SceneStage } from "./model.js";
 import type { RawStage, StageRecording, TakeKind } from "./stage.js";
@@ -34,15 +34,16 @@ export function linkUniforms(recording: StageRecording) {
           return value ? [{ at: place(take.at), value }] : [];
         });
       const idle = read("time").map(({ value }) => value);
-      const found = inputs.filter((kind) => follows(read(kind), idle));
-      if (!found.length) continue;
+      const parts = Object.fromEntries(
+        inputs.map((kind) => [kind, followedParts(read(kind), idle)]),
+      ) as Record<(typeof inputs)[number], number[]>;
       // Dragging also moves the pointer.
-      const own = found.filter(
-        (kind) => kind !== "drag" || !found.includes("pointer"),
-      );
-      (recording.answers![id] ??= {})[name] = own;
-      for (const kind of own)
+      parts.drag = parts.drag.filter((i) => !parts.pointer.includes(i));
+      for (const kind of inputs) {
+        if (!parts[kind].length) continue;
+        ((recording.answers![id] ??= {})[name] ??= {})[kind] = parts[kind];
         names[kind] = [...new Set([...(names[kind] ?? []), name])];
+      }
     }
   });
   return names;
@@ -54,6 +55,7 @@ export function buildStage(
   { recording, scene, ...raw }: RawStage,
   replay: string | null,
   uniforms: Record<string, string[]>,
+  seen: Pick<SceneStage, "preview" | "interactions"> = {},
 ): SceneStage {
   const text = (value: string) => cleanText(value, 160);
   const moves = (matrices: (number[] | null)[]) => {
@@ -128,5 +130,7 @@ export function buildStage(
     },
     replay,
     missed: recording?.missed ?? 0,
+    ...(raw.refused ? { refused: true } : {}),
+    ...seen,
   });
 }

@@ -92,7 +92,8 @@ services:
       STYLENOME_AI_MODEL: ${STYLENOME_AI_MODEL:-}
       STYLENOME_AI_API_KEY: ${STYLENOME_AI_API_KEY:-}
       STYLENOME_AI_BACKUP_KEY: ${STYLENOME_AI_BACKUP_KEY:-}
-      STYLENOME_AI_BASE_URL: ${STYLENOME_AI_BASE_URL:-http://omniroute:20128/v1}
+      STYLENOME_AI_BASE_URL: ${STYLENOME_AI_BASE_URL:-}
+      STYLENOME_OMNIROUTE_URL: http://omniroute:20128/v1
       STYLENOME_WEB_ORIGIN: ${STYLENOME_WEB_ORIGIN:-http://127.0.0.1:3000}
     volumes:
       - auth:/var/lib/stylenome-auth
@@ -127,6 +128,11 @@ services:
       context: .
       dockerfile: infrastructure/docker/services.Dockerfile
       target: worker
+    # Docker's default profile plus what Chromium needs to create its sandbox.
+    # The worker opens the bundled fixture itself.
+    security_opt: &chromium-sandbox
+      - "no-new-privileges:true"
+      - "seccomp=infrastructure/docker/chromium-seccomp.json"
     environment:
       <<: *database-env
       STORAGE_ROOT: /var/lib/stylenome
@@ -164,10 +170,7 @@ services:
       dockerfile: infrastructure/docker/services.Dockerfile
       target: worker
     command: ["node", "/app/apps/scanner/dist/index.js"]
-    # Docker's default profile plus what Chromium needs to create its sandbox.
-    security_opt:
-      - "no-new-privileges:true"
-      - "seccomp=infrastructure/docker/chromium-seccomp.json"
+    security_opt: *chromium-sandbox
     environment:
       STYLENOME_EGRESS_URL: http://egress:8888
     depends_on:

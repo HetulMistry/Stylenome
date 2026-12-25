@@ -106,9 +106,11 @@ const app = await createApp({
 
 app.addHook("onClose", async () => {
   await counts.close();
-  if (!databases) return;
   // Stopped scans still save their state.
-  await library.idle();
+  library.stopSchedules();
+  if (databases) await library.idle();
+  await library.saveUsage();
+  if (!databases) return;
   await databases.close();
 });
 

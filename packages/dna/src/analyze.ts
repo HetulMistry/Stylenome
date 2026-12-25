@@ -7,6 +7,7 @@ import {
   tidyColors,
 } from "@stylenome/intelligence";
 export { chroma, contrast } from "@stylenome/intelligence";
+import { auditContrast, auditPages, relateLayout } from "./audit.js";
 import { median } from "./median.js";
 import { inferDecisions } from "./decisions.js";
 import type { CapturedElement, PageCapture } from "./collect.js";
@@ -827,31 +828,27 @@ function voice(captures: PageCapture[]): SiteDna["voice"] {
 }
 
 function accessibility(
-  captures: PageCapture[],
+  pages: AnalyzeInput["pages"],
   focusStyles: boolean,
 ): SiteDna["accessibility"] {
-  let checked = 0;
-  let failures = 0;
-  for (const element of captures.flatMap((c) => c.elements)) {
-    if (!element.hasText || element.overImage) continue;
-    const front = normalizeColor(element.color);
-    const back = normalizeColor(element.backdrop);
-    if (!front || !back) continue;
-    checked++;
-    const large =
-      element.fontSize >= 24 ||
-      (element.fontSize >= 18.66 && element.fontWeight >= 700);
-    if (contrast(front, back) < (large ? 3 : 4.5)) failures++;
-  }
+  const captures = pages.flatMap((page) => page.captures.slice(0, 1));
+  const results = captures.map(auditContrast);
   return {
-    contrastChecked: checked,
-    contrastFailures: failures,
+    contrastChecked: results.reduce((sum, { checked }) => sum + checked, 0),
+    contrastFailures: results.reduce(
+      (sum, { failures }) => sum + failures.length,
+      0,
+    ),
+    audit: auditPages(pages),
     focusStyles,
     images: captures.reduce((sum, c) => sum + c.images, 0),
     imagesMissingAlt: captures.reduce((sum, c) => sum + c.imagesMissingAlt, 0),
     landmarks: [...new Set(captures.flatMap((c) => c.landmarks))],
   };
 }
+
+const cleanPath = (path: string) =>
+  path.replace(/[\s`<>|]/g, "").slice(0, 120) || "/";
 
 export function analyzeSite(input: AnalyzeInput): SiteDna {
   const desktop = input.pages.flatMap((page) => page.captures.slice(0, 1));
@@ -900,6 +897,7 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
         .sort((a, b) => a - b),
     },
     spacing: layout,
+    layout: relateLayout(input.pages) ?? undefined,
     shape: surfaces,
     components: {
       components: groupComponents(elements, colors),
@@ -930,7 +928,7 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
     },
     voice: voice(desktop),
     accessibility: accessibility(
-      desktop,
+      input.pages.map((page) => ({ ...page, path: cleanPath(page.path) })),
       input.css.focusStyles ||
         states.some(
           ({ state, declarations }) =>
@@ -940,7 +938,7 @@ export function analyzeSite(input: AnalyzeInput): SiteDna {
     ),
     variables: variables.listed,
     pages: input.pages.map(({ path, captures }) => ({
-      path: path.replace(/[\s`<>|]/g, "").slice(0, 120) || "/",
+      path: cleanPath(path),
       title: sanitize(captures[0]?.title ?? "", 120),
       sections: collapse(captures[0]?.sections ?? []),
     })),

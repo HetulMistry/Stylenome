@@ -7,9 +7,11 @@ import { buttonVariants } from "./ui/button";
 export function CommandBlock({
   command,
   label = "Terminal",
+  action = "Copy commands",
 }: {
   command: string;
   label?: string;
+  action?: string;
 }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -51,7 +53,7 @@ export function CommandBlock({
               ? "Copied"
               : state === "failed"
                 ? "Copy failed"
-                : "Copy commands"}
+                : action}
           </span>
         </button>
       </div>

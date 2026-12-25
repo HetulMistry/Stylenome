@@ -117,6 +117,28 @@ describe("OpenRouter SDK provider", () => {
   });
 });
 
+it("keeps Ollama prompts on this computer, also beside OmniRoute", async () => {
+  const send = vi.fn(async () => Response.json(reply("ok")));
+  vi.stubGlobal("fetch", send);
+  const env = {
+    STYLENOME_AI_MODEL: "any",
+    STYLENOME_OMNIROUTE_URL: "http://omniroute:20128/v1",
+  };
+  const provider = aiFromEnv({ ...env, STYLENOME_AI_PROVIDER: "ollama" });
+  expect(await provider.generate({ prompt: "p" })).toEqual({ text: "ok" });
+  await aiFromEnv({
+    ...env,
+    STYLENOME_AI_PROVIDER: "omniroute",
+  }).generate({ prompt: "p" });
+  expect(send.mock.calls.map(([url]: unknown[]) => url)).toEqual([
+    "http://127.0.0.1:11434/v1/chat/completions",
+    "http://omniroute:20128/v1/chat/completions",
+  ]);
+  expect(() => aiFromEnv({ STYLENOME_AI_PROVIDER: "ollama" })).toThrow(
+    "STYLENOME_AI_MODEL",
+  );
+});
+
 describe("OmniRoute provider", () => {
   it("defaults to the local gateway and keeps prompts out of its logs", async () => {
     const send = vi.fn(async () => Response.json(reply("ok")));

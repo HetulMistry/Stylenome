@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -131,7 +131,14 @@ it("keeps each account's designs private until their owner shares them", async (
     expect((await call(path, other)).statusCode).toBe(404);
   expect((await call(`/library/${id}/delete`, other, {})).statusCode).toBe(404);
 
-  for (const file of ["brand-kit.zip", "tokens.json", "tokens.css"]) {
+  for (const file of [
+    "brand-kit.zip",
+    "figma-tokens.zip",
+    "penpot-tokens.json",
+    "storybook.zip",
+    "tokens.json",
+    "tokens.css",
+  ]) {
     const path = "/library/" + id + "/" + file;
     expect((await call(path)).statusCode).toBe(401);
     expect((await call(path, other)).statusCode).toBe(404);
@@ -148,7 +155,11 @@ it("keeps each account's designs private until their owner shares them", async (
         "https://example.com/logo.svg",
       ])
         expect(response.body).toContain(text);
-    } else if (file === "tokens.css")
+    } else if (file.endsWith(".zip"))
+      expect(response.rawPayload.readUInt32LE()).toBe(0x04034b50);
+    else if (file === "penpot-tokens.json")
+      expect(response.json().Base.space.gap.$type).toBe("spacing");
+    else if (file === "tokens.css")
       expect(response.body).toContain("--space-gap:");
     else
       expect(response.json().space.gap.$value).toEqual({
@@ -159,6 +170,8 @@ it("keeps each account's designs private until their owner shares them", async (
   // The id alone opens nothing: not for a visitor, not for another account.
   for (const path of [
     `/dna/${id}/DESIGN.md`,
+    `/dna/${id}/GUIDELINES.md`,
+    `/dna/${id}/DEVELOPER.md`,
     `/dna/${id}/CONTENT.md`,
     `/dna/${id}/motion/replay.html`,
     `/dna/${id}/shots/1-1440.jpg`,
@@ -173,6 +186,18 @@ it("keeps each account's designs private until their owner shares them", async (
   expect(own.statusCode).toBe(200);
   expect(own.headers["cache-control"]).toBe("private, no-store");
   expect((await call(`/dna/${id}/shots/1-1440.jpg`, owner)).body).toBe("jpeg");
+
+  const weekly = { every: "week" };
+  const schedule = `/library/${id}/schedule`;
+  expect((await call(schedule, "", weekly)).statusCode).toBe(401);
+  expect((await call(schedule, other, weekly)).statusCode).toBe(404);
+  expect((await call(schedule, owner, { every: "hour" })).statusCode).toBe(400);
+  expect((await call(schedule, owner, weekly)).json().schedule.every).toBe(
+    "week",
+  );
+  expect(
+    (await call(schedule, owner, { every: null })).json().schedule,
+  ).toBeNull();
 
   for (const action of ["share", "share/revoke"]) {
     const path = `/library/${id}/${action}`;
@@ -513,9 +538,9 @@ it("compares a scan with the result its rescan replaced", async () => {
     ]);
     expect(report.before.capturedAt).toContain("2026-01-01");
     expect(report.before.screenshots[0]?.url).toContain("/previous/shots/");
-    const image = async (previous: boolean) =>
-      String(await library.screenshot(first.id, "1-1440.jpg", previous));
-    expect([await image(true), await image(false)]).toEqual(["v1", "v2"]);
+    const image = async (version?: string) =>
+      String(await library.screenshot(first.id, "1-1440.jpg", version));
+    expect([await image("previous"), await image()]).toEqual(["v1", "v2"]);
   };
   await check(store);
   await store.rescan(user, first.id);
@@ -534,6 +559,84 @@ it("compares a scan with the result its rescan replaced", async () => {
   await expect(
     store.compare("someone-else", second.id, first.id),
   ).rejects.toThrow("not found");
+});
+
+it("repeats a scan on schedule and keeps its latest versions", async () => {
+  const user = "3f0c1d7e-5b2a-4a51-9d0e-2f6c8a1b4e90";
+  const day = 24 * 60 * 60_000;
+  let attempt = 0;
+  let briefs = 0;
+  const open = () =>
+    Library.open({
+      root: join(root, "schedule"),
+      publicUrl: "http://127.0.0.1:4000",
+      scan: async () => {
+        const result = structuredClone(dna);
+        result.capturedAt = new Date(
+          Date.UTC(2026, 0, ++attempt),
+        ).toISOString();
+        result.spacing.gap = attempt * 8;
+        return {
+          dna: result,
+          shots: [{ file: "1-1440.jpg", bytes: Buffer.from(`v${attempt}`) }],
+        };
+      },
+      brief: async () => {
+        briefs++;
+        return { model: "m", writtenAt: "", sections: [], skipped: [] };
+      },
+      onError: () => undefined,
+    });
+  let store = await open();
+  const { id } = await store.createScan(user, "https://example.com/", 1);
+  await store.idle();
+  await store.schedule(user, id, "day");
+  await store.runDue();
+  await store.idle();
+  expect(attempt).toBe(1);
+
+  // Three days off count as one missed scan.
+  let now = Date.now() + 3 * day + 1000;
+  await store.runDue(now);
+  await store.runDue(now);
+  await store.idle();
+  expect(attempt).toBe(2);
+  const { schedule, changes } = store.detail(user, id);
+  expect(Date.parse(schedule!.nextAt)).toBeGreaterThan(now);
+  expect(Date.parse(schedule!.nextAt)).toBeLessThanOrEqual(now + day);
+  expect(changes).toMatchObject({ tokens: 1 });
+
+  store = await open();
+  for (let i = 0; i < 11; i++) {
+    await store.runDue((now += day));
+    await store.idle();
+  }
+  expect(attempt).toBe(13);
+  expect(briefs).toBe(1);
+  store = await open();
+  const { versions } = store.detail(user, id);
+  expect(versions.map(({ capturedAt }) => capturedAt.slice(8, 10))).toEqual([
+    "12",
+    "11",
+    "10",
+    "09",
+    "08",
+    "07",
+    "06",
+    "05",
+    "04",
+  ]);
+  expect(await readdir(join(root, "schedule", id, "results"))).toHaveLength(10);
+  const oldest = versions.at(-1)!.id;
+  const report = await store.compare(user, id, oldest);
+  expect(report.changes[0]).toMatchObject({ before: "32px", after: "104px" });
+  expect(report.before.screenshots[0]?.url).toContain(`/${oldest}/shots/`);
+  expect(String(await store.screenshot(id, "1-1440.jpg", oldest))).toBe("v4");
+
+  await store.schedule(user, id, null);
+  await store.runDue(now + 30 * day);
+  await store.idle();
+  expect(attempt).toBe(13);
 });
 
 it("saves the website text when asked and keeps it if the crawl stops", async () => {

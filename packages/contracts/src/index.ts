@@ -3,7 +3,8 @@ import { maxSitePages } from "./limits.js";
 
 export * from "./limits.js";
 
-export const version = "0.1.0";
+/** The application version, as in the root package.json. */
+export const version = "0.1.0-alpha.2";
 export const apiVersion = "v1";
 export const fixtureUrl = "https://stylenome.test/";
 export const viewport = { width: 1280, height: 800 } as const;
@@ -231,14 +232,69 @@ export const comparisonSchema = z.object({
     }),
   ),
   unchanged: z.number(),
+  /** Screenshots of the same page in both scans. Missing from an older API. */
+  visual: z
+    .array(
+      z.object({
+        path: z.string(),
+        width: z.number(),
+        /** The share of the picture that looks different, from 0 to 1. */
+        changed: z.number(),
+        /** Shares of the width and height of the later picture. */
+        regions: z.array(
+          z.object({
+            left: z.number(),
+            top: z.number(),
+            width: z.number(),
+            height: z.number(),
+          }),
+        ),
+      }),
+    )
+    .optional(),
   /** What makes these two scans less comparable. */
   notes: z.array(z.string()),
 });
 export type DesignComparison = z.infer<typeof comparisonSchema>;
-/** Which scan to compare with: another one, or the one a rescan replaced. */
-export const comparisonQuery = z.object({
-  with: z.union([z.literal("previous"), z.uuid()]),
+/** An earlier result of the same scan: the latest one, or an older one by ID. */
+export const versionId = z.union([z.literal("previous"), z.uuid()]);
+/** What to compare with: an earlier version of this scan, or another scan. */
+export const comparisonQuery = z.object({ with: versionId });
+
+export const scheduleInput = z.strictObject({
+  every: z.enum(["day", "week"]).nullable(),
 });
+export interface ScanSchedule {
+  every: "day" | "week";
+  nextAt: string;
+}
+/** What the latest rescan found different from the result before it. */
+export interface ScanChanges {
+  tokens: number;
+  /** Screenshots that look different, of those that could be compared. */
+  screenshots: number;
+  compared: number;
+}
+/** Earlier results that are kept, not counting the current one. */
+export const maxVersions = 9;
+
+/** What a finished scan or mashup measured, as plain counts. */
+export interface DesignStats {
+  pages: number;
+  screenshots: number;
+  components: number;
+  typeSteps: number;
+  motions: number;
+  contrastChecked: number;
+  contrastFailures: number;
+  brief: boolean;
+}
+
+/** Calls that coding tools made through the share link, by UTC day and tool. */
+export interface DesignUsage {
+  lastAt: string;
+  days: Record<string, Record<string, number>>;
+}
 
 export interface LibraryItem {
   id: string;
@@ -258,4 +314,12 @@ export interface LibraryItem {
   /** The link that opens this design without a login, until it is revoked. */
   share: DesignShare | null;
   thumbnail: string | null;
+  rescannedAt?: string | null;
+  /** Null when the scan does not repeat. Missing from an older API. */
+  schedule?: ScanSchedule | null;
+  changes?: ScanChanges | null;
+  /** Null until a scan finishes. Missing from an older API. */
+  stats?: DesignStats | null;
+  /** Null until a coding tool uses the design. */
+  usage?: DesignUsage | null;
 }

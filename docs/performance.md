@@ -57,6 +57,31 @@ The design page was measured without a stored design. One with several themes or
 
 `tests/e2e/loading.spec.ts` holds a script budget for four routes. Raise one only on purpose.
 
+## Production stack
+
+`tests/deployment/load.mjs` loads the [private stack](deployment/pipeline.md) through its gateway. Readers ask for the landing page, the dashboard and three API routes without a pause. Then the worker empties a queue of 40 fixture scans while ten readers continue. Every request counts as another visitor, so request limits apply as they would to real ones.
+
+| Readers | Requests each second | Median | 95%    | 99%    | Failed |
+| ------- | -------------------- | ------ | ------ | ------ | ------ |
+| 10      | 920                  | 5 ms   | 33 ms  | 43 ms  | 0      |
+| 50      | 1,071                | 5 ms   | 171 ms | 214 ms | 0      |
+| 100     | 1,076                | 5 ms   | 350 ms | 424 ms | 0      |
+
+The 40 scans finished in 79 seconds with no failure. Ten readers then saw a median of 6 ms and 40 ms at 99%. The stack ran in Docker Desktop on the computer above, so a small server will be slower. The load generator shared its processors.
+
+The first run failed at 100 readers. The gateway opened a connection for each request and ran out of local ports, so 7% of requests answered 502. It now keeps connections open.
+
+Run it only against a disposable stack, because it registers the owner account:
+
+```sh
+docker compose -p stylenome-load -f compose.yml -f compose.vps.yml up -d --build --wait
+docker compose -p stylenome-load -f compose.yml -f compose.vps.yml run --rm --no-deps -T api \
+  node --input-type=module < tests/deployment/load.mjs
+docker compose -p stylenome-load -f compose.yml -f compose.vps.yml down -v
+```
+
+`READERS`, `SECONDS` and `SCANS` change the load. Pass them with `-e`.
+
 ## Shared state
 
 [ADR 0015](adr/0015-redis.md) has the Redis measurements and the decision.

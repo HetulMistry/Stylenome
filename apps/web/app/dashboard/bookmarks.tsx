@@ -1,16 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { LibraryItem } from "@stylenome/api-client";
 import { useState } from "react";
 import { ArrowUpRight, Bookmark, ScanSearch } from "lucide-react";
 import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button } from "../ui/button";
-import { DeleteButton } from "./shared";
+import { DeleteButton, Palette, Stats } from "./shared";
+
+const host = (url: string) => new URL(url).hostname.replace(/^www\./, "");
 
 export function Bookmarks({
   email,
+  items,
   onScan,
 }: {
   email: string;
+  items: LibraryItem[];
   onScan: (button: HTMLButtonElement, url: string) => void;
 }) {
   const client = useQueryClient();
@@ -43,8 +48,25 @@ export function Bookmarks({
     },
   });
   const busy = save.isPending || remove.isPending;
+  const designOf = (url: string) =>
+    items.find((item) => item.link && item.url && host(item.url) === host(url));
+  const scanned = links.data?.filter(({ url }) => designOf(url)).length ?? 0;
   return (
     <>
+      {links.data && links.data.length > 0 && (
+        <Stats
+          label="Bookmark totals"
+          items={[
+            { name: "Bookmarks", value: links.data.length },
+            {
+              name: "Websites",
+              value: new Set(links.data.map(({ url }) => host(url))).size,
+            },
+            { name: "Already scanned", value: scanned },
+            { name: "Still to scan", value: links.data.length - scanned },
+          ]}
+        />
+      )}
       <form
         className="scan-form site-form"
         noValidate
@@ -107,32 +129,49 @@ export function Bookmarks({
         </p>
       )}
       {links.isPending && <p role="status">Loading bookmarks</p>}
-      {links.data?.length === 0 && <p className="empty">No bookmarks yet</p>}
+      {links.data?.length === 0 && (
+        <div className="empty">
+          <strong>No bookmarks yet</strong>
+          <p>
+            Collect pricing pages, dashboards or landing pages you admire, then
+            scan them when you are ready
+          </p>
+        </div>
+      )}
       <ul className="bookmark-list">
-        {links.data?.map(({ id, url }) => (
-          <li key={id}>
-            <Bookmark aria-hidden />
-            <a href={url} target="_blank" rel="noopener noreferrer">
-              {new URL(url).hostname} <ArrowUpRight aria-hidden />
-              <small>{url}</small>
-            </a>
-            <Button
-              size="sm"
-              variant="outline"
-              aria-haspopup="dialog"
-              aria-label={`Scan ${url}`}
-              onClick={(event) => onScan(event.currentTarget, url)}
-            >
-              <ScanSearch aria-hidden /> Scan
-            </Button>
-            <DeleteButton
-              compact
-              name={url}
-              pending={busy}
-              onDelete={() => remove.mutate(id)}
-            />
-          </li>
-        ))}
+        {links.data?.map(({ id, url }) => {
+          const design = designOf(url);
+          return (
+            <li key={id}>
+              <Bookmark aria-hidden />
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                {new URL(url).hostname} <ArrowUpRight aria-hidden />
+                <small>{url}</small>
+              </a>
+              {design && (
+                <a href={"/dashboard/" + design.id} className="bookmark-design">
+                  <Palette colors={design.palette} />
+                  View design
+                </a>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                aria-haspopup="dialog"
+                aria-label={`Scan ${url}`}
+                onClick={(event) => onScan(event.currentTarget, url)}
+              >
+                <ScanSearch aria-hidden /> Scan
+              </Button>
+              <DeleteButton
+                compact
+                name={url}
+                pending={busy}
+                onDelete={() => remove.mutate(id)}
+              />
+            </li>
+          );
+        })}
       </ul>
     </>
   );

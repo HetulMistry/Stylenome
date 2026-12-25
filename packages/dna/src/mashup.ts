@@ -142,6 +142,7 @@ export function mashup({
       ...sources.color.dna.accessibility,
       contrastChecked: 0,
       contrastFailures: 0,
+      audit: undefined,
     },
     variables: {},
     pages: layout.pages.map((page) => ({ ...page, title: "" })),

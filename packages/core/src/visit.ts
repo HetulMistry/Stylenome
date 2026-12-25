@@ -120,6 +120,20 @@ async function readText(page: Page, url: string) {
   }
 }
 
+/** The rules, "" for a site without any, or null when the site failed to answer. */
+async function readRobots(page: Page, url: string) {
+  for (let attempt = 0; attempt < 2; attempt++)
+    try {
+      const response = await page.goto(url, { timeout: 10_000 });
+      if (response?.ok()) return (await response.text()).slice(0, 5_000_000);
+      if (!response || response.status() < 500) return "";
+    } catch (error) {
+      // A robots.txt sent as a download is a site without readable rules.
+      if (/download is starting|ERR_ABORTED/i.test(String(error))) return "";
+    }
+  return null;
+}
+
 export async function discover(
   context: Context,
   origin: URL,
@@ -127,9 +141,9 @@ export async function discover(
   maxSitemaps = 8,
 ) {
   const probe = await context.newPage();
-  const robots = parseRobots(
-    (await readText(probe, new URL("/robots.txt", origin).href)) ?? "",
-  );
+  const rules = await readRobots(probe, new URL("/robots.txt", origin).href);
+  // Rules that exist but cannot be read forbid everything (RFC 9309).
+  const robots = parseRobots(rules ?? "User-agent: *\nDisallow: /");
   const queue = new Set<string>();
   const add = (href: string, base: URL) => {
     if (queue.size >= maxSitemaps || !URL.canParse(href, base)) return;
@@ -151,5 +165,5 @@ export async function discover(
     for (const child of sitemaps) add(child, base);
   }
   await probe.close();
-  return { robots, listed };
+  return { robots, listed, unreadableRobots: rules === null };
 }

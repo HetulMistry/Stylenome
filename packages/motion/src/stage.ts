@@ -72,10 +72,23 @@ export interface StageRecording {
   targets: { attachments: number[][]; draw: number[] }[];
   ops: StageOp[];
   takes: StageTake[];
-  /** By op and uniform, the inputs it follows. Added after the recording. */
-  answers?: Record<number, Record<string, TakeKind[]>>;
+  /** By op, uniform and input, the components that follow it. Added after the recording. */
+  answers?: Record<number, Record<string, Partial<Record<TakeKind, number[]>>>>;
   missed: number;
 }
+/** What the canvas showed when a take was recorded. */
+export interface StageFrame {
+  kind: TakeKind;
+  at: [number, number];
+  /** Scene time since the first frame. */
+  seconds: number;
+  /** Red, green and blue of a small copy, to compare frames with. */
+  pixels: number[];
+  /** JPEG as a data URL. */
+  image: string;
+}
+/** Size of the copies in `pixels`. */
+export const frameSample: [number, number] = [64, 40];
 export interface RawStage {
   engine: string | null;
   canvases: { kind: string; width: number; height: number; position: string }[];
@@ -84,6 +97,9 @@ export interface RawStage {
   passes: number;
   scene: RawScene | null;
   recording: StageRecording | null;
+  /** The page asked for WebGL and the browser could not open it. */
+  refused?: boolean;
+  frames?: StageFrame[];
 }
 export interface RawScene {
   camera: {
@@ -150,12 +166,17 @@ export function installStage() {
   const contexts: { canvas: HTMLCanvasElement; kind: string; gl: GL | null }[] =
     [];
 
+  let refused = false;
   const getContext = HTMLCanvasElement.prototype.getContext as Fn;
   HTMLCanvasElement.prototype.getContext = function (
     this: HTMLCanvasElement,
     ...args: any[]
   ) {
+    const drawing = /webgl/.test(String(args[0]));
+    // Keeps each frame readable after it is shown, for the before and after pictures.
+    if (drawing) args[1] = { ...args[1], preserveDrawingBuffer: true };
     const context = getContext.apply(this, args);
+    if (drawing && !context) refused = true;
     if (
       context &&
       contexts.length < 40 &&
@@ -1399,6 +1420,37 @@ void main(){color=textureLod(source,${where},lod);}`,
       : 0;
   };
   let subject: (typeof contexts)[number] | undefined;
+  let frames: StageFrame[] = [];
+  let began = 0;
+  /** Copies what the canvas shows now. */
+  const photograph = async (kind: TakeKind, at: [number, number]) => {
+    const { width, height } = subject!.canvas;
+    const copy = (width: number, height: number) => {
+      const pen = new OffscreenCanvas(width, height).getContext("2d")!;
+      pen.fillStyle = store.background || "#fff";
+      pen.fillRect(0, 0, width, height);
+      pen.drawImage(subject!.canvas, 0, 0, width, height);
+      return pen;
+    };
+    const small = copy(64, 40).getImageData(0, 0, 64, 40).data;
+    const scale = Math.min(1, 640 / Math.max(width, height));
+    const blob = await copy(
+      Math.max(1, Math.round(width * scale)),
+      Math.max(1, Math.round(height * scale)),
+    ).canvas.convertToBlob({ type: "image/jpeg", quality: 0.7 });
+    if (!frames.length) began = time();
+    frames.push({
+      kind,
+      at,
+      seconds: (time() - began) / 1000,
+      pixels: Array.from(small).filter((_, i) => i % 4 !== 3),
+      image: await new Promise<string>((done) => {
+        const reader = new FileReader();
+        reader.onload = () => done(String(reader.result));
+        reader.readAsDataURL(blob);
+      }),
+    });
+  };
   const stage: Stage = {
     async ready(limit = 20_000) {
       release();
@@ -1432,6 +1484,7 @@ void main(){color=textureLod(source,${where},lod);}`,
       const { gl, canvas } = subject;
       const attributes = gl.getContextAttributes();
       bytes = missed = 0;
+      frames = [];
       ids = new Map();
       targetIds = new Map();
       opIds = new Map();
@@ -1505,6 +1558,8 @@ void main(){color=textureLod(source,${where},lod);}`,
         }
         if (!ops.some(([id]) => store.ops[id]!.kind === "draw")) continue;
         store.takes.push({ kind, at, ops });
+        // A picture that cannot be read does not cost the recording.
+        await photograph(kind, at).catch(() => {});
         return true;
       }
       return false;
@@ -1541,6 +1596,8 @@ void main(){color=textureLod(source,${where},lod);}`,
         passes: new Set(draws.map((op) => op.target)).size,
         scene: describeScene(),
         recording: draws.length ? { ...store, missed } : null,
+        refused: refused && !contexts.some(({ gl }) => gl),
+        frames,
       };
       release();
       poses.length = 0;

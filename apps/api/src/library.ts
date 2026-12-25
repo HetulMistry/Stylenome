@@ -1,11 +1,19 @@
 import { brandKit, brandFile } from "./brand-kit.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { bookmarkSchema, maxSitePages, shareToken } from "@stylenome/contracts";
+import {
+  bookmarkSchema,
+  maxSitePages,
+  maxVersions,
+  shareToken,
+} from "@stylenome/contracts";
 import type {
   DesignComparison,
   DesignShare,
+  DesignStats,
   LibraryItem,
+  ScanChanges,
+  ScanSchedule,
   mashupInput,
 } from "@stylenome/contracts";
 import {
@@ -31,7 +39,9 @@ import {
   compareDna,
   mashup,
   principles,
+  renderDeveloperDocs,
   renderDna,
+  renderGuidelines,
   renderPreview,
   siteDnaSchema,
 } from "@stylenome/dna";
@@ -63,9 +73,34 @@ export const storedSchema = z.object({
   result: resultFolder.default("."),
   /** The one that the last rescan replaced, the "before" of a comparison. */
   previous: resultFolder.default("previous"),
+  /** Results older than `previous`, newest first. */
+  history: z
+    .array(z.object({ result: resultFolder, capturedAt: z.string() }))
+    .default([]),
+  schedule: z
+    .object({ every: z.enum(["day", "week"]), nextAt: z.iso.datetime() })
+    .nullable()
+    .default(null),
+  /** What the latest rescan found different. */
+  changes: z
+    .object({
+      tokens: z.number(),
+      screenshots: z.number(),
+      compared: z.number(),
+    })
+    .nullable()
+    .default(null),
   /** Lets anyone who has the token read this design. Null once revoked. */
   share: z
     .object({ token: shareToken, createdAt: z.string() })
+    .nullable()
+    .default(null),
+  /** Tool names and counts only. Nothing identifies the caller. */
+  usage: z
+    .object({
+      lastAt: z.string(),
+      days: z.record(z.string(), z.record(z.string(), z.number())),
+    })
     .nullable()
     .default(null),
   motion: z.boolean().default(false),
@@ -76,7 +111,13 @@ export const storedSchema = z.object({
       libraries: z.array(z.string()),
       notes: z.array(z.string()),
       /** Set when the page had a 3D scene. */
-      scene: z.object({ summary: z.string(), replay: z.boolean() }).optional(),
+      scene: z
+        .object({
+          summary: z.string(),
+          replay: z.boolean(),
+          preview: z.boolean().optional(),
+        })
+        .optional(),
     })
     .nullable()
     .default(null),
@@ -86,7 +127,9 @@ type AnyMotionFile = MotionFile | SceneFile;
 const motionNames = (summary: NonNullable<Stored["motionSummary"]>) => [
   ...motionFileNames,
   ...sceneFileNames.filter((name) =>
-    name === "scene.html" ? summary.scene?.replay : summary.scene,
+    name === "scene.html"
+      ? summary.scene?.replay || summary.scene?.preview
+      : summary.scene,
   ),
 ];
 interface Entry {
@@ -97,6 +140,8 @@ interface Entry {
   briefFailure: string | null;
   progress: LibraryItem["progress"];
   abort?: AbortController;
+  /** Set while a scan runs that nobody asked for just now. */
+  scheduled?: boolean;
 }
 
 type Scan = (options: {
@@ -133,6 +178,22 @@ const contentFile = "content.md";
 const briefFile = "brief.json";
 const shotPattern = /^\d{1,2}-\d{3,4}(-p\d{1,2})?\.jpg$/;
 const activePerUser = 3;
+const usageDays = 30;
+const usageDelayMs = 5_000;
+const dayMs = 24 * 60 * 60_000;
+/** The folder of an older result, as the ID that addresses it. */
+const versionOf = (folder: string) => folder.replace("results/", "");
+
+/** Differences worth a look: token drift, and pictures that changed. */
+function describeChanges(before: SiteDna, after: SiteDna): ScanChanges {
+  const { changes, visual } = compareDna(before, after);
+  return {
+    tokens: changes.filter(({ drift }) => drift).length,
+    // Below this, a carousel or an animation caught at another moment.
+    screenshots: visual.filter(({ changed }) => changed >= 0.01).length,
+    compared: visual.length,
+  };
+}
 
 /**
  * Saved site scans and mashups, one folder each. Every scan writes its files to
@@ -225,7 +286,66 @@ export class Library {
         options.onError(error, id);
       }
     }
+    library.clock = setInterval(
+      () => void library.runDue().catch((error) => options.onError(error, "")),
+      60_000,
+    ).unref();
     return library;
+  }
+
+  private clock: ReturnType<typeof setInterval> | undefined;
+  /** No repeated scan starts after this. Those that run are not stopped. */
+  stopSchedules() {
+    clearInterval(this.clock);
+  }
+
+  async schedule(
+    userId: string,
+    id: string,
+    every: ScanSchedule["every"] | null,
+  ) {
+    const entry = this.owned(userId, id);
+    const { item } = entry;
+    if (item.kind !== "scan")
+      throw new DomainError("NOT_A_SCAN", "A mashup has no website.", 409);
+    item.schedule = every && {
+      every,
+      nextAt: new Date(
+        Date.now() + (every === "day" ? 1 : 7) * dayMs,
+      ).toISOString(),
+    };
+    await this.save(item);
+    return this.summary(entry);
+  }
+
+  /**
+   * Starts every repeated scan whose time has come. Times that passed while
+   * Stylenome was off count once.
+   */
+  async runDue(now = Date.now()) {
+    for (const entry of this.entries.values()) {
+      const { item } = entry;
+      const { schedule } = item;
+      if (!schedule || Date.parse(schedule.nextAt) > now) continue;
+      if (item.status === "queued" || item.status === "scanning") continue;
+      const step = (schedule.every === "day" ? 1 : 7) * dayMs;
+      const missed = Math.floor((now - Date.parse(schedule.nextAt)) / step);
+      const nextAt = Date.parse(schedule.nextAt) + (missed + 1) * step;
+      try {
+        await this.rescan(item.userId, item.id, true);
+        // Saved with the scan's own next save. Until then it is still due.
+        if (item.schedule === schedule)
+          item.schedule = {
+            every: schedule.every,
+            nextAt: new Date(nextAt).toISOString(),
+          };
+      } catch (error) {
+        // The account is at its limit of running scans, so try again later.
+        if (error instanceof DomainError && error.code === "SCAN_LIMIT")
+          continue;
+        this.options.onError(error, item.id);
+      }
+    }
   }
 
   // Serialize bookmark updates so concurrent saves cannot lose a URL.
@@ -286,6 +406,12 @@ export class Library {
       markdown: dna && this.markdown(id),
       preview: dna && `${this.base(id)}/preview.html`,
       previousAt: entry.item.previousAt,
+      versions: this.versions(entry.item).map(({ id, capturedAt }) => ({
+        id,
+        capturedAt,
+      })),
+      audit: dna?.accessibility.audit ?? null,
+      layout: dna?.layout ?? null,
       themes: dna?.themes,
       brand: dna?.brand,
       components: dna?.components,
@@ -298,6 +424,13 @@ export class Library {
           size,
           weight,
         })) ?? [],
+      foundations: dna && {
+        families: dna.typography.families,
+        spacing: dna.spacing.scale,
+        radii: dna.shape.radii,
+        shadows: dna.shape.shadows,
+        breakpoints: dna.responsive.breakpoints,
+      },
       pages: dna?.pages.map(({ path, sections }) => ({ path, sections })) ?? [],
       screenshots:
         dna?.screenshots.map(({ file, path, width }) => ({
@@ -388,7 +521,7 @@ export class Library {
    * Scans a website again with its earlier settings. The design keeps its id,
    * name and links, and its earlier result stays until the new one is ready.
    */
-  async rescan(userId: string, id: string) {
+  async rescan(userId: string, id: string, scheduled = false) {
     const entry = this.owned(userId, id);
     const { item } = entry;
     if (item.kind !== "scan")
@@ -400,6 +533,7 @@ export class Library {
     item.status = "queued";
     item.failure = null;
     item.rescanning = entry.dna !== null;
+    entry.scheduled = scheduled;
     await this.save(item);
     this.enqueue(entry);
     return this.summary(entry);
@@ -487,6 +621,47 @@ export class Library {
     return this.owned(userId, id).item.id;
   }
 
+  // shortcut: a crash loses the last seconds of counts, write each call if
+  // they ever decide something.
+  private readonly unsavedUsage = new Set<Stored>();
+  private usageTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Counts one use through the share link, and saves a burst of them once. */
+  recordUse(id: string, tool: string) {
+    const item = this.entries.get(id)?.item;
+    if (!item) return;
+    const lastAt = new Date().toISOString();
+    const day = lastAt.slice(0, 10);
+    const days = item.usage?.days ?? {};
+    item.usage = {
+      lastAt,
+      days: Object.fromEntries(
+        Object.entries({
+          ...days,
+          [day]: { ...days[day], [tool]: (days[day]?.[tool] ?? 0) + 1 },
+        })
+          .sort(([a], [b]) => a.localeCompare(b))
+          .slice(-usageDays),
+      ),
+    };
+    this.unsavedUsage.add(item);
+    this.usageTimer ??= setTimeout(
+      () => void this.saveUsage(),
+      usageDelayMs,
+    ).unref();
+  }
+
+  async saveUsage() {
+    clearTimeout(this.usageTimer);
+    this.usageTimer = undefined;
+    const items = [...this.unsavedUsage];
+    this.unsavedUsage.clear();
+    for (const item of items)
+      await this.save(item).catch((error: unknown) =>
+        this.options.onError(error, item.id),
+      );
+  }
+
   /** The design a share link opens. A revoked link looks like a missing one. */
   shared(token: string) {
     for (const { item, dna } of this.entries.values())
@@ -544,10 +719,12 @@ export class Library {
     if (earlier === id)
       throw new DomainError("SAME_SCAN", "Choose two different scans.", 400);
     const after = finished(id);
-    const before =
-      earlier === "previous"
-        ? { item: after.item, dna: await this.previous(id) }
-        : finished(earlier);
+    const isVersion =
+      earlier === "previous" ||
+      after.item.history.some(({ result }) => versionOf(result) === earlier);
+    const before = isVersion
+      ? { item: after.item, dna: await this.version(id, earlier) }
+      : finished(earlier);
     const side = (
       { item, dna }: { item: Stored; dna: SiteDna },
       shot: (file: string) => string,
@@ -566,8 +743,8 @@ export class Library {
     return {
       version: 1,
       before: side(before, (file) =>
-        earlier === "previous"
-          ? `${this.base(id)}/previous/shots/${file}?v=${Date.parse(before.dna.capturedAt)}`
+        isVersion
+          ? `${this.base(id)}/${earlier}/shots/${file}?v=${Date.parse(before.dna.capturedAt)}`
           : this.shot(before.item, file),
       ),
       after: side(after, (file) => this.shot(after.item, file)),
@@ -575,10 +752,23 @@ export class Library {
     };
   }
 
-  private async previous(id: string) {
+  /** The earlier results of a scan, newest first. */
+  private versions({ previous, previousAt, history }: Stored) {
+    return [
+      ...(previousAt
+        ? [{ id: "previous", folder: previous, capturedAt: previousAt }]
+        : []),
+      ...history.map(({ result, capturedAt }) => ({
+        id: versionOf(result),
+        folder: result,
+        capturedAt,
+      })),
+    ];
+  }
+
+  private async version(id: string, version: string) {
     try {
-      if (!this.entries.get(id)?.item.previousAt) throw new Error("None");
-      const text = await this.file(id, "dna.json", true);
+      const text = await this.file(id, "dna.json", version);
       return siteDnaSchema.parse(JSON.parse(text.toString("utf8")));
     } catch {
       throw new DomainError(
@@ -597,6 +787,14 @@ export class Library {
       screenshotBase: `${base}/shots`,
       brief: this.entries.get(id)?.brief ?? null,
     });
+  }
+
+  handbook(id: string, file: "GUIDELINES.md" | "DEVELOPER.md") {
+    const dna = this.entries.get(id)?.dna;
+    if (!dna) throw new DomainError("NOT_FOUND", "Design not found.", 404);
+    return file === "GUIDELINES.md"
+      ? renderGuidelines(dna)
+      : renderDeveloperDocs(dna);
   }
 
   design(token: string) {
@@ -638,18 +836,18 @@ export class Library {
     return renderPreview(dna, { theme });
   }
 
-  async screenshot(id: string, file: string, previous = false) {
+  async screenshot(id: string, file: string, version?: string) {
     const entry = this.entries.get(id);
     if (!entry || !shotPattern.test(file))
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
-    const dna = previous ? await this.previous(id) : entry.dna;
+    const dna = version ? await this.version(id, version) : entry.dna;
     if (
       !dna?.screenshots.some(
         (shot) => shot.file === file || shot.tiles?.includes(file),
       )
     )
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
-    return this.file(id, file, previous).catch(() => {
+    return this.file(id, file, version).catch(() => {
       throw new DomainError("NOT_FOUND", "Screenshot not found.", 404);
     });
   }
@@ -733,7 +931,24 @@ export class Library {
     return entry;
   }
 
-  private summary({ item, dna, progress }: Entry): LibraryItem {
+  private stats({ item, dna, brief }: Entry): DesignStats | null {
+    if (!dna) return null;
+    const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    return {
+      // A mashup reads no pages of its own.
+      pages: item.kind === "scan" ? dna.coverage.scanned : 0,
+      screenshots: dna.screenshots.length,
+      components: sum(dna.components.components.map(({ count }) => count)),
+      typeSteps: dna.typography.scale.length,
+      motions: sum(Object.values(item.motionSummary?.counts ?? {})),
+      contrastChecked: dna.accessibility.contrastChecked,
+      contrastFailures: dna.accessibility.contrastFailures,
+      brief: brief !== null,
+    };
+  }
+
+  private summary(entry: Entry): LibraryItem {
+    const { item, dna, progress } = entry;
     const { id, kind, name, url, status, failure, saved, createdAt } = item;
     const shot = dna?.screenshots[0];
     return {
@@ -756,6 +971,11 @@ export class Library {
       link: dna ? `${this.base(item.id)}/DESIGN.md` : null,
       share: dna ? this.shareOf(item) : null,
       thumbnail: shot ? this.shot(item, shot.file) : null,
+      rescannedAt: item.rescannedAt ?? null,
+      schedule: item.schedule,
+      changes: item.changes,
+      stats: this.stats(entry),
+      usage: item.usage,
     };
   }
 
@@ -787,7 +1007,11 @@ export class Library {
         previousAt: null,
         result: `results/${randomUUID()}`,
         previous: "previous",
+        history: [],
+        schedule: null,
+        changes: null,
         share: null,
+        usage: null,
         motionSummary: null,
         createdAt: new Date().toISOString(),
       },
@@ -866,6 +1090,14 @@ export class Library {
               rescannedAt: new Date().toISOString(),
               previous: item.result,
               previousAt: entry.dna.capturedAt,
+              history: [
+                // Files next to item.json, from older versions, have no ID.
+                ...(item.previousAt && item.previous.startsWith("results/")
+                  ? [{ result: item.previous, capturedAt: item.previousAt }]
+                  : []),
+                ...item.history,
+              ].slice(0, maxVersions - 1),
+              changes: describeChanges(entry.dna, dna),
             }
           : {}),
       });
@@ -890,7 +1122,13 @@ export class Library {
     if (!live()) return await this.store.discard(item.id);
     await this.clean(item);
     // The design is usable now; the brief arrives when the model is done.
-    if (item.result === result && !item.failure && this.options.brief)
+    // A repeated scan keeps its brief, so that no model runs unasked.
+    if (
+      item.result === result &&
+      !item.failure &&
+      !entry.scheduled &&
+      this.options.brief
+    )
       this.enqueueBrief(entry);
   }
 
@@ -976,13 +1214,14 @@ export class Library {
     }
   }
 
-  /** A file of the current result, or of the one before it. */
-  private file(id: string, name: string, previous = false) {
+  /** A file of the current result, or of an earlier version. */
+  private async file(id: string, name: string, version?: string) {
     const { item } = this.entries.get(id)!;
-    return this.store.read(
-      id,
-      `${previous ? item.previous : item.result}/${name}`,
-    );
+    const folder = version
+      ? this.versions(item).find(({ id }) => id === version)?.folder
+      : item.result;
+    if (!folder) throw new Error("No such version");
+    return this.store.read(id, `${folder}/${name}`);
   }
 
   /** Deletes the files of results that nothing points to any more. */
@@ -990,7 +1229,10 @@ export class Library {
     return this.store
       .prune(
         item.id,
-        new Set([item.result, ...(item.previousAt ? [item.previous] : [])]),
+        new Set([
+          item.result,
+          ...this.versions(item).map(({ folder }) => folder),
+        ]),
       )
       .catch((error: unknown) => this.options.onError(error, item.id));
   }
@@ -1084,6 +1326,7 @@ export class Library {
                 scene: {
                   summary: experience.scene.summary,
                   replay: experience.scene.replay,
+                  preview: experience.scene.preview,
                 },
               }
             : {}),

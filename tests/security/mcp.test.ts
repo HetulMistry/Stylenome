@@ -12,7 +12,7 @@ import { LocalAccounts } from "../../apps/api/src/auth.js";
 import { Library } from "../../apps/api/src/library.js";
 import { MemoryStore } from "../../apps/api/src/memory.js";
 import type { AIProvider } from "../../packages/ai/src/index.js";
-import { createDesignServer } from "../../packages/mcp/src/index.js";
+import { createDesignServer, toolNames } from "../../packages/mcp/src/index.js";
 import { siteFixture } from "../site-fixture.js";
 
 const dna = siteFixture();
@@ -56,13 +56,15 @@ async function serve(
   allowedHosts?: ReadonlySet<string>,
 ) {
   const root = await mkdtemp(join(tmpdir(), "stylenome-mcp-"));
-  const library = await Library.open({
-    root: join(root, "library"),
-    publicUrl: "http://127.0.0.1:4000",
-    scan: async () => ({ dna, shots: [] }),
-    ...(writer ? { brief: writer } : {}),
-    onError: () => undefined,
-  });
+  const open = () =>
+    Library.open({
+      root: join(root, "library"),
+      publicUrl: "http://127.0.0.1:4000",
+      scan: async () => ({ dna, shots: [] }),
+      ...(writer ? { brief: writer } : {}),
+      onError: () => undefined,
+    });
+  const library = await open();
   const app = await createApp({
     db: new MemoryStore(
       async () => {
@@ -92,6 +94,7 @@ async function serve(
     library,
     id,
     userId,
+    reopen: open,
     file: path,
     url: base + path.replace("DESIGN.md", "mcp"),
     async close() {
@@ -140,6 +143,38 @@ it("serves a design to an MCP client, without AI by default", async () => {
     const file = await client.readResource({ uri: "design://DESIGN.md" });
     expect(JSON.stringify(file.contents)).toContain("Design DNA");
     await client.close();
+  } finally {
+    await server.close();
+  }
+});
+
+it("counts tool calls through the share link and keeps them after a restart", async () => {
+  const server = await serve();
+  const today = new Date().toISOString().slice(0, 10);
+  const used = () => server.library.list(server.userId)[0]!;
+  try {
+    expect(used().usage).toBeNull();
+    expect(used().stats).toMatchObject({ pages: dna.coverage.scanned });
+    const client = await connect(server.url);
+    // Every tool that exists must be countable.
+    for (const name of await names(client))
+      expect(toolNames.has(name)).toBe(true);
+    await client.callTool({ name: "get_tokens", arguments: {} });
+    await client.callTool({ name: "get_tokens", arguments: {} });
+    await client.callTool({ name: "made_up", arguments: {} }).catch(() => null);
+    await client.close();
+    await server.app.inject({ url: server.file });
+    const expected = { [today]: { get_tokens: 2, "DESIGN.md": 1 } };
+    expect(used().usage?.days).toEqual(expected);
+    await server.library.saveUsage();
+    expect((await server.reopen()).list(server.userId)[0]!.usage?.days).toEqual(
+      expected,
+    );
+    // Counts that are waiting must not bring a deleted design back.
+    server.library.recordUse(server.id, "get_tokens");
+    await server.library.remove(server.userId, server.id);
+    await server.library.saveUsage();
+    expect((await server.reopen()).list(server.userId)).toEqual([]);
   } finally {
     await server.close();
   }

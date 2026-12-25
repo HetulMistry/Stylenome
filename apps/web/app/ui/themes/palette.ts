@@ -97,9 +97,9 @@ export const backgroundSwatches: Record<Mode, string[]> = {
   ],
 };
 
-const hex = /^#[0-9a-f]{6}$/i;
+export const hex = /^#[0-9a-f]{6}$/i;
 
-const channels = (color: string) =>
+export const channels = (color: string) =>
   [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16));
 
 export function mix(from: string, to: string, share: number) {

@@ -213,6 +213,13 @@ test("sign in, explore the first scan and revisit extracted colors", async ({
   const preview = page.getByRole("region", { name: "Palette preview" });
   await preview.getByRole("button", { name: "Next palette" }).press("Enter");
   await expect(preview.getByRole("heading")).toHaveText("Fixture Studio");
+  const lifted = preview.locator("[data-lifted=true]");
+  await preview.locator("rect").last().hover();
+  await expect(lifted).toHaveText("#ffffff");
+  await preview
+    .getByRole("button", { name: "Copy Fixture Studio #294dc4" })
+    .focus();
+  await expect(lifted).toHaveText("#294dc4");
   await preview
     .getByRole("button", { name: /Change palette shape/ })
     .press("Space");
@@ -471,6 +478,60 @@ test("a library card opens actions for its design", async ({ page }) => {
     .toContainEqual(["/api/v1/library/one/delete", null]);
 });
 
+test("the color ribbon filters the library and lifts a design's colors", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const design = (name: string, palette: string[]) => ({
+    id: name,
+    kind: "scan",
+    name,
+    url: "https://" + name + "/",
+    status: "completed",
+    progress: null,
+    failure: null,
+    saved: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    palette,
+    font: "Arial",
+    link: "fixture",
+    thumbnail: null,
+  });
+  const items = [
+    design("blue.test", ["#ffffff", "#294dc4"]),
+    design("red.test", ["#fafafa", "#c42929"]),
+  ];
+  await page.route("http://127.0.0.1:4000/api/v1/**", (route) =>
+    route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+      },
+      json: route.request().url().endsWith("/session")
+        ? { email: "a@example.test", name: "A", devLogin: null }
+        : items,
+    }),
+  );
+  await page.goto("/dashboard?tab=library");
+  const cards = page.locator(".cards li");
+  const ribbon = page.getByRole("group", { name: "Show designs by color" });
+  await expect(ribbon.getByRole("radio")).toHaveCount(3);
+  await cards.filter({ hasText: "blue.test" }).hover();
+  await expect(ribbon.locator("span[data-lit=true]")).toHaveCount(2);
+
+  const red = ribbon.getByRole("radio", { name: "#c42929, 1 design" });
+  await red.click();
+  await expect(cards).toHaveText([/red\.test/]);
+  await red.click();
+  await expect(cards).toHaveCount(2);
+  await ribbon.getByRole("radio", { name: "#294dc4, 1 design" }).press("Space");
+  await expect(cards).toHaveText([/blue\.test/]);
+  await page.getByLabel("Filter the library").fill("red");
+  await expect(cards).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(cards).toHaveCount(2);
+});
+
 test("a late scan or mashup reply opens the design only on its own tab", async ({
   page,
 }) => {
@@ -673,4 +734,169 @@ test("the MCP terminal and the setup picker switch with the keyboard", async ({
     "docker compose up -d --build",
   );
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test("connects a private design to a coding tool and shows its calls", async ({
+  page,
+}) => {
+  const today = new Date().toISOString();
+  const item = {
+    id: "a",
+    kind: "scan",
+    name: "Studio",
+    status: "completed",
+    saved: true,
+    palette: ["#294dc4", "#ffffff"],
+    createdAt: today,
+    link: "/a/DESIGN.md",
+    share: null as object | null,
+    usage: null as object | null,
+  };
+  await page.route("http://127.0.0.1:4000/api/v1/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    const share = {
+      createdAt: today,
+      link: "http://127.0.0.1:4000/api/v1/share/t/DESIGN.md",
+      mcp: "http://127.0.0.1:4000/api/v1/share/t/mcp",
+    };
+    if (pathname.endsWith("/share")) {
+      item.share = share;
+      item.usage = {
+        lastAt: today,
+        days: { [today.slice(0, 10)]: { get_tokens: 3 } },
+      };
+    }
+    return route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+        "access-control-allow-headers": "content-type",
+      },
+      json: pathname.endsWith("/session")
+        ? { email: "a@example.test", name: "A", devLogin: null }
+        : pathname.endsWith("/share")
+          ? share
+          : [item],
+    });
+  });
+  await page.goto("/app");
+  await expect(page.getByText(/No calls yet/)).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Dashboard" })
+    .getByRole("link", { name: "Agents" })
+    .click();
+  await page.getByRole("button", { name: "Create share link" }).click();
+  await expect(page.locator(".command code")).toHaveText(
+    "claude mcp add --transport http stylenome-studio http://127.0.0.1:4000/api/v1/share/t/mcp",
+  );
+  await page.getByRole("button", { name: "Cursor" }).click();
+  await expect(page.locator(".command code")).toContainText('"mcpServers"');
+  await expect(page.getByText("3 calls in 14 days")).toBeVisible();
+  await page.locator(".usage-plot li").last().hover();
+  await expect(page.locator(".usage-heading p")).toContainText(": 3 calls");
+});
+
+test("a design report shows its parts and follows the reader", async ({
+  page,
+}) => {
+  const outside: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("outside.test")) outside.push(request.url());
+  });
+  const sent: unknown[] = [];
+  const variant = {
+    count: 3,
+    style: { background: "var(--color-accent)", color: "#ffffff" },
+    states: [
+      {
+        state: "hover",
+        selector: "a:hover",
+        declarations:
+          "background: rgb(1, 2, 3); box-shadow: url(https://outside.test/a)",
+      },
+    ],
+  };
+  const item = {
+    id: "a",
+    kind: "scan",
+    name: "Studio",
+    url: "https://studio.example/",
+    status: "completed",
+    saved: true,
+    palette: ["#294dc4", "#ffffff"],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    markdown: "# Studio",
+    link: "/a/DESIGN.md",
+    colors: [
+      { hex: "#294dc4", role: "accent" },
+      { hex: "#ffffff", role: "background" },
+      { hex: "#ffffff", role: "surface" },
+    ],
+    type: [{ role: "body", size: 16, weight: 400 }],
+    foundations: {
+      families: [{ role: "body", name: "Inter", stack: "Inter, sans-serif" }],
+      spacing: [8, 16],
+      radii: [8],
+      shadows: [],
+      breakpoints: [768],
+    },
+    components: {
+      components: [{ kind: "button", count: 3, variants: [variant] }],
+    },
+    pages: [{ path: "/", sections: ["hero", "footer"] }],
+    screenshots: [],
+  };
+  await page.route("http://127.0.0.1:4000/api/v1/**", (route) => {
+    const request = route.request();
+    if (request.postData()) {
+      sent.push(request.postDataJSON());
+      Object.assign(item, request.postDataJSON());
+    }
+    return route.fulfill({
+      headers: {
+        "access-control-allow-origin": new URL(page.url()).origin,
+        "access-control-allow-credentials": "true",
+        "access-control-allow-headers": "content-type",
+      },
+      json: request.url().endsWith("/session")
+        ? { email: "a@example.test", name: "A", devLogin: null }
+        : request.url().endsWith("/library")
+          ? [item]
+          : item,
+    });
+  });
+  await page.goto("/dashboard/a");
+  await expect(page.getByText("background, surface")).toBeVisible();
+
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Atelier");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Atelier");
+  expect(sent).toEqual([{ name: "Atelier" }]);
+
+  await page.getByLabel("Sample text").fill("Hello there");
+  await expect(page.locator(".specimens")).toContainText("Hello there");
+
+  const link = page
+    .getByRole("navigation", { name: "Jump to section" })
+    .getByRole("link", { name: "Components" });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "location");
+  await expect(link).toBeInViewport();
+
+  const sample = page.locator(".sample-stage > span");
+  await expect(sample).toHaveCSS("background-color", "rgb(41, 77, 196)");
+  await page.getByRole("button", { name: "hover" }).click();
+  await expect(sample).toHaveCSS("background-color", "rgb(1, 2, 3)");
+  expect(outside).toEqual([]);
+
+  // The other pages stay one click away, and load as documents of their own.
+  await page
+    .getByRole("navigation", { name: "Dashboard" })
+    .getByRole("link", { name: "Agents" })
+    .click();
+  await expect(page).toHaveURL(/\/dashboard\?tab=agents/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Agents");
 });

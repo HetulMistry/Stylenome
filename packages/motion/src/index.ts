@@ -6,6 +6,7 @@ export * from "./build.js";
 export * from "./render.js";
 export * from "./stage.js";
 export * from "./stage-build.js";
+export * from "./stage-check.js";
 export * from "./follow.js";
 export * from "./links.js";
 export { playStage } from "./stage-player.js";

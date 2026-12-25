@@ -107,6 +107,11 @@ const legacyReport = z.object({
 const point = z.array(z.number()).length(3);
 const inputSchema = z.enum(["time", "scroll", "pointer", "drag"]);
 /** A 3D scene, as far as the page's WebGL context and three.js reveal it. */
+const picture = z
+  .string()
+  .max(1_500_000)
+  .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/);
+
 export const stageSchema = z.object({
   page: z.string(),
   engine: z.string().nullable(),
@@ -182,6 +187,21 @@ export const stageSchema = z.object({
     .default(null),
   /** GPU commands that could not be recorded. */
   missed: z.number(),
+  /** The page asked for WebGL and the browser could not open it. */
+  refused: z.boolean().optional(),
+  /** The first screen of the page around the scene, as it was rendered. */
+  preview: picture.optional(),
+  /** Every input that was tried, and whether the replay answers it the same way. */
+  interactions: z
+    .array(
+      z.object({
+        input: inputSchema,
+        status: z.enum(["replays", "differs", "unsure", "still"]),
+        before: picture,
+        after: picture,
+      }),
+    )
+    .optional(),
 });
 export type SceneStage = z.infer<typeof stageSchema>;
 

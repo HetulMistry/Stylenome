@@ -24,7 +24,7 @@ bun run dev:local
 
 The first start copies existing accounts, bookmarks and designs from `STORAGE_ROOT`. The files stay unchanged and are not read again, so later changes exist only in the databases. Sessions are not copied: everyone logs in again. A damaged design is reported in the log and skipped. If a database fails during the import, nothing is recorded and the next start tries again.
 
-`bun run stack:up` runs local mode in containers with the same databases and the same `./data`, so it shares accounts and designs with `bun run dev:local`. Run one of them at a time. The server imports its `operator` account in the same way.
+`bun run stack:up` runs local mode in containers with the same databases and the same `./data`, so it shares accounts and designs with `bun run dev:local`. Run one of them at a time: `dev:local` removes the app containers when it starts, but stop `dev:local` yourself before `stack:up`. The server imports its `operator` account in the same way.
 
 To go back to files, remove `MONGODB_URL`. Changes made in the databases are not written back.
 

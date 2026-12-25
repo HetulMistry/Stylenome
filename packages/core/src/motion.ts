@@ -294,7 +294,9 @@ async function recordPage(
   let stage: SceneStage | null = null;
   try {
     const scene = await recordStage(page, signal, progress);
-    stage = scene && buildStage(path, scene.raw, scene.replay, scene.uniforms);
+    stage =
+      scene &&
+      buildStage(path, scene.raw, scene.replay, scene.uniforms, scene.seen);
   } catch (error) {
     // A scene that cannot be read does not cost the rest of the report.
     signal.throwIfAborted();

@@ -76,18 +76,18 @@ async function rescanned(library: Library) {
   await library.idle();
 }
 
-it("keeps only the current result and the one before it", async () => {
+it("keeps earlier results and deletes what no result uses", async () => {
   const library = await open();
   await scanned(library);
   await rescanned(library);
   await rescanned(library);
   expect(gap(library)).toBe(3);
-  expect(await readdir(join(root, id, "results"))).toHaveLength(2);
+  expect(await readdir(join(root, id, "results"))).toHaveLength(3);
   expect((await readdir(join(root, id))).sort()).toEqual([
     "item.json",
     "results",
   ]);
-  expect(String(await library.screenshot(id, "1-1440.jpg", true))).toBe(
+  expect(String(await library.screenshot(id, "1-1440.jpg", "previous"))).toBe(
     "1-1440 v2",
   );
   // The parts of a tall page belong to the design. Other files do not.

@@ -266,6 +266,11 @@ export function describeExperience(report: MotionReport): Experience {
             .filter(Boolean)
             .slice(0, 8),
           replay: stage.replay !== null,
+          preview: Boolean(stage.preview),
+          interactions: (stage.interactions ?? []).map(({ input, status }) => ({
+            input,
+            status,
+          })),
         }
       : null,
     libraries: report.libraries,

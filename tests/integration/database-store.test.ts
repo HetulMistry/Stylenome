@@ -177,9 +177,9 @@ it("imports files once, then keeps everything in the databases", async () => {
   expect(String(await second.library.screenshot(id, shot.file))).toBe(
     "image 3",
   );
-  expect(String(await second.library.screenshot(id, shot.file, true))).toBe(
-    "image 2",
-  );
+  expect(
+    String(await second.library.screenshot(id, shot.file, "previous")),
+  ).toBe("image 2");
   await second.accounts.logout(session);
   await second.library.remove(user, id);
   await second.close();

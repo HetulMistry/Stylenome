@@ -1,3 +1,5 @@
+import type { SceneStage } from "./model.js";
+import { interactionNames, interactionVerdicts } from "./stage-notes.js";
 import { playStage } from "./stage-player.js";
 import type { StageRecording } from "./stage.js";
 
@@ -21,6 +23,12 @@ export async function mountStage(play: typeof playStage) {
     stage = await play(canvas, recording);
   } catch (error) {
     status.textContent = `The scene cannot be shown here. ${error instanceof Error ? error.message : ""}`;
+    canvas.hidden = get("controls").hidden = true;
+    const preview = document.getElementById("preview");
+    if (preview) {
+      preview.hidden = false;
+      status.textContent += " This is the captured picture.";
+    }
     return;
   }
   const scroll = get<HTMLInputElement>("scroll");
@@ -100,13 +108,25 @@ export async function mountStage(play: typeof playStage) {
   requestAnimationFrame(frame);
 }
 
-export function renderStage(replay: string, heading: string) {
+/** A replay when there is one, the captured picture otherwise. Both explain themselves. */
+export function renderStage(
+  {
+    replay,
+    preview,
+    interactions = [],
+  }: Pick<SceneStage, "replay" | "preview" | "interactions">,
+  heading: string,
+  limits = "",
+) {
+  const picture = preview
+    ? `<img id="preview" src="${preview}" alt="The page as it was captured"${replay ? " hidden" : ""}>`
+    : "";
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="content-security-policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>3D scene replay</title>
 <style>
 :root { color-scheme: light dark; }
@@ -116,22 +136,58 @@ canvas { display: block; width: 100%; max-height: 78vh; object-fit: contain; bor
 .controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 12px 0; }
 .controls label { display: flex; flex: 1; gap: 12px; align-items: center; }
 .controls input { flex: 1; }
+#preview { display: block; width: 100%; border-radius: 8px; }
+h2 { font-size: 17px; margin: 28px 0 8px; }
+.tried { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; margin: 0; padding: 0; list-style: none; }
+.tried div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tried figure { margin: 0; }
+.tried img { display: block; width: 100%; border-radius: 6px; }
+.tried p { margin: 0 0 6px; }
 [hidden] { display: none !important; }
 button { font: inherit; padding: 4px 16px; cursor: pointer; }
 </style>
 </head>
 <body>
 <main>
-<canvas id="scene" aria-label="Replay of the 3D scene"></canvas>
-<div class="controls">
+${
+  replay
+    ? `<canvas id="scene" aria-label="Replay of the 3D scene"></canvas>
+<div class="controls" id="controls">
 <button type="button" id="play">Play</button>
 <label id="scroll-row">Scroll <input type="range" id="scroll" min="0" max="1" step="0.001" value="0"></label>
 </div>
-<p id="status" role="status">Preparing the scene</p>
+${picture}<p id="status" role="status">Preparing the scene</p>`
+    : picture
+}
+${limits ? `<p>${limits}</p>` : ""}
 <p>${heading}</p>
+${
+  interactions.length
+    ? `<h2>Before and after each input</h2>
+<ul class="tried">
+${interactions
+  .map(
+    ({
+      input,
+      status,
+      before,
+      after,
+    }) => `<li><p><b>${interactionNames[input]}.</b> ${interactionVerdicts[status]}.</p><div>
+<figure><img src="${before}" alt="The scene before"><figcaption>Before</figcaption></figure>
+<figure><img src="${after}" alt="The scene after"><figcaption>After</figcaption></figure>
+</div></li>`,
+  )
+  .join("\n")}
+</ul>`
+    : ""
+}
 </main>
-<template id="recording">${replay.replace(/[^A-Za-z0-9+/=]/g, "")}</template>
-<script>(${mountStage.toString()})(${playStage.toString()});</script>
+${
+  replay
+    ? `<template id="recording">${replay.replace(/[^A-Za-z0-9+/=]/g, "")}</template>
+<script>(${mountStage.toString()})(${playStage.toString()});</script>`
+    : ""
+}
 </body>
 </html>
 `;

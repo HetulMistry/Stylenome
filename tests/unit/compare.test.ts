@@ -5,6 +5,7 @@ import {
   compareDna,
   readCss,
 } from "../../packages/dna/src/index.js";
+import { compareScreens } from "../../packages/dna/src/index.js";
 import { hideShareToken } from "../../packages/logger/src/index.js";
 
 function design() {
@@ -191,4 +192,51 @@ it("keeps share tokens out of request logs", () => {
   expect(hideShareToken("/api/v1/share/secret_token/shots/1.jpg?v=1")).toBe(
     "/api/v1/share/[redacted]/shots/1.jpg?v=1",
   );
+});
+
+it("finds where two screenshots differ and ignores image noise", () => {
+  const shot = (colors: string[]) => {
+    const dna = design();
+    dna.screenshots = [
+      {
+        file: "1-1440.jpg",
+        path: "/",
+        width: 1440,
+        blocks: { columns: 2, colors: colors.join("") },
+      },
+    ];
+    return dna;
+  };
+  const white = "ffffff";
+  const before = shot(Array<string>(8).fill(white));
+  const after = shot([
+    white,
+    "fafafa",
+    white,
+    "ff0000",
+    ...Array(4).fill(white),
+  ]);
+  expect(compareScreens(before, before)[0]).toMatchObject({
+    changed: 0,
+    regions: [],
+  });
+  expect(compareScreens(before, after)).toEqual([
+    {
+      path: "/",
+      width: 1440,
+      changed: 1 / 8,
+      regions: [{ left: 0.5, top: 0.25, width: 0.5, height: 0.25 }],
+    },
+  ]);
+  // A page that lost its lower half changed by that half.
+  expect(
+    compareScreens(before, shot(Array<string>(4).fill(white)))[0],
+  ).toMatchObject({ changed: 0.5, regions: [] });
+  // Scans from before pictures were measured say so instead of "no change".
+  const old = design();
+  old.screenshots = [{ file: "1-1440.jpg", path: "/", width: 1440 }];
+  expect(compareDna(old, after)).toMatchObject({
+    visual: [],
+    notes: [expect.stringContaining("not compared")],
+  });
 });

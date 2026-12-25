@@ -67,6 +67,7 @@ jobs:
               and all(.services.gateway.ports[]; .host_ip == "127.0.0.1")'
           docker compose -f compose.yml -f compose.vps.yml up -d --build --wait --wait-timeout 240
           bash infrastructure/deploy/check.sh
+          node tests/deployment/fixture-scan.mjs
           bash tests/deployment/gateway-logs.sh
       - name: Rehearse encrypted backup and isolated recovery
         run: |

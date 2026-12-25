@@ -1,7 +1,19 @@
 /** Drives a page's 3D scene the way a visitor would, and records what it draws. */
 import { gzipSync } from "node:zlib";
-import { linkUniforms } from "@stylenome/motion";
-import type { RawStage, TakeKind } from "@stylenome/motion";
+import {
+  checkReplay,
+  frameSample,
+  judgeReplay,
+  linkUniforms,
+  pairFrames,
+  playStage,
+} from "@stylenome/motion";
+import type {
+  FramePair,
+  RawStage,
+  SceneStage,
+  TakeKind,
+} from "@stylenome/motion";
 import type { Page } from "./visit.js";
 
 const budget = 70_000;
@@ -16,6 +28,57 @@ export interface StageCapture {
   uniforms: Record<string, string[]>;
   /** The recording as compressed JSON in base64. Null when it was too large. */
   replay: string | null;
+  /** The page around the scene, and the frames of every input that was tried. */
+  seen: Pick<SceneStage, "preview" | "interactions">;
+}
+
+/** The first screen of the page. Null when the browser cannot picture it in time. */
+async function photograph(page: Page) {
+  const shot = await page
+    .screenshot({ type: "jpeg", quality: 70, timeout: 10_000 })
+    .catch(() => null);
+  return shot && shot.length < 1_000_000
+    ? { preview: `data:image/jpeg;base64,${shot.toString("base64")}` }
+    : {};
+}
+
+/** Plays the recording in a blank page and measures how far it is from the original. */
+async function compare(page: Page, replay: string, pairs: FramePair[]) {
+  const blank = await page.context().newPage();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const idle = pairs.flatMap(({ input, before, after }) =>
+      input === "time" ? [before.seconds, after.seconds] : [],
+    );
+    const shots = pairs.map(({ after: { kind, at, seconds, pixels } }) => ({
+      kind,
+      at,
+      seconds,
+      pixels,
+    }));
+    const steps = idle.length
+      ? Array.from(
+          { length: 9 },
+          (_, i) =>
+            Math.min(...idle) +
+            (i / 8) * (Math.max(...idle) - Math.min(...idle)),
+        )
+      : [0];
+    return await Promise.race([
+      blank.evaluate<number[]>(
+        `(${checkReplay.toString()})(${playStage.toString()}, ${JSON.stringify(replay)}, ${JSON.stringify(shots)}, ${JSON.stringify(steps)}, ${JSON.stringify(frameSample)})`,
+      ),
+      new Promise<null>((done) => {
+        timer = setTimeout(() => done(null), 20_000);
+      }),
+    ]);
+  } catch {
+    // Without a comparison the report says so. The recording still counts.
+    return null;
+  } finally {
+    clearTimeout(timer);
+    await blank.close();
+  }
 }
 
 export async function recordStage(
@@ -39,7 +102,9 @@ export async function recordStage(
   // Without a scene the window is left alone.
   if (!(await call<number | undefined>("begin"))) {
     const raw = await call<RawStage | undefined>("finish");
-    return raw?.canvases.length ? { raw, uniforms: {}, replay: null } : null;
+    return raw?.canvases.length || raw?.refused
+      ? { raw, uniforms: {}, replay: null, seen: await photograph(page) }
+      : null;
   }
   progress("Waiting for the 3D scene to load");
   await call("ready");
@@ -63,6 +128,7 @@ export async function recordStage(
     if (attempt >= 3 && (await sizes()) === before) break;
   }
   await call("begin");
+  let preview: Pick<SceneStage, "preview"> = {};
   const end = Date.now() + budget;
   const view = window3d;
   const move = (x: number, y: number) =>
@@ -74,6 +140,7 @@ export async function recordStage(
     progress("Reading the 3D scene");
     await move(0, 0);
     const pace = await call<number>("frames", 10);
+    preview = await photograph(page);
     // Eased movement needs time to arrive. Slow scenes get fewer frames of it.
     const settle = Math.max(6, Math.min(24, Math.round(900 / pace)));
     const take = async (kind: TakeKind, x: number, y = 0) => {
@@ -154,9 +221,24 @@ export async function recordStage(
   const replay = recording?.takes.length
     ? gzipSync(JSON.stringify(recording)).toString("base64")
     : null;
+  const kept = replay && replay.length <= maxReplay ? replay : null;
+  const pairs = pairFrames(raw.frames ?? []);
+  progress("Comparing the replay with the 3D scene");
   return {
     raw,
     uniforms,
-    replay: replay && replay.length <= maxReplay ? replay : null,
+    replay: kept,
+    seen: {
+      ...preview,
+      ...(pairs.length
+        ? {
+            interactions: judgeReplay(
+              pairs,
+              Object.keys(uniforms) as TakeKind[],
+              kept ? await compare(page, kept, pairs) : null,
+            ),
+          }
+        : {}),
+    },
   };
 }

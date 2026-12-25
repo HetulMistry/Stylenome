@@ -1,8 +1,13 @@
 import { expect, it } from "vitest";
 import {
   cssTokens,
+  figmaTokens,
   groupComponents,
+  penpotTokens,
+  renderDeveloperDocs,
+  renderGuidelines,
   semanticTokens,
+  storybookFiles,
   tailwindTokens,
   type CapturedElement,
   type SiteDna,
@@ -166,4 +171,134 @@ it("never reads paths from an untrusted manifest and keeps missing sources", asy
   expect(files).toEqual(["brand-123456789012345678901234.png"]);
   expect(kit.toString()).toContain("https://fixture.example/about");
   expect(kit.toString()).not.toContain("../item.json");
+});
+
+const full = {
+  ...dna,
+  title: "Fixture | <b>",
+  capturedAt: "2026-01-02T00:00:00.000Z",
+  components: {
+    components: [
+      {
+        kind: "button",
+        count: 3,
+        variants: [
+          { count: 2, style: { color: "var(--color-accent)" } },
+          { count: 1, style: { color: "#000000" } },
+        ],
+      },
+    ],
+    states: [],
+  },
+  color: {
+    ...dna.color,
+    colors: [
+      { role: "background", hex: "#ffffff", uses: 9 },
+      { role: "text", hex: "#767676", uses: 7 },
+      { role: "muted", hex: "#cccccc", uses: 2 },
+      ...dna.color.colors,
+    ],
+  },
+  typography: {
+    ...dna.typography,
+    families: [{ ...dna.typography.families[0], name: "Work Sans" }],
+    mobileScale: [],
+    weights: [400],
+  },
+  spacing: { ...dna.spacing, columns: [], grid: 0, flex: 0, header: null },
+  shape: { ...dna.shape, radii: [], depth: "flat", backdropBlur: false },
+  motion: {
+    ...dna.motion,
+    properties: [],
+    keyframes: [],
+    reducedMotion: false,
+  },
+  responsive: {
+    breakpoints: [640],
+    fluidType: false,
+    containerQueries: false,
+    viewports: [],
+  },
+  voice: {
+    headlines: [],
+    actions: [],
+    casing: "sentence",
+    wordsPerSentence: 0,
+    person: "you",
+  },
+  accessibility: {
+    contrastChecked: 10,
+    contrastFailures: 2,
+    focusStyles: true,
+    imagesMissingAlt: 0,
+    images: 0,
+    landmarks: [],
+  },
+  variables: {},
+  pages: [{ path: "/", title: "", sections: ["Hero"] }],
+  coverage: { discovered: 4, scanned: 2, fromSitemap: 0, notes: ["A limit."] },
+  screenshots: [],
+  provenance: null,
+} as unknown as SiteDna;
+
+it("writes token files that Figma and Penpot can import", () => {
+  const { light, dark } = figmaTokens(full);
+  const modes = [light, dark!].map((text) => JSON.parse(text));
+  // Figma skips a variable that one of the files does not have.
+  expect(Object.keys(modes[1].color)).toEqual(Object.keys(modes[0].color));
+  expect(modes[0].color.accent.$value.hex).toBe("#ff0080");
+  expect(modes[1].color.accent.$value.hex).toBe("#ff66b3");
+  expect(modes[1].color.text).toEqual(modes[0].color.text);
+  expect(modes[0].font.body.$value).toBe("Work Sans");
+  expect(modes[0].weight.body).toEqual({ $type: "number", $value: 400 });
+  expect(modes[0].duration["1"].$value).toEqual({ value: 0.15, unit: "s" });
+  expect(modes[0].shadow ?? modes[0].easing).toBeUndefined();
+
+  const penpot = JSON.parse(penpotTokens(full));
+  expect(penpot.$metadata.tokenSetOrder).toEqual(["Base", "Dark"]);
+  expect(penpot.Dark.color.accent).toEqual({
+    $type: "color",
+    $value: "#ff66b3",
+  });
+  expect(penpot.Base.text.body).toEqual({ $type: "fontSizes", $value: "16px" });
+  expect(penpot.Base.shadow["1"].$value).toEqual([
+    {
+      offsetX: "0",
+      offsetY: "8",
+      blur: "24",
+      spread: "0",
+      color: "#00000080",
+      inset: false,
+    },
+  ]);
+});
+
+it("writes stories that run on their own", async () => {
+  const files = storybookFiles(full);
+  expect(files["components.css"]).toContain(".button--2 {");
+  const load = (name: string) =>
+    import(
+      /* @vite-ignore */ `data:text/javascript,${encodeURIComponent(files[name]!.replace(/^import .*$/gm, ""))}`
+    );
+  const button = await load("Button.stories.js");
+  expect(button.default.title).toBe("Components/Button");
+  expect(button.Variant2.render()).toContain('class="button--2"');
+  const foundations = await load("Foundations.stories.js");
+  expect(foundations.Colors.render()).toContain("var(--color-accent)");
+  expect(foundations.Typography.render()).toContain("var(--text-body)");
+});
+
+it("writes guidelines and developer docs from the evidence", () => {
+  const guidelines = renderGuidelines(full);
+  // Text from the website must not add markup or break a table.
+  expect(guidelines).toContain("# Brand guidelines: Fixture    b ");
+  expect(guidelines).toContain("| text | background | 4.54 | Any text |");
+  expect(guidelines).toMatch(/\| muted \| background \| 1\.\d+ \| Decoration/);
+  expect(guidelines).toContain("Brand images were not collected");
+  expect(guidelines).toContain("A limit.");
+  const docs = renderDeveloperDocs(full);
+  expect(docs).toContain("| `--color-accent` | `#ff0080` | color |");
+  expect(docs).toContain("| `--color-accent` | `#ff66b3` |");
+  expect(docs).toContain("Measured on 3 elements in 2 variants.");
+  expect(docs).toContain("2 of 10 measured text elements were below WCAG AA");
 });

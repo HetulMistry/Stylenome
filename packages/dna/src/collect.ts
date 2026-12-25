@@ -343,6 +343,16 @@ export function collectPage(options: number | { limit: number }) {
     sampled = present.filter((element) => kept.has(element));
   }
 
+  /** Enough to find an element again: its tag, ID and first classes. */
+  const describe = (element: Element) => {
+    const plain = (name: string) => /^[a-z_][\w-]{0,40}$/i.test(name);
+    const id = plain(element.id) ? `#${element.id}` : "";
+    const classes = Array.from(element.classList)
+      .filter(plain)
+      .slice(0, id ? 0 : 2);
+    return [element.localName + id, ...classes].join(".");
+  };
+
   const px = (value: string) => {
     const size = parseFloat(value) || 0;
     // A hairline is still a line.
@@ -479,6 +489,8 @@ export function collectPage(options: number | { limit: number }) {
       tag,
       kind,
       hasText: text.length > 0,
+      selector: text ? describe(element) : "",
+      exempt: element.closest(":disabled,[aria-disabled=true]") !== null,
       // The words of a heading often sit in elements inside it.
       textLength: Math.min(
         /^h[1-6]$/.test(tag)
@@ -535,6 +547,87 @@ export function collectPage(options: number | { limit: number }) {
       height: Math.round(box.height),
     });
   }
+
+  const blockKind = (element: Element) => {
+    const tag = element.localName;
+    if (/^h[1-6]$/.test(tag)) return "heading";
+    if (/^(p|ul|ol|dl|blockquote|pre)$/.test(tag)) return "text";
+    if (/^(a|button)$/.test(tag)) return "action";
+    if (tag === "label" || tag === "small") return "label";
+    if (/^(img|picture|video|svg|canvas|figure|iframe)$/.test(tag))
+      return "media";
+    if (/^(section|header|footer|main)$/.test(tag)) return "section";
+    // Wrappers count as what they wrap when that is a single thing.
+    if (element.children.length === 1 && !element.textContent?.trim())
+      return "media";
+    return element.querySelector("a,button") &&
+      !element.querySelector("h1,h2,h3,h4,h5,h6,p,ul,ol,img,form")
+      ? "action"
+      : "group";
+  };
+  /** How blocks relate on a wide screen: grids, stacked neighbors, left edges. */
+  const relate = () => {
+    const grids = [];
+    const pairs = [];
+    const lefts = new Map<number, number>();
+    for (const element of sampled) {
+      if (element.closest("nav,footer,svg,table")) continue;
+      const style = getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      if (
+        blockKind(element) !== "group" &&
+        blockKind(element) !== "section" &&
+        box.width >= 40 &&
+        !/inline/.test(style.display)
+      )
+        lefts.set(Math.round(box.x), (lefts.get(Math.round(box.x)) ?? 0) + 1);
+      const children = Array.from(element.children)
+        .filter(
+          (child) =>
+            visible(child) &&
+            !/absolute|fixed/.test(getComputedStyle(child).position),
+        )
+        .slice(0, 60)
+        .map((child) => ({ child, box: child.getBoundingClientRect() }));
+      if (children.length < 2) continue;
+      if (/grid|flex/.test(style.display) && box.width >= viewportWidth * 0.3) {
+        const row = children.filter(
+          (entry) =>
+            Math.abs(entry.box.top - children[0]!.box.top) < 4 &&
+            entry.box.width >= 100,
+        );
+        if (row.length > 1 && grids.length < 60) {
+          const widths = row.map((entry) => entry.box.width);
+          grids.push({
+            columns: row.length,
+            gap: Math.max(0, px(String(row[1]!.box.left - row[0]!.box.right))),
+            rowGap: px(style.rowGap),
+            even: Math.max(...widths) - Math.min(...widths) <= 2,
+            width: Math.round(box.width),
+          });
+        }
+      }
+      for (let i = 1; i < children.length && pairs.length < 400; i++) {
+        const above = children[i - 1]!;
+        const below = children[i]!;
+        const gap = Math.round(below.box.top - above.box.bottom);
+        if (gap <= 0 || gap > 400) continue;
+        pairs.push({
+          from: blockKind(above.child),
+          to: blockKind(below.child),
+          gap,
+        });
+      }
+    }
+    return {
+      grids,
+      pairs,
+      edges: [...lefts]
+        .map(([x, count]) => ({ x, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 20),
+    };
+  };
 
   const variables: Record<string, string> = {};
   for (const element of [document.documentElement, document.body]) {
@@ -636,6 +729,7 @@ export function collectPage(options: number | { limit: number }) {
     ),
     width: viewportWidth,
     scrollWidth: document.documentElement.scrollWidth,
+    layout: viewportWidth >= 1024 ? relate() : null,
     elements,
     variables,
     navLinks,
@@ -667,14 +761,30 @@ export function collectPage(options: number | { limit: number }) {
   };
 }
 
+export interface FocusAudit {
+  /** Controls that Tab reached, and how many of them visibly changed. */
+  stops: number;
+  visible: number;
+  samples: { selector: string; indicator: string }[];
+  missing: string[];
+}
 type RawCapture = ReturnType<typeof collectPage>;
 type RawElement = RawCapture["elements"][number];
-export type CapturedElement = Omit<RawElement, "layers"> & {
+export type CapturedElement = Omit<
+  RawElement,
+  "layers" | "selector" | "exempt"
+> & {
+  selector?: string;
+  /** Inactive controls need no contrast. */
+  exempt?: boolean;
   /** The opaque color behind the element's text. Empty over a picture. */
   backdrop: string;
 };
-export type PageCapture = Omit<RawCapture, "elements"> & {
+export type PageCapture = Omit<RawCapture, "elements" | "layout"> & {
   elements: CapturedElement[];
+  layout?: RawCapture["layout"];
+  /** What pressing Tab showed. Only on pages that were read in detail. */
+  focus?: FocusAudit;
 };
 
 /** Turns see-through colors into the ones a reader sees. */

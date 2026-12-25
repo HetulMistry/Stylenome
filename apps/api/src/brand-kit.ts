@@ -3,7 +3,7 @@ import { semanticTokens, type SiteDna } from "@stylenome/dna";
 
 // ZIP32, stored entries. Names are generated ASCII and PNGs are already compressed.
 // Fixed DOS date (1980-01-01) keeps identical scans byte-for-byte reproducible.
-function zip(files: Map<string, Buffer>) {
+export function zip(files: Map<string, Buffer>) {
   const local: Buffer[] = [],
     directory: Buffer[] = [];
   let offset = 0;

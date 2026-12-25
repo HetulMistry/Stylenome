@@ -5,6 +5,7 @@ import type {
   DesignComparison,
   DesignShare,
   LibraryItem,
+  ScanSchedule,
   ScanSummary,
   SessionState,
 } from "@stylenome/contracts";
@@ -19,7 +20,11 @@ export { maxSitePages } from "@stylenome/contracts/limits";
 export type {
   DesignComparison,
   DesignShare,
+  DesignStats,
+  DesignUsage,
   LibraryItem,
+  ScanChanges,
+  ScanSchedule,
   ScanStatus,
   ScanSummary,
   SessionState,
@@ -51,6 +56,55 @@ export interface LibraryDetail extends LibraryItem {
     breakpoints?: { width: number; components: ComponentGroup[] }[];
   };
   previousAt: string | null;
+  /** What was wrong on which page. Null for a scan made before audits. */
+  audit?: {
+    checkedPages: number;
+    pagesWithProblems: number;
+    pages: {
+      path: string;
+      contrast: {
+        checked: number;
+        unmeasured: number;
+        failed: number;
+        failures: {
+          selector: string;
+          text: string;
+          background: string;
+          ratio: number;
+          required: number;
+          count: number;
+        }[];
+      };
+      focus: { stops: number; visible: number; missing: string[] } | null;
+      images: number;
+      imagesMissingAlt: number;
+      unnamedButtons: number;
+    }[];
+  } | null;
+  layout?: {
+    width: number;
+    pages: number;
+    grids: {
+      columns: number;
+      gap: number;
+      rowGap: number;
+      even: boolean;
+      width: number;
+      count: number;
+      pages: number;
+    }[];
+    pairs: {
+      from: string;
+      to: string;
+      gap: number;
+      count: number;
+      share: number;
+      pages: number;
+    }[];
+    proximity: { within: number; between: number } | null;
+  } | null;
+  /** Earlier results, newest first. Missing from an older API. */
+  versions?: { id: string; capturedAt: string }[];
   markdown: string | null;
   themes?: {
     version: 1;
@@ -79,6 +133,14 @@ export interface LibraryDetail extends LibraryItem {
   } | null;
   colors: { hex: string; role: string }[];
   type: { role: string; size: number; weight: number }[];
+  /** Missing from an older API. */
+  foundations?: {
+    families: { role: string; name: string; stack: string }[];
+    spacing: number[];
+    radii: number[];
+    shadows: string[];
+    breakpoints: number[];
+  } | null;
   pages: { path: string; sections: string[] }[];
   screenshots: { url: string; path: string; width: number }[];
   motion: {
@@ -93,6 +155,14 @@ export interface LibraryDetail extends LibraryItem {
       character: string;
       moments: { when: string; what: string; ref: string }[];
       counts: Record<string, number>;
+      scene?: {
+        interactions?:
+          | {
+              input: "time" | "scroll" | "pointer" | "drag";
+              status: "replays" | "differs" | "unsure" | "still";
+            }[]
+          | undefined;
+      } | null;
     } | null;
     files: { name: string; url: string }[];
   } | null;
@@ -132,10 +202,26 @@ export class ApiRequestError extends Error {
   }
 }
 
-export function createApiClient(origin: string) {
+export type DesignDownload =
+  | "brand-kit.zip"
+  | "figma-tokens.zip"
+  | "penpot-tokens.json"
+  | "storybook.zip"
+  | "tokens.css"
+  | "tokens.json";
+
+/**
+ * A browser sends the session cookie on its own. Elsewhere, pass `cookie` and
+ * `origin` headers.
+ */
+export function createApiClient(
+  origin: string,
+  headers: Record<string, string> = {},
+) {
   async function call<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await fetch(new URL(`/api/v1${path}`, origin), {
       ...init,
+      headers: { ...headers, ...(init?.headers as Record<string, string>) },
       credentials: "include",
     });
     if (!response.ok)
@@ -195,10 +281,7 @@ export function createApiClient(origin: string) {
     deleteBookmark: (id: string) =>
       call<{ deleted: boolean }>(`/bookmarks/${id}/delete`, { method: "POST" }),
     library: () => owned<LibraryItem[]>("/library"),
-    designDownload: (
-      id: string,
-      file: "brand-kit.zip" | "tokens.css" | "tokens.json",
-    ) =>
+    designDownload: (id: string, file: DesignDownload) =>
       new URL("/api/v1/library/" + encodeURIComponent(id) + "/" + file, origin)
         .href,
     libraryItem: (id: string) => owned<LibraryDetail>(`/library/${id}`),
@@ -211,6 +294,8 @@ export function createApiClient(origin: string) {
       post<LibraryItem>("/library/scans", { url, maxPages, fullText, motion }),
     rescanItem: (id: string) =>
       call<LibraryItem>(`/library/${id}/rescan`, { method: "POST" }),
+    scheduleItem: (id: string, every: ScanSchedule["every"] | null) =>
+      post<LibraryItem>(`/library/${id}/schedule`, { every }),
     shareItem: (id: string) =>
       call<DesignShare>(`/library/${id}/share`, { method: "POST" }),
     revokeShare: (id: string) =>

@@ -14,6 +14,7 @@ import { DomainError } from "@stylenome/errors";
 import { normalizeUrl } from "@stylenome/security";
 import type { resolvePublicDestination } from "@stylenome/security";
 import { BrandCapture } from "./brand.js";
+import { auditFocus } from "./focus.js";
 import { internStrings } from "./intern.js";
 import { readInOrder } from "./lanes.js";
 import { readThemes } from "./themes.js";
@@ -89,7 +90,16 @@ async function takeShots(page: Page, name: string) {
       clip: { x: 0, y, width, height },
       timeout: 10_000,
     });
-  const files = [{ file: `${name}.jpg`, bytes: await take(0, total) }];
+  // A busy browser can return a tall picture before its scrolling blocks are
+  // painted, so take it again until two agree. A moving page never does.
+  let whole = await take(0, total);
+  for (let retry = 0; retry < 3; retry++) {
+    const again = await take(0, total).catch(() => whole);
+    const painted = again.equals(whole);
+    whole = again;
+    if (painted) break;
+  }
+  const files = [{ file: `${name}.jpg`, bytes: whole }];
   if (total > tileHeight)
     for (let y = 0; y < total; y += tileHeight) {
       const bytes = await take(y, Math.min(tileHeight, total - y)).catch(
@@ -100,6 +110,49 @@ async function takeShots(page: Page, name: string) {
       files.push({ file: `${name}-p${files.length}.jpg`, bytes });
     }
   return files;
+}
+
+/** Average colors of a grid of blocks, to find what changed between scans. */
+async function readBlocks(blank: Page, bytes: Buffer, width: number) {
+  const columns = width >= 768 ? 32 : 16;
+  const colors = await blank.evaluate(
+    async ({ data, columns }) => {
+      const binary = atob(data);
+      const picture = await createImageBitmap(
+        new Blob([Uint8Array.from(binary, (c) => c.charCodeAt(0))]),
+      );
+      const rows = Math.ceil((picture.height * columns) / picture.width);
+      const source = new OffscreenCanvas(
+        picture.width,
+        picture.height,
+      ).getContext("2d", { willReadFrequently: true })!;
+      source.drawImage(picture, 0, 0);
+      const size = picture.width / columns;
+      let colors = "";
+      for (let row = 0; row < rows; row++) {
+        const top = Math.floor(row * size);
+        const height = Math.min(Math.ceil(size), picture.height - top);
+        for (let column = 0; column < columns; column++) {
+          const { data } = source.getImageData(
+            Math.floor(column * size),
+            top,
+            Math.ceil(size),
+            Math.max(1, height),
+          );
+          const sum = [0, 0, 0];
+          for (let i = 0; i < data.length; i += 4)
+            for (let c = 0; c < 3; c++) sum[c]! += data[i + c]!;
+          for (const value of sum)
+            colors += Math.round(value / (data.length / 4))
+              .toString(16)
+              .padStart(2, "0");
+        }
+      }
+      return colors;
+    },
+    { data: bytes.toString("base64"), columns },
+  );
+  return { columns, colors };
 }
 
 /**
@@ -177,6 +230,8 @@ export async function scanSite({
       };
       const lanes = [await openLane()];
       const { page } = lanes[0]!;
+      // Pictures are measured here, out of reach of the site's own scripts.
+      const blank = await context.newPage();
       const intern = internStrings();
       let inlineLength = 0;
 
@@ -198,7 +253,7 @@ export async function scanSite({
       const homeLinks = await pageLinks(page);
 
       progress({ step: "Finding pages", scanned: 0, total: limit });
-      const { robots, listed } = await discover(
+      const { robots, listed, unreadableRobots } = await discover(
         context,
         origin,
         cancellation,
@@ -281,6 +336,11 @@ export async function scanSite({
             const [whole, ...parts] = files;
             if (whole) {
               shots.push(...files);
+              const blocks = await readBlocks(
+                blank,
+                whole.bytes,
+                viewport.width,
+              ).catch(() => null);
               screenshots.push({
                 file: whole.file,
                 path,
@@ -288,6 +348,7 @@ export async function scanSite({
                 ...(parts.length
                   ? { tiles: parts.map(({ file }) => file) }
                   : {}),
+                ...(blocks ? { blocks } : {}),
               });
             }
           }
@@ -311,6 +372,9 @@ export async function scanSite({
           } catch {
             cancellation.throwIfAborted();
           }
+          // Last, because focusing a control can open menus.
+          const focus = await auditFocus(page).catch(() => null);
+          if (focus) captures[0]!.focus = focus;
         }
         return { path, captures, sheets: lane.sheets };
       };
@@ -408,9 +472,11 @@ export async function scanSite({
         themes.pages.length < Math.min(samples.length, responsivePages)
           ? "Theme comparison was unavailable on some pages."
           : "",
-        blocked
-          ? `${blocked} addresses were skipped because of robots.txt.`
-          : "",
+        unreadableRobots
+          ? "The website's robots.txt could not be read, so only the page you asked for was scanned."
+          : blocked
+            ? `${blocked} addresses were skipped because of robots.txt.`
+            : "",
         budgetSpent()
           ? "The network budget was reached. Coverage may be incomplete."
           : samples.length < known.size - blocked &&

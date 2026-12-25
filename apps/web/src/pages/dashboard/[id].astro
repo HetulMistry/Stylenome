@@ -1,6 +1,7 @@
 ---
 import Layout from "../../Layout.astro";
-import Page from "../../../app/dashboard/[id]/page";
+import SidebarWidth from "../../SidebarWidth.astro";
+import Page from "../../../app/dashboard/page";
 
 export const prerender = false;
 
@@ -9,5 +10,6 @@ if (!id) return new Response(null, { status: 404 });
 ---
 
 <Layout title="Design - Stylenome">
-  <Page client:load id={id} />
+  <SidebarWidth />
+  <Page client:load design={id} />
 </Layout>

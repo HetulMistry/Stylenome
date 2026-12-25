@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: Leave blank to preview. Type PUBLISH to release all six packages from main.
+        description: Leave blank to preview. Type PUBLISH to release all eight packages from main.
         required: false
         type: string
 

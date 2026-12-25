@@ -43,4 +43,4 @@ The scanner and the gateway can both reach the canary directly, and each leaves 
 
 ## Limits
 
-The check covers IPv4, TCP and the browser. It does not test DNS queries by a compromised scanner process, and such a process could reach the API and worker on the `scan` network. The scanner container uses [the seccomp profile from Playwright](../../infrastructure/docker/chromium-seccomp.json), which is Docker's default plus user namespaces. Stylenome also allows `chroot` in it, because the container drops every capability and Docker then blocks that call. Chromium can use it only inside its own namespace.
+The check covers IPv4, TCP and the browser. It does not test DNS queries by a compromised scanner process, and such a process could reach the API and worker on the `scan` network. The scanner and worker containers use [the seccomp profile from Playwright](../../infrastructure/docker/chromium-seccomp.json), which is Docker's default plus user namespaces. Stylenome also allows `chroot` in it, because these containers drop every capability and Docker then blocks that call. Chromium can use it only inside its own namespace.

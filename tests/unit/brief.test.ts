@@ -201,6 +201,18 @@ describe("quality gate", () => {
   });
 });
 
+it("stops at once when the settings are wrong", async () => {
+  let calls = 0;
+  const { ai } = model(() => {
+    calls++;
+    throw new DomainError("AI_MISCONFIGURED", "no such model", 502);
+  });
+  await expect(writeBrief({ ai, markdown: "#", shots })).rejects.toThrow(
+    "no such model",
+  );
+  expect(calls).toBe(2);
+});
+
 describe("second pass", () => {
   it("retries a part that failed in the first pass", async () => {
     let philosophyCalls = 0;
