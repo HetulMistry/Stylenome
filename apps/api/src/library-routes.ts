@@ -1,4 +1,11 @@
-import { renderPreview, semanticTokens } from "@stylenome/dna";
+import {
+  figmaTokens,
+  penpotTokens,
+  renderPreview,
+  semanticTokens,
+  storybookFiles,
+} from "@stylenome/dna";
+import type { SiteDna } from "@stylenome/dna";
 import type {
   FastifyInstance,
   FastifyPluginAsync,
@@ -12,13 +19,16 @@ import {
   mashupInput,
   mashupSuggestionInput,
   mashupSourcesInput,
+  scheduleInput,
   shareToken,
   siteScanInput,
+  versionId,
 } from "@stylenome/contracts";
 import { motionFileNames, sceneFileNames } from "@stylenome/core";
 import type { MotionFile, SceneFile } from "@stylenome/core";
 import { assertPublicDestination, normalizeUrl } from "@stylenome/security";
 import type { AIProvider } from "@stylenome/ai";
+import { zip } from "./brand-kit.js";
 import { previewMashup, suggestMashup } from "./mashup.js";
 import { sameOrigin } from "./auth.js";
 import type { LocalAccounts } from "./auth.js";
@@ -42,8 +52,48 @@ const isolated =
   "sandbox allow-scripts; default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
 const themeQuery = z.object({ theme: z.enum(["light", "dark"]).optional() });
 const fileName = z
-  .enum(["DESIGN.md", "CLAUDE.md", "AGENTS.md"])
+  .enum([
+    "DESIGN.md",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "GUIDELINES.md",
+    "DEVELOPER.md",
+  ])
   .default("DESIGN.md");
+const archive = (files: Record<string, string | null>) =>
+  zip(
+    new Map(
+      Object.entries(files).flatMap(([name, text]) =>
+        text === null ? [] : [[name, Buffer.from(text)]],
+      ),
+    ),
+  );
+/** Files made from the measurements alone, for scans and mashups. */
+const downloads: Record<
+  string,
+  { type: string; make: (dna: SiteDna) => string | Buffer }
+> = {
+  "tokens.json": {
+    type: "application/json",
+    make: (dna) => semanticTokens(dna).json,
+  },
+  "tokens.css": { type: "text/css", make: (dna) => semanticTokens(dna).css },
+  "figma-tokens.zip": {
+    type: "application/zip",
+    make: (dna) => {
+      const { light, dark } = figmaTokens(dna);
+      return archive({
+        "Light.tokens.json": light,
+        "Dark.tokens.json": dark,
+      });
+    },
+  },
+  "penpot-tokens.json": { type: "application/json", make: penpotTokens },
+  "storybook.zip": {
+    type: "application/zip",
+    make: (dna) => archive(storybookFiles(dna)),
+  },
+};
 
 export function libraryRoutes(
   library: Library,
@@ -106,36 +156,24 @@ export function libraryRoutes(
       async (request) =>
         library.detail(await user(request), params.parse(request.params).id),
     );
-    for (const file of [
-      "tokens.json",
-      "tokens.css",
-      "brand-kit.zip",
-    ] as const) {
+    for (const file of [...Object.keys(downloads), "brand-kit.zip"]) {
       app.get(
         "/library/:id/" + file,
         { schema: { params: json(params), summary: "Download " + file } },
         async (request, reply) => {
           const owner = await user(request);
           const { id } = params.parse(request.params);
-          const data =
-            file === "brand-kit.zip"
-              ? await library.downloadKit(owner, id)
-              : semanticTokens(library.mashupSource(owner, id).dna)[
-                  file === "tokens.json" ? "json" : "css"
-                ];
+          const download = downloads[file];
+          const data = download
+            ? download.make(library.mashupSource(owner, id).dna)
+            : await library.downloadKit(owner, id);
           return reply
             .header("Cache-Control", "private, no-store")
             .header(
               "Content-Disposition",
               'attachment; filename="' + file + '"',
             )
-            .type(
-              file === "brand-kit.zip"
-                ? "application/zip"
-                : file === "tokens.json"
-                  ? "application/json"
-                  : "text/css",
-            )
+            .type(download?.type ?? "application/zip")
             .send(data);
         },
       );
@@ -174,6 +212,22 @@ export function libraryRoutes(
         if (url) await check(url);
         return reply.code(202).send(await library.rescan(userId, id));
       },
+    );
+    app.post(
+      "/library/:id/schedule",
+      {
+        schema: {
+          summary: "Repeat a scan every day or week, or stop repeating it",
+          params: json(params),
+          body: json(scheduleInput),
+        },
+      },
+      async (request) =>
+        library.schedule(
+          await user(request),
+          params.parse(request.params).id,
+          scheduleInput.parse(request.body).every,
+        ),
     );
     app.post(
       "/library/:id/brief",
@@ -345,15 +399,15 @@ export function libraryRoutes(
         ),
     );
     app.get(
-      "/dna/:id/previous/shots/:file",
+      "/dna/:id/:version/shots/:file",
       {
         config: { rateLimit: { max: 600, timeWindow: "1 minute" } },
-        schema: { summary: "Get a screenshot from before the last rescan" },
+        schema: { summary: "Get a screenshot of an earlier version" },
       },
       async (request, reply) => {
         const owner = await user(request);
-        const { id, file } = params
-          .extend({ file: z.string() })
+        const { id, file, version } = params
+          .extend({ file: z.string(), version: versionId })
           .parse(request.params);
         return reply
           .type("image/jpeg")
@@ -361,7 +415,7 @@ export function libraryRoutes(
             await library.screenshot(
               library.requireOwner(owner, id),
               file,
-              true,
+              version,
             ),
           );
       },
@@ -454,10 +508,17 @@ function designFiles(
     async (request, reply) => {
       const { id, base } = await open(request);
       const { file } = z.object({ file: fileName }).parse(request.params);
+      const markdown =
+        file === "GUIDELINES.md" || file === "DEVELOPER.md"
+          ? library.handbook(id, file)
+          : library.markdown(id, base);
+      // Only the share address has a base. The owner's own reads do not count.
+      if (base && file !== "GUIDELINES.md" && file !== "DEVELOPER.md")
+        library.recordUse(id, "DESIGN.md");
       return reply
         .type("text/markdown; charset=utf-8")
         .header("content-disposition", disposition(request, file))
-        .send(library.markdown(id, base));
+        .send(markdown);
     },
   );
   app.get(

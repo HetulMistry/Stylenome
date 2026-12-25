@@ -4,10 +4,14 @@ import { z } from "zod";
 import type { AIProvider } from "@stylenome/ai";
 import { shareToken } from "@stylenome/contracts";
 import { DomainError } from "@stylenome/errors";
-import { createDesignServer } from "@stylenome/mcp";
+import { createDesignServer, toolNames } from "@stylenome/mcp";
 import type { Library } from "./library.js";
 
 const params = z.object({ token: shareToken });
+const toolCall = z.object({
+  method: z.literal("tools/call"),
+  params: z.object({ name: z.string() }),
+});
 
 /**
  * One MCP server per shared design, over streamable HTTP and without sessions.
@@ -34,7 +38,12 @@ export function mcpRoutes(
         // A rebound DNS name reaches this server with a foreign Host.
         if (hosts && !hosts.has((request.headers.host ?? "").toLowerCase()))
           throw new DomainError("INVALID_HOST", "Host not allowed.", 403);
-        const design = library.design(params.parse(request.params).token);
+        const { token } = params.parse(request.params);
+        const design = library.design(token);
+        const call = toolCall.safeParse(request.body);
+        // Names come from the client, so only known ones reach storage.
+        if (call.success && toolNames.has(call.data.params.name))
+          library.recordUse(library.shared(token), call.data.params.name);
         reply.header("cache-control", "private, no-store");
         const headers = new Headers();
         for (const [name, value] of Object.entries(request.headers))

@@ -86,7 +86,9 @@ const app = await createApp({
 app.addHook("onClose", async () => {
   try {
     // Stopped scans still save their state.
+    library?.stopSchedules();
     await library?.idle();
+    await library?.saveUsage();
     await content?.close();
     await queue.close();
   } finally {

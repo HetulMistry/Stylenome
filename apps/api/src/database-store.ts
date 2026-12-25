@@ -176,6 +176,7 @@ export async function openRecords(
       const folders = [
         item.result,
         ...(item.previousAt ? [item.previous] : []),
+        ...item.history.map(({ result }) => result),
       ];
       for (const folder of folders)
         for (const name of await source.files(id, folder)) {
