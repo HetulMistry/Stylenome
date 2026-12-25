@@ -179,6 +179,13 @@ export async function writeBrief({
           const status = error instanceof DomainError ? error.status : 0;
           if (status === 429) await wait(retryDelayMs * (attempt + 1), signal);
           else if (images) images = undefined;
+          // Some servers also answer 404 for pictures, so this comes after them.
+          else if (
+            !done.size &&
+            error instanceof DomainError &&
+            error.code === "AI_MISCONFIGURED"
+          )
+            throw error;
           else await wait(retryDelayMs / 4, signal);
         }
       }

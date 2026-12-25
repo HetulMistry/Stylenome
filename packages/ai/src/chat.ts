@@ -44,13 +44,18 @@ type Input = Parameters<AIProvider["generate"]>[0];
 
 const fail = (message: string, status = 502) =>
   new DomainError("AI_FAILED", message, status);
+/** Asking again cannot help until the settings change. */
+const misconfigured = (message: string) =>
+  new DomainError("AI_MISCONFIGURED", message, 502);
 const failStatus = (status: number) =>
   status === 429
     ? fail("The AI model is rate limited. Try again later.", 429)
     : status === 401 || status === 403
-      ? fail("The AI server rejected the key. Check the AI keys in .env.")
+      ? misconfigured(
+          "The AI server rejected the key. Check the AI keys in .env.",
+        )
       : status === 404
-        ? fail(
+        ? misconfigured(
             "The AI server has no such model, or no service is connected to it. Check STYLENOME_AI_MODEL and the connections of your AI router.",
           )
         : fail(`The AI server answered with status ${status}.`);
@@ -296,7 +301,9 @@ export function aiFromEnv(env: NodeJS.ProcessEnv = process.env): AIProvider {
   if (provider === "omniroute") {
     const omniRoute = chatProvider({
       id: provider,
-      baseUrl: baseUrl || omniRouteUrl,
+      // Compose names its own gateway apart from STYLENOME_AI_BASE_URL, or the
+      // prompts of another provider would go there too.
+      baseUrl: baseUrl || env.STYLENOME_OMNIROUTE_URL?.trim() || omniRouteUrl,
       model: model || "auto",
       apiKey,
       headers: omniRouteHeaders,
