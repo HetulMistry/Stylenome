@@ -29,6 +29,21 @@ const motionNames = [
 ] as const;
 type MotionName = (typeof motionNames)[number];
 
+/** Every tool a design server can offer. Usage counts accept no other name. */
+export const toolNames: ReadonlySet<string> = new Set([
+  "get_design_overview",
+  "get_design_brief",
+  "get_tokens",
+  "get_section",
+  "get_component",
+  "get_screenshot",
+  "check_css",
+  "search_website_text",
+  "get_motion",
+  "ask_design",
+  "plan_screen",
+]);
+
 const maxText = 60_000;
 const maxAiCalls = 2;
 const maxAiPerMinute = 20;
