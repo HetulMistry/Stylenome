@@ -26,6 +26,9 @@ const descriptions = {
     "Turn a page snapshot into a validated design system with evidence references.",
   exporters: "Serialize design observations as JSON or CSS color variables.",
   dna: "Analyze captured pages and stylesheets, compare design fingerprints and derive tokens.",
+  contracts: "Validate the requests and responses of the Stylenome API.",
+  "api-client":
+    "Call a self-hosted Stylenome API with typed requests and responses.",
   motion:
     "Compose and sample CSS animation timelines and inspect captured motion.",
 };
