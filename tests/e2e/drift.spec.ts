@@ -31,6 +31,7 @@ for (const width of [1280, 375]) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     let share: object | null = null;
     let failing = true;
+    let schedule: object | null = null;
     const compared: string[] = [];
     await page.route("http://127.0.0.1:4000/api/v1/**", (route) => {
       const { pathname, search } = new URL(route.request().url());
@@ -45,6 +46,10 @@ for (const width of [1280, 375]) {
           mcp: "http://127.0.0.1:4000/api/v1/share/token/mcp",
         };
       if (pathname.endsWith("/revoke")) share = null;
+      if (pathname.endsWith("/schedule")) {
+        const { every } = route.request().postDataJSON();
+        schedule = every && { every, nextAt: "2026-01-09T00:00:00.000Z" };
+      }
       if (pathname.endsWith("/compare")) {
         compared.push(search);
         if (failing)
@@ -60,6 +65,12 @@ for (const width of [1280, 375]) {
         url: "https://example.com/",
         createdAt: "2026-01-02T00:00:00.000Z",
         previousAt: "2026-01-01T00:00:00.000Z",
+        versions: [
+          { id: "previous", capturedAt: "2026-01-01T00:00:00.000Z" },
+          { id: "oldest", capturedAt: "2025-12-01T00:00:00.000Z" },
+        ],
+        schedule,
+        changes: { tokens: 1, screenshots: 1, compared: 2 },
         kind: "scan",
         status: "completed",
         markdown: "Design",
@@ -90,6 +101,14 @@ for (const width of [1280, 375]) {
                   },
                 ],
                 unchanged: 30,
+                visual: [
+                  {
+                    path: "/",
+                    width: 1440,
+                    changed: 0.125,
+                    regions: [{ left: 0, top: 0.5, width: 1, height: 0.1 }],
+                  },
+                ],
                 notes: ["The earlier scan read fewer pages."],
               }
             : pathname.endsWith("/library")
@@ -115,6 +134,15 @@ for (const width of [1280, 375]) {
     await page.getByRole("button", { name: "Confirm revoke" }).click();
     await expect(link).toHaveCount(0);
 
+    const repeat = page.getByRole("region", { name: "Repeat this scan" });
+    await expect(repeat).toContainText(
+      "found 1 drifted token, and 1 of 2 screenshots changed",
+    );
+    await repeat.getByLabel("Scan again").focus();
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("option", { name: "Every week" }).click();
+    await expect(repeat.getByRole("status")).toContainText("Next scan after");
+
     const drift = page.getByRole("region", { name: "Token drift" });
     const choice = drift.getByLabel("Compare with an earlier scan");
     await choice.focus();
@@ -124,6 +152,11 @@ for (const width of [1280, 375]) {
       timeout: 15_000,
     });
     failing = false;
+    await choice.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("option", { name: /Earlier version/ }).click();
+    await expect(drift.getByRole("status")).toBeVisible();
+    expect(compared.at(-1)).toBe("?with=oldest");
     await choice.focus();
     await page.keyboard.press("ArrowDown");
     await page.getByRole("option", { name: /Older/ }).click();
@@ -144,7 +177,9 @@ for (const width of [1280, 375]) {
       .getByRole("button", { name: "Show smaller differences" })
       .click();
     await expect(drift.getByText("#eeeeee")).toBeVisible();
-    await drift.getByText("Compare 1 screenshot").click();
+    await drift.getByText("Compare 1 screenshot, 1 looks different").click();
+    await expect(drift.getByText("12.5% of the page looks")).toBeVisible();
+    await expect(drift.locator(".shot-frame i")).toHaveCount(1);
     await expect(drift.getByRole("img")).toHaveCount(2);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

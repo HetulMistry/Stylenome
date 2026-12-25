@@ -1,6 +1,31 @@
 import { expect, test } from "@playwright/test";
 import { readThemes } from "../../packages/core/src/themes.js";
 
+test("reads the colors a slow theme fade ends on", async ({ page }) => {
+  await page.setContent(`<style>
+    * { transition: color 1s, background-color 1s; }
+    html { color: #111111; background: #ffffff; }
+    html[data-theme="dark"] { color: #eeeeee; background: #101010; }
+  </style>
+  <main><section><p>Some text that inherits its color.</p></section></main>
+  <script>
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) =>
+      setTimeout(() => {
+        document.documentElement.dataset.theme = e.matches ? "dark" : "light";
+      }, 5));
+  </script>`);
+  const { result } = await readThemes(
+    page,
+    "/",
+    "",
+    100,
+    new AbortController().signal,
+  );
+  expect(result.variants[1]!.colors.map(({ hex }) => hex)).toEqual(
+    expect.arrayContaining(["#101010", "#eeeeee"]),
+  );
+});
+
 test("compares theme evidence and motion in a saved design", async ({
   page,
 }) => {
@@ -47,6 +72,7 @@ test("compares theme evidence and motion in a saved design", async ({
         createdAt: "2026-01-01",
         markdown: "Example",
         link: "https://example.test/DESIGN.md",
+        palette: [],
         colors: [],
         type: [],
         pages: [],

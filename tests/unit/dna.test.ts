@@ -132,6 +132,12 @@ it("follows robots.txt and reads sitemaps", () => {
   expect(allowed("/admin/public/a")).toBe(true);
   expect(allowed("/index.php")).toBe(false);
   expect(allowed("/pricing")).toBe(true);
+  // Rules that name the crawler replace the general ones, wherever they stand.
+  expect(
+    parseRobots(
+      "User-agent: *\nDisallow: /\n\nUser-agent: other\nUser-agent: Stylenome\nDisallow: /private\n\nUser-agent: other\nDisallow: /x",
+    ),
+  ).toEqual({ sitemaps: [], disallow: ["/private"], allow: [] });
   expect(
     parseSitemap(
       "<sitemapindex><loc>https://example.com/a.xml</loc></sitemapindex>",

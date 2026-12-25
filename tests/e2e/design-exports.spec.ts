@@ -41,6 +41,7 @@ for (const width of [1280, 390]) {
                   status: "completed",
                   markdown: "Design",
                   link: "https://example.com/DESIGN.md",
+                  palette: [],
                   colors: [],
                   type: [],
                   screenshots: [],

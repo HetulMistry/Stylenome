@@ -9,6 +9,7 @@ import {
   motionReportSchema,
 } from "../../packages/motion/src/index.js";
 import { scenePage } from "../fixtures/scene.js";
+import { threeFiles, threePage } from "../fixtures/three-scene.js";
 
 const linkedPage = `<!doctype html>
 <html lang="en"><head><title>Linked fixture</title><style>
@@ -30,11 +31,16 @@ let turn = 0; setInterval(() => { document.getElementById("clock").style.transfo
 </script></body></html>`;
 
 async function capture(html: string) {
-  const server = createServer((request, response) =>
-    request.url === "/"
-      ? response.writeHead(200, { "content-type": "text/html" }).end(html)
-      : response.writeHead(404).end(),
-  );
+  const server = createServer((request, response) => {
+    const script = threeFiles[request.url!];
+    if (request.url === "/")
+      response.writeHead(200, { "content-type": "text/html" }).end(html);
+    else if (script)
+      response
+        .writeHead(200, { "content-type": "text/javascript" })
+        .end(script);
+    else response.writeHead(404).end();
+  });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as AddressInfo;
   try {
@@ -212,4 +218,73 @@ it("replays a WebGL scene pixel for pixel", async () => {
   } finally {
     await browser.close();
   }
+}, 120_000);
+
+it("records a late three.js scene and checks every input against its replay", async () => {
+  const report = await capture(threePage());
+  const { stage } = report;
+  expect(stage?.engine).toMatch(/^three\.js r\d+/);
+  expect(stage?.scene?.objects.map(({ name }) => name).sort()).toEqual([
+    "dragged",
+    "idle",
+    "scrolled",
+  ]);
+  expect(
+    stage?.interactions?.map(({ input, status }) => [input, status]),
+  ).toEqual([
+    ["time", "replays"],
+    ["scroll", "replays"],
+    ["pointer", "replays"],
+    ["drag", "replays"],
+  ]);
+  for (const { before, after } of stage!.interactions!)
+    expect(before).not.toBe(after);
+
+  // The HTML and CSS around the scene are in the picture of the page.
+  const browser = await chromium.launch({ chromiumSandbox: true });
+  try {
+    const page = await browser.newPage();
+    const heading = await page.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const pen = new OffscreenCanvas(image.width, 110).getContext("2d")!;
+      pen.drawImage(image, 0, 0);
+      const { data } = pen.getImageData(0, 0, image.width, 110);
+      let yellow = 0;
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i]! > 220 && data[i + 1]! > 160 && data[i + 2]! < 140)
+          yellow++;
+      return yellow;
+    }, stage!.preview!);
+    expect(heading).toBeGreaterThan(500);
+    await page.setContent(motionFiles(report)["scene.html"]!);
+    await page.waitForSelector("[data-drawn]");
+    expect(await page.locator(".tried li").count()).toBe(4);
+    expect(await page.locator("#preview").isVisible()).toBe(false);
+  } finally {
+    await browser.close();
+  }
+}, 180_000);
+
+it("keeps a picture and an explanation when WebGL cannot be opened", async () => {
+  const report = await capture(threePage(true));
+  const { stage } = report;
+  expect(stage).toMatchObject({ refused: true, replay: null });
+  expect(report.notes.join(" ")).toContain("WebGL was not available");
+  const files = motionFiles(report);
+  expect(files["SCENE.md"]).toContain("WebGL was not available");
+  const browser = await chromium.launch({ chromiumSandbox: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(files["scene.html"]!);
+    expect(await page.locator("#preview").isVisible()).toBe(true);
+    expect(await page.locator("main").innerText()).toContain(
+      "WebGL was not available",
+    );
+  } finally {
+    await browser.close();
+  }
+  // The rest of the report is still there.
+  expect(files["replay.html"]).toBeTruthy();
 }, 120_000);

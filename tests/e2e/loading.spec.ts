@@ -72,6 +72,7 @@ test("a theme switch works with its effect and without it", async ({
     colorScheme: "light",
     reducedMotion: "no-preference",
   });
+  await answer(page, null);
   const root = page.locator("html");
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Switch to dark theme" }).click();
