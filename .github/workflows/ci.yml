@@ -108,4 +108,4 @@ jobs:
           release="stylenome/releases/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git archive --format=tar HEAD | ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/hosts" "$LOGIN@$HOST" \
-            "set -eu; umask 077; mkdir -p stylenome/releases; mkdir '$release'; tar -xf - -C '$release'; bash '$release/infrastructure/deploy/release.sh'"
+            "set -eu; umask 022; mkdir -p stylenome/releases; mkdir '$release'; tar -xf - -C '$release'; bash '$release/infrastructure/deploy/release.sh'"
