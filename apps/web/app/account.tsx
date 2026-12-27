@@ -28,7 +28,8 @@ export function useRequiredSession() {
 
 export function explain(error: Error) {
   if (error instanceof ApiRequestError) {
-    if (error.status === 429)
+    // The request limit has no message of its own, unlike a locked login.
+    if (error.status === 429 && error.response.code === "INVALID_REQUEST")
       return "Too many attempts. Wait a minute and try again.";
     return error.message;
   }

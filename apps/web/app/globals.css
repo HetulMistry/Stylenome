@@ -544,8 +544,15 @@ h1 {
   margin-bottom: 20px;
 }
 
-.password-field:has(+ #password-hint) {
+.password-field:has(+ :is(#password-hint, .forgot-link)) {
   margin-bottom: 0;
+}
+
+.forgot-link {
+  display: inline-block;
+  margin: 4px 0 16px;
+  padding-block: 4px;
+  font-size: 14px;
 }
 
 .login-form .password-field input {
@@ -1487,6 +1494,7 @@ footer .wordmark svg {
 }
 
 .auth h1 {
+  outline: none;
   font-size: clamp(30px, 3vw, 38px);
   letter-spacing: -0.045em;
 }
@@ -1528,7 +1536,8 @@ footer .wordmark svg {
   color: var(--color-muted);
 }
 
-.auth-switch a {
+:is(.auth-switch, .auth-intro) a,
+.forgot-link {
   color: var(--color-accent);
   font-weight: 500;
 }
@@ -2627,7 +2636,8 @@ button.danger {
   max-width: 320px;
 }
 
-.auth-switch a:hover {
+:is(.auth-switch, .auth-intro) a:hover,
+.forgot-link:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
   color: var(--color-accent);

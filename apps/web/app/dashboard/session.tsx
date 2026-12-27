@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { LogOut, ShieldCheck, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { explain, useSession } from "../account";
-import { Button } from "../ui/button";
+import { Button, buttonVariants } from "../ui/button";
 
 export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
   const client = useQueryClient();
@@ -83,6 +83,7 @@ function SessionDialog({
   const close = useRef<HTMLButtonElement>(null);
   const [confirm, setConfirm] = useState<string>();
   const [notice, setNotice] = useState("");
+  const { mail } = useSession().data ?? {};
   const sessions = useQuery({
     queryKey: ["active-sessions"],
     queryFn: () => api.sessions(),
@@ -234,6 +235,14 @@ function SessionDialog({
             >
               Log out everywhere
             </Button>
+            {mail && (
+              <a
+                href="/forgot"
+                className={buttonVariants({ size: "sm", variant: "outline" })}
+              >
+                Change password
+              </a>
+            )}
           </div>
         </>
       )}
