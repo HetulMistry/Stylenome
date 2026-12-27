@@ -1149,6 +1149,31 @@ footer .wordmark svg {
     scroll-behavior: smooth;
   }
 
+  details::details-content {
+    opacity: 0;
+    transition:
+      block-size 220ms var(--ease-out),
+      opacity 160ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    opacity: 1;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      overflow-clip-margin: 8px;
+      block-size: 0;
+    }
+
+    details[open]::details-content {
+      block-size: auto;
+    }
+  }
+
   .intro {
     animation: rise 420ms var(--ease-out);
   }
@@ -4164,14 +4189,16 @@ input[type="range"] {
   letter-spacing: 0;
   line-height: 32px;
 }
-.first-design:not([open]) summary {
-  margin: 0;
+.first-design ol {
+  padding-top: 16px;
 }
 .first-design summary,
 .recent-designs h2 {
   font-size: 22px;
   font-weight: 550;
   letter-spacing: -0.03em;
+}
+.recent-designs h2 {
   margin-bottom: 16px;
 }
 .first-design li {
