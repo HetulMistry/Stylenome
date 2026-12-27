@@ -9,15 +9,6 @@ import { api } from "../../lib/api";
 import { explain, useSession } from "../account";
 import { Button } from "../ui/button";
 
-export function useRequiredSession() {
-  const session = useSession();
-  const loggedOut = session.isSuccess && !session.data.email;
-  useEffect(() => {
-    if (loggedOut) window.location.replace("/login");
-  }, [loggedOut]);
-  return session;
-}
-
 export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
   const client = useQueryClient();
   const session = useSession();
@@ -115,10 +106,6 @@ function SessionDialog({
       }
     },
   });
-  const error = sessions.error ?? end.error;
-  useEffect(() => {
-    if (error instanceof ApiRequestError && error.status === 401) onLogout();
-  }, [error, onLogout]);
   useEffect(() => {
     dialog.current?.showModal();
   }, []);

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ApiRequestError } from "@stylenome/api-client";
+import { useEffect } from "react";
 import { api } from "../lib/api";
 import { buttonVariants } from "./ui/button";
 
@@ -13,6 +14,16 @@ export function useSession() {
     queryFn: () => api.session(),
     retry: false,
   });
+}
+
+/** Sends visitors who are not logged in to the login page. */
+export function useRequiredSession() {
+  const session = useSession();
+  const loggedOut = session.isSuccess && !session.data.email;
+  useEffect(() => {
+    if (loggedOut) window.location.replace("/login");
+  }, [loggedOut]);
+  return session;
 }
 
 export function explain(error: Error) {

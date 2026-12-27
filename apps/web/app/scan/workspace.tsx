@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiRequestError, type ScanStatus } from "@stylenome/api-client";
 import { useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
-import { explain, useSession } from "../account";
+import { explain, useRequiredSession } from "../account";
 import { Button } from "../ui/button";
 import { ScanReport } from "./report";
 
@@ -22,7 +22,7 @@ function withProtocol(input: string) {
 }
 
 export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
-  const session = useSession();
+  const session = useRequiredSession();
   const fixture = session.data?.fixtureOnly;
   const [url, setUrl] = useState("");
   const start = useMutation({
@@ -71,8 +71,12 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
     if (!busy) start.mutate(fixture ? "https://stylenome.test/" : url);
   }
 
-  if (fixture && !session.data?.email)
-    return <a href="/login">Log in to scan the fixture</a>;
+  if (!session.data?.email)
+    return session.error ? (
+      <p role="alert">{explain(session.error)}</p>
+    ) : (
+      <p role="status">Checking your session</p>
+    );
   return (
     <>
       <h1>{fixture ? "Scan the bundled fixture" : "Scan a website"}</h1>
