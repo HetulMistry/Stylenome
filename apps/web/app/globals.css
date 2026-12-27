@@ -5180,6 +5180,12 @@ ul.pairs li {
   box-shadow: var(--desk-shadow);
 }
 
+/* The reveal animation gives each report card its own stacking context. */
+.design-report .block:has(.select__menu) {
+  position: relative;
+  z-index: 1;
+}
+
 .design-report .stats {
   margin-bottom: 12px;
 }
