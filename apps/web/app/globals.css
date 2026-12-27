@@ -4046,6 +4046,11 @@ input[type="range"] {
   }
 }
 
+/* Route changes focus the main landmark, which spans the entire dashboard. */
+.dashboard-content[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 .dashboard-content {
   width: min(100%, 1320px);
   margin-inline: auto;
