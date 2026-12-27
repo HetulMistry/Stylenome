@@ -4010,30 +4010,6 @@ input[type="range"] {
   }
 }
 
-@media (min-width: 1051px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .dashboard-sidebar nav {
-    position: relative;
-    left: auto;
-  }
-
-  .dashboard-sidebar nav a:hover:not([aria-current]) {
-    background: transparent;
-  }
-
-  .dashboard-sidebar nav:hover::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: var(--sidebar-row);
-    border-radius: 8px;
-    background: var(--color-line);
-    pointer-events: none;
-    translate: 0
-      calc(var(--hover-row, 0) * (var(--sidebar-row) + var(--sidebar-gap)));
-    transition: translate 170ms var(--ease-out);
-  }
-}
-
 @media (min-width: 1051px) and (prefers-reduced-motion: no-preference) {
   .dashboard-shell {
     transition: grid-template-columns 300ms var(--ease-out);
