@@ -1,4 +1,6 @@
 ---
+import { ArrowLeft } from "lucide-react";
+import { buttonVariants } from "../../../app/ui/button";
 import Reading from "../../Reading.astro";
 import { guides } from "../../guides";
 import { canonicalUrl } from "../../../lib/site";
@@ -25,6 +27,13 @@ const site = Astro.site;
     })),
   }] : []}
 >
+  <button
+    id="guides-back"
+    type="button"
+    class={buttonVariants({ variant: "outline", size: "sm" })}
+  >
+    <ArrowLeft aria-hidden="true" /> Go back
+  </button>
   <h1>Guides</h1>
   <p class="lede">
     Get the design, text or motion of a website from a local clone.
@@ -40,3 +49,13 @@ const site = Astro.site;
     }
   </ul>
 </Reading>
+
+<script>
+  document.getElementById("guides-back")?.addEventListener("click", () => {
+    const { navigation } = window as Window & {
+      navigation?: { canGoBack: boolean };
+    };
+    if (navigation?.canGoBack ?? history.length > 1) history.back();
+    else location.assign("/");
+  });
+</script>
