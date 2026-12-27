@@ -261,6 +261,12 @@ test("sign in, explore the first scan and revisit extracted colors", async ({
   await page.getByRole("link", { name: "Home", exact: true }).press("Enter");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByRole("main")).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus-visible")).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
   await preview.getByRole("button", { name: "Copy Studio #294dc4" }).click();
   await expect(preview.getByRole("status")).toHaveText("Copied");
   fixtureOnly = true;
