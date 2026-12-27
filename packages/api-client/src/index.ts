@@ -265,10 +265,14 @@ export function createApiClient(
       call<DesignSystem>(`/scans/${id}/artifacts/json`),
     artifactUrl,
     session: () => call<SessionState>("/auth/session"),
-    register: (name: string, email: string, password: string) =>
-      post("/auth/register", { name, email, password }),
+    /** Without a password, the server emails a link that asks for one. */
+    register: (name: string, email: string, password?: string) =>
+      post<{ emailed?: boolean }>("/auth/register", { name, email, password }),
     login: (email: string, password: string) =>
       post("/auth/login", { email, password }),
+    forgotPassword: (email: string) => post("/auth/forgot", { email }),
+    setPassword: (email: string, token: string, password: string) =>
+      post("/auth/password", { email, token, password }),
     logout: () => call("/auth/logout", { method: "POST" }),
     sessions: () => call<ActiveSession[]>("/auth/sessions"),
     revokeSession: (id: string) =>
