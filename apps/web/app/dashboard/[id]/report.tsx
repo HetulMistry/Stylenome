@@ -27,36 +27,42 @@ const files = [
 function Sections({ links }: { links: (readonly [string, string])[] }) {
   const nav = useRef<HTMLElement>(null);
   const [current, setCurrent] = useState(links[0]?.[0]);
-  const jump = useRef<number | undefined>(undefined);
-
-  // Keep the chosen section active while smooth scrolling past other headings.
-  function waitForScroll() {
-    window.clearTimeout(jump.current);
-    jump.current = window.setTimeout(() => {
-      jump.current = undefined;
-    }, 120);
-  }
-
+  const jump = useRef<{ id: string; timer: number } | undefined>(undefined);
   const ids = links.map(([id]) => id).join(" ");
-  useEffect(() => {
+
+  function find() {
     const headings = ids
       .split(" ")
       .flatMap((id) => document.getElementById(id) ?? []);
-    const find = () => {
-      if (jump.current !== undefined) return waitForScroll();
-      const passed = headings.filter(
-        (heading) => heading.getBoundingClientRect().top < innerHeight * 0.35,
-      );
-      const atEnd =
-        scrollY > 0 &&
-        scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
-      setCurrent((atEnd ? headings : passed).at(-1)?.id ?? headings[0]?.id);
-    };
+    const passed = headings.filter(
+      (heading) => heading.getBoundingClientRect().top < innerHeight * 0.35,
+    );
+    const atEnd =
+      scrollY > 0 &&
+      scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+    setCurrent((atEnd ? headings : passed).at(-1)?.id ?? headings[0]?.id);
+  }
+
+  // Keep the chosen section marked while smooth scrolling past other headings.
+  function hold(id: string) {
+    window.clearTimeout(jump.current?.timer);
+    const timer = window.setTimeout(() => {
+      jump.current = undefined;
+      // The reader may have scrolled somewhere else on the way there.
+      const top =
+        document.getElementById(id)?.getBoundingClientRect().top ?? -1;
+      if (top < 0 || top > innerHeight) find();
+    }, 120);
+    jump.current = { id, timer };
+  }
+
+  useEffect(() => {
+    const follow = () => (jump.current ? hold(jump.current.id) : find());
     find();
-    addEventListener("scroll", find, { passive: true });
+    addEventListener("scroll", follow, { passive: true });
     return () => {
-      removeEventListener("scroll", find);
-      window.clearTimeout(jump.current);
+      removeEventListener("scroll", follow);
+      window.clearTimeout(jump.current?.timer);
       jump.current = undefined;
     };
   }, [ids]);
@@ -98,7 +104,7 @@ function Sections({ links }: { links: (readonly [string, string])[] }) {
               event.altKey
             )
               return;
-            waitForScroll();
+            hold(id);
             setCurrent(id);
           }}
         >

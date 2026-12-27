@@ -978,6 +978,14 @@ test("a design report shows its parts and follows the reader", async ({
     )
     .toBe(true);
 
+  // Scrolling away during a jump marks the section the reader ends up in.
+  const links = page
+    .getByRole("navigation", { name: "Jump to section" })
+    .getByRole("link");
+  await links.last().click();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect(links.first()).toHaveAttribute("aria-current", "location");
+
   const sample = page.locator(".sample-stage > span");
   await expect(sample).toHaveCSS("background-color", "rgb(41, 77, 196)");
   await page.getByRole("button", { name: "hover" }).click();
