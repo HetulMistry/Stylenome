@@ -1163,6 +1163,8 @@ footer .wordmark svg {
 
   @supports (interpolate-size: allow-keywords) {
     details::details-content {
+      /* Holds the margins inside, which would otherwise snap on closing. */
+      display: flow-root;
       interpolate-size: allow-keywords;
       overflow: clip;
       overflow-clip-margin: 8px;
