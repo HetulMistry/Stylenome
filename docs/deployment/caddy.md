@@ -24,7 +24,7 @@ Open ports 80 and 443 in the firewall. Port 443 also uses UDP.
 
 ## Add Stylenome
 
-1. **Create the operator account first**, through the [SSH tunnel](pipeline.md#start-locally). The first signup owns the server. Nginx refuses signups that come through Caddy, so nobody on the internet can claim it.
+1. **Create the operator account first**, through the [SSH tunnel](pipeline.md#start-locally). The first signup owns the server. Nginx refuses signups that come through Caddy, so nobody on the internet can claim it. With [email](../email.md) on, open the sign-up link on the computer that runs the tunnel.
 2. Point the domain's DNS at the server.
 3. Add `STYLENOME_DOMAIN=stylenome.example.com` to `~/stylenome/.env` and deploy. The release script then adds [compose.domain.yml](../../compose.domain.yml), which sets the public address and joins Nginx to `edge`.
 4. Tell Caddy about it:
@@ -36,7 +36,7 @@ nano stylenome.caddy
 docker compose -f ~/caddy/compose.caddy.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again.
+With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again. Browsers that opened the domain keep refusing plain HTTP for it for a year.
 
 ## Add another project
 

@@ -51,18 +51,21 @@ The API counts uses of a share link by UTC day and tool name, plus reads of `DES
 
 Both local and worker deployments use the same cookie endpoints under `/api/v1/auth`. Send the configured web `Origin` with every POST. Account identity comes from the verified cookie.
 
-| Method and path                 | Behavior                                                                                                                                |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /register`, `POST /login` | Issue a session cookie. The eleventh active login evicts the oldest session for that account.                                           |
-| `GET /session`                  | Read the current account, with a null email when signed out.                                                                            |
-| `GET /sessions`                 | List your active sessions newest first. Each record contains an opaque `id`, `current`, and UTC timestamps `createdAt` and `expiresAt`. |
-| `POST /sessions/<id>/revoke`    | End one other session. Unknown, expired and other accounts' IDs return 404. The current session returns 409.                            |
-| `POST /logout`                  | End this session and clear its cookie.                                                                                                  |
-| `POST /logout-all`              | End all active sessions for this account and clear this browser's cookie.                                                               |
+| Method and path              | Behavior                                                                                                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /register`             | Create an account and issue a session cookie. With [email](../email.md) on, leave out the password: the answer is `202`, and the address gets a link.       |
+| `POST /login`                | Issue a session cookie. The eleventh active login evicts the oldest session for that account.                                                               |
+| `POST /forgot`               | Email a link to an address that has an account. The answer is `202` for every address.                                                                      |
+| `POST /password`             | Set a password with the `email` and `token` of an emailed link. Issues a session cookie and ends every other session. A used or expired link returns `410`. |
+| `GET /session`               | Read the current account, with a null email when signed out. `mail` is true when the server sends email, and `full` when it takes no more accounts.         |
+| `GET /sessions`              | List your active sessions newest first. Each record contains an opaque `id`, `current`, and UTC timestamps `createdAt` and `expiresAt`.                     |
+| `POST /sessions/<id>/revoke` | End one other session. Unknown, expired and other accounts' IDs return 404. The current session returns 409.                                                |
+| `POST /logout`               | End this session and clear its cookie.                                                                                                                      |
+| `POST /logout-all`           | End all active sessions for this account and clear this browser's cookie.                                                                                   |
 
-Listing sessions, ending another session and logging out everywhere require a valid session. Revocation takes effect on subsequent requests and survives restarts. [Share links](#share-links) grant separate access and remain valid until revoked or the design is deleted.
+`/forgot` and `/password` exist only with email on. New passwords have 12 to 200 characters, and shorter ones from earlier versions still work. Listing sessions, ending another session and logging out everywhere require a valid session. Revocation takes effect on subsequent requests and survives restarts. [Share links](#share-links) grant separate access and remain valid until revoked or the design is deleted.
 
-Five failed logins for an email lock it for five minutes (`429 TOO_MANY_ATTEMPTS`), and `login` and `register` are limited to 10 a minute per client. The session cookie is `HttpOnly` and `SameSite=Strict`, and also `Secure` when `STYLENOME_PUBLIC_URL` is HTTPS. Signed sessions survive restarts for up to seven days. Logout removes the token hash from the local allowlist. In worker mode the web origin determines the Secure flag and the first account is the only operator. Auth responses are sent with `Cache-Control: no-store`. Every non-safe request must carry the web origin.
+Five failed logins for an email lock it for five minutes (`429 TOO_MANY_ATTEMPTS`), and `login`, `register`, `forgot` and `password` are each limited to 10 a minute per client. The session cookie is `HttpOnly` and `SameSite=Strict`, and also `Secure` when `STYLENOME_PUBLIC_URL` is HTTPS. Signed sessions survive restarts for up to seven days. Logout removes the token hash from the local allowlist. In worker mode the web origin determines the Secure flag and the first account is the only operator. Auth responses are sent with `Cache-Control: no-store`. Every non-safe request must carry the web origin.
 
 To test the MCP route by hand, see "MCP server" in the README.
 
