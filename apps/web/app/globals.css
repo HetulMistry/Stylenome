@@ -555,6 +555,57 @@ h1 {
   font-size: 14px;
 }
 
+.auth-providers {
+  display: grid;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.auth-providers + .login-form {
+  margin-top: 0;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.last-used {
+  padding-inline: 6px;
+  border: 1px solid;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.login-form .auth-toggle {
+  margin-top: 4px;
+  padding-block: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-accent);
+}
+
+.login-form .login-code {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+
 .login-form .password-field input {
   margin: 0;
   padding-right: 48px;
@@ -2637,7 +2688,7 @@ button.danger {
 }
 
 :is(.auth-switch, .auth-intro) a:hover,
-.forgot-link:hover {
+:is(.forgot-link, .auth-toggle):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
   color: var(--color-accent);
@@ -3870,6 +3921,21 @@ input[type="range"] {
 }
 .session-dialog button:disabled {
   opacity: 0.6;
+}
+.session-dialog .delete-account {
+  margin-top: 8px;
+  padding-block: 8px;
+  color: var(--color-danger);
+}
+.session-dialog .delete-account:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.session-dialog .login-form {
+  margin: 16px 0 0;
+}
+.session-dialog .login-form label {
+  margin-top: 16px;
 }
 
 .dashboard-sidebar .theme-panel {

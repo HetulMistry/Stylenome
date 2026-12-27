@@ -83,7 +83,7 @@ function SessionDialog({
   const close = useRef<HTMLButtonElement>(null);
   const [confirm, setConfirm] = useState<string>();
   const [notice, setNotice] = useState("");
-  const { mail } = useSession().data ?? {};
+  const { email, mail, full } = useSession().data ?? {};
   const sessions = useQuery({
     queryKey: ["active-sessions"],
     queryFn: () => api.sessions(),
@@ -128,7 +128,9 @@ function SessionDialog({
       onClose={onClose}
     >
       <div className="dashboard-heading">
-        <h2 id="sessions-title">Active sessions</h2>
+        <h2 id="sessions-title">
+          {confirm === "delete" ? "Delete account" : "Active sessions"}
+        </h2>
         <Button
           ref={close}
           size="sm"
@@ -156,6 +158,13 @@ function SessionDialog({
         <p>
           No active sessions. <a href="/login">Log in again</a>
         </p>
+      ) : confirm === "delete" && email ? (
+        <DeleteAccount
+          email={email}
+          mail={mail}
+          full={full}
+          onCancel={() => choose()}
+        />
       ) : confirm ? (
         <>
           <p>
@@ -244,9 +253,92 @@ function SessionDialog({
               </a>
             )}
           </div>
+          <button
+            type="button"
+            className="delete-account"
+            disabled={end.isPending}
+            onClick={() => choose("delete")}
+          >
+            Delete account
+          </button>
         </>
       )}
       {end.isError && <p role="alert">{explain(end.error)}</p>}
     </dialog>
+  );
+}
+
+/** Asks for proof again, because an open tab is not enough to delete it all. */
+function DeleteAccount({
+  email,
+  mail,
+  full,
+  onCancel,
+}: {
+  email: string;
+  mail: boolean | undefined;
+  full: boolean | undefined;
+  onCancel: () => void;
+}) {
+  const send = useMutation({ mutationFn: () => api.emailLogin(email) });
+  const remove = useMutation({
+    mutationFn: (proof: string) =>
+      api.deleteAccount(
+        mail ? { code: proof.replace(/\s/g, "") } : { password: proof },
+      ),
+    onSuccess: () => window.location.replace("/"),
+  });
+  const error = send.error ?? remove.error;
+  const asking = mail && !send.isSuccess;
+  return (
+    <form
+      className="scan-form login-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const proof = new FormData(event.currentTarget).get("proof");
+        if (asking) send.mutate();
+        else remove.mutate(String(proof));
+      }}
+    >
+      <p>
+        This deletes your account with every saved design, bookmark and share
+        link. It cannot be undone.
+        {full &&
+          " This server then has no account until you sign up on its private address."}
+      </p>
+      {!asking && (
+        <>
+          <label htmlFor="proof">
+            {mail ? `Code we sent to ${email}` : "Your password"}
+          </label>
+          <input
+            id="proof"
+            name="proof"
+            type={mail ? "text" : "password"}
+            inputMode={mail ? "numeric" : undefined}
+            autoComplete={mail ? "one-time-code" : "current-password"}
+            autoFocus
+            required
+          />
+        </>
+      )}
+      <div className="row">
+        <Button
+          type="submit"
+          size="sm"
+          variant="outline"
+          className="danger"
+          disabled={send.isPending || remove.isPending}
+        >
+          {asking ? "Email me a code to confirm" : "Delete my account"}
+        </Button>
+        <Button size="sm" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+      <p role="alert" data-failed={Boolean(error)}>
+        {error && explain(error)}
+      </p>
+    </form>
   );
 }
