@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
+import type { ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -11,7 +12,18 @@ import type { Attempts } from "./attempts.js";
 import { accountSchema, FileAccounts } from "./store.js";
 import type { Account, AccountStore } from "./store.js";
 
-const derive = promisify<string, string, number, Buffer>(scrypt);
+const scryptKey = promisify<string, string, number, ScryptOptions, Buffer>(
+  scrypt,
+);
+/** Salts with this mark use OWASP's minimum work for scrypt, older ones a fifth. */
+const strong = "p5:";
+async function derive(password: string, salt: string) {
+  const p = salt.startsWith(strong) ? 5 : 1;
+  const hash = await scryptKey(password, salt, 64, { p });
+  // The same work for an older salt, so that the time reveals no account.
+  if (p === 1) await scryptKey(password, salt, 64, { p: 4 });
+  return hash;
+}
 type Credentials = z.infer<typeof accountInput>;
 
 export const devLogin = {
@@ -106,7 +118,7 @@ export class LocalAccounts {
         429,
       );
     // Hashing for unknown emails too keeps the two failures alike.
-    const hash = await derive(password, account?.salt ?? "none", 64);
+    const hash = await derive(password, account?.salt ?? strong);
     if (
       !account ||
       (!this.seeded && account.email === devLogin.email) ||
@@ -134,8 +146,8 @@ export class LocalAccounts {
   }
 
   private async add({ email, password, name }: z.infer<typeof signupInput>) {
-    const salt = randomBytes(16).toString("hex");
-    const hash = (await derive(password, salt, 64)).toString("hex");
+    const salt = strong + randomBytes(16).toString("hex");
+    const hash = (await derive(password, salt)).toString("hex");
     const account = { id: randomUUID(), email, name, salt, hash };
     // Serialize admission and persistence. Readers see only committed accounts.
     const pending = this.writing.then(async () => {

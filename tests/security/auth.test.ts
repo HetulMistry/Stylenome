@@ -1,3 +1,4 @@
+import { randomUUID, scryptSync } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import * as storage from "@stylenome/storage";
 import { tmpdir } from "node:os";
@@ -161,6 +162,34 @@ it("signs up separate accounts, then logs in and out", async () => {
   });
   await post("logout", undefined, { origin, cookie });
   expect((await get("/auth/session", cookie)).json().email).toBeNull();
+});
+
+it("accepts the hashes of earlier versions and spends more work on new ones", async () => {
+  const salt = "0123456789abcdef0123456789abcdef";
+  const earlier = { email: "earlier@example.com", password: "8-chars!" };
+  await writeFile(
+    join(root, "accounts.json"),
+    JSON.stringify([
+      {
+        id: randomUUID(),
+        name: "Earlier",
+        email: earlier.email,
+        salt,
+        hash: scryptSync(earlier.password, salt, 64).toString("hex"),
+      },
+    ]),
+  );
+  await app.close();
+  app = await open();
+  expect((await post("login", earlier)).statusCode).toBe(200);
+  await post("register", credentials);
+  const [old, added] = JSON.parse(
+    await readFile(join(root, "accounts.json"), "utf8"),
+  );
+  expect(old.salt).toBe(salt);
+  expect(added.hash).toBe(
+    scryptSync(credentials.password, added.salt, 64, { p: 5 }).toString("hex"),
+  );
 });
 
 it("rejects wrong credentials, foreign origins and anonymous listings", async () => {
