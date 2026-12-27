@@ -81,7 +81,7 @@ Local mode keeps transient projects and scan jobs in memory. Accounts, saved das
 
 Select the shield beside **Log out** in the dashboard to open **Active sessions**. Check the sign-in and expiry times, end another session, or choose **Log out everywhere**. This includes your current browser. To stop access through a shared design link, revoke that link separately. See the [session API](docs/api/foundation.md#accounts).
 
-Accounts work without email. To confirm new addresses and reset forgotten passwords by email, [connect Resend](docs/email.md).
+Accounts work without email. To log in with a one-time link instead of a password, [connect Resend](docs/email.md). To add Google and GitHub buttons, [connect Clerk](docs/social-login.md). **Delete account** in the same dialog removes an account with everything it saved.
 
 The development server redirects `localhost:3000` to `127.0.0.1:3000` for cookie and origin checks.
 
