@@ -3647,6 +3647,10 @@ input[type="range"] {
     transition: none;
     user-select: none;
     cursor: col-resize;
+
+    .dashboard-sidebar * {
+      transition: none;
+    }
   }
 }
 :root[data-sidebar-collapsed] .dashboard-shell {
@@ -3920,32 +3924,37 @@ input[type="range"] {
   .dashboard-sidebar .account-bar {
     position: relative;
     flex: none;
-    min-height: 51px;
   }
   .dashboard-sidebar .account-name {
+    height: 36px;
+    line-height: 36px;
     margin-right: 80px;
   }
   .dashboard-sidebar .account-bar button {
     position: absolute;
     right: 4px;
+    bottom: 0;
   }
   .dashboard-sidebar .account-bar .session-trigger {
     right: 42px;
   }
 
+  /* Controls keep their expanded anchors, so they move from where they were. */
   :root[data-sidebar-collapsed] .dashboard-sidebar {
-    .sidebar-brand .wordmark,
+    --step: calc(var(--sidebar-row) + var(--sidebar-gap));
+
+    .wordmark {
+      opacity: 0;
+      visibility: hidden;
+    }
+
     .rail-collapse {
       display: none;
     }
 
-    .sidebar-brand {
-      justify-content: center;
-      padding: 0;
-    }
-
+    /* Lands on the wordmark's mark, so the mark holds still. */
     .rail-toggle {
-      position: static;
+      left: 4px;
     }
 
     .rail-toggle:not(:hover, :focus-visible) .rail-mark,
@@ -3960,8 +3969,6 @@ input[type="range"] {
     }
 
     nav a {
-      justify-content: center;
-      padding: 0;
       border-radius: 14px;
     }
 
@@ -3971,31 +3978,37 @@ input[type="range"] {
 
     :is(nav a, .sidebar-tools) > span,
     .account-name {
-      position: absolute;
       opacity: 0;
       translate: -8px 0;
       visibility: hidden;
     }
 
-    .sidebar-tools.masthead,
+    /* Centers sit one step apart, with the divider halfway between two. */
+    .sidebar-tools {
+      margin-top: calc(2 * var(--step) - 56px);
+    }
+
+    .theme-toggle {
+      right: 3.5px;
+      bottom: calc(1.5 * var(--step) - 18px);
+    }
+
+    .theme-palette {
+      right: 3.5px;
+      bottom: calc(0.5 * var(--step) - 18px);
+    }
+
     .account-bar {
-      display: grid;
-      grid-auto-rows: calc(var(--sidebar-row) + var(--sidebar-gap));
-      place-items: center;
-      justify-content: center;
-      gap: 0;
-      padding: 0;
-    }
-
-    .sidebar-tools.masthead :is(.theme-toggle, .theme-palette),
-    .account-bar button {
-      position: relative;
-      inset: auto;
-      margin: 0;
+      padding: calc(2.5 * var(--step) - 19px) 4px 0 6.5px;
     }
 
     .account-bar button {
-      order: -1;
+      right: 3.5px;
+      bottom: var(--step);
+    }
+
+    .account-bar .session-trigger {
+      bottom: calc(2 * var(--step));
     }
   }
 }
@@ -4009,11 +4022,23 @@ input[type="range"] {
 }
 
 @media (min-width: 1051px) and (prefers-reduced-motion: no-preference) {
-  .dashboard-shell {
-    transition: grid-template-columns 300ms var(--ease-out);
+  .dashboard-shell,
+  .dashboard-sidebar :is(.sidebar-tools, .account-bar) {
+    transition: 300ms var(--ease-out);
+    transition-property: grid-template-columns, margin, padding;
   }
-  .rail-toggle .rail-collapse {
+  .dashboard-sidebar :is(.theme-toggle, .theme-palette, .account-bar button) {
+    transition:
+      right 300ms var(--ease-out),
+      bottom 300ms var(--ease-out),
+      background-color 150ms,
+      color 150ms;
+  }
+  :root:not([data-sidebar-collapsed]) .rail-toggle {
     animation: appear 120ms ease-out 100ms backwards;
+  }
+  :root[data-sidebar-collapsed] .rail-toggle {
+    transition: none;
   }
 
   .dashboard-sidebar
@@ -4024,6 +4049,7 @@ input[type="range"] {
       translate 220ms ease-out 70ms,
       visibility 0s 70ms;
   }
+  :root[data-sidebar-collapsed] .dashboard-sidebar .wordmark,
   :root[data-sidebar-collapsed]
     .dashboard-sidebar
     :is(nav a, .sidebar-tools, .account-bar)

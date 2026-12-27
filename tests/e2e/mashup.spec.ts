@@ -394,6 +394,25 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
         return box.top + box.height / 2;
       }),
     );
+  // Right after the click, every control must still be where it was.
+  const toggleInPlace = async () => {
+    const [before, after] = await sidebar.evaluate((el) => {
+      const places = () =>
+        Array.from(
+          el.querySelectorAll(
+            "nav svg, .theme-toggle, .theme-palette, .account-bar button, .account-initial",
+          ),
+          (control) => {
+            const { x, y } = control.getBoundingClientRect();
+            return [x, y];
+          },
+        );
+      const before = places();
+      el.querySelector<HTMLElement>(".rail-toggle")!.click();
+      return [before, places()];
+    });
+    expect(after).toEqual(before);
+  };
   for (const [width, height] of [
     [1366, 684],
     [1518, 760],
@@ -402,9 +421,9 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
   ] as const) {
     await page.setViewportSize({ width, height });
     await expect(profile).toBeInViewport({ ratio: 1 });
-    expect(await nav.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(
-      0,
-    );
+    await expect
+      .poll(() => nav.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBe(0);
     const centers = await sidebar
       .locator(
         ".rail-mark svg, nav a svg, .theme-toggle, .theme-palette, .account-bar button, .account-initial",
@@ -420,10 +439,10 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
     const gaps = rows.slice(1).map((y, i) => y - rows[i]!);
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
     if (height === 1080) {
-      await toggle.click();
+      await toggleInPlace();
       await expect(sidebar).toHaveCSS("width", "300px");
       expect(await linkCenters()).toEqual(rows);
-      await toggle.click();
+      await toggleInPlace();
       await expect(sidebar).toHaveCSS("width", "72px");
     }
   }
