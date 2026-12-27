@@ -383,12 +383,26 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
   await expect(page).toHaveURL("/dashboard?tab=history");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await page.reload();
+  await expect(handle).toHaveAttribute("aria-valuenow", "300");
   await expect(sidebar).toHaveCSS("width", "300px");
   await handle.dblclick();
   await expect(sidebar).toHaveCSS("width", "72px");
   await expect(handle).not.toBeFocused();
   const profile = sidebar.locator(".account-initial");
   const nav = sidebar.getByRole("navigation");
+  const hoverLink = async (name: string) => {
+    const link = nav.getByRole("link", { name, exact: true });
+    await link.hover();
+    const top = await link.evaluate((el: HTMLElement) => el.offsetTop);
+    await expect
+      .poll(() =>
+        nav.evaluate((el) => getComputedStyle(el, "::before").translate),
+      )
+      .toBe(`0px ${top}px`);
+    await expect(nav.locator("[aria-current]")).toHaveAccessibleName(
+      "Scan history",
+    );
+  };
   const linkCenters = () =>
     nav.locator("a svg").evaluateAll((icons) =>
       icons.map((icon) => {
@@ -422,9 +436,12 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
     const gaps = rows.slice(1).map((y, i) => y - rows[i]!);
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
     if (height === 1080) {
+      await hoverLink("Library");
+      await hoverLink("Guides");
       await toggle.click();
       await expect(sidebar).toHaveCSS("width", "300px");
       expect(await linkCenters()).toEqual(rows);
+      await hoverLink("Bookmarks");
       await toggle.click();
       await expect(sidebar).toHaveCSS("width", "72px");
     }

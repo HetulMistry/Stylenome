@@ -966,6 +966,17 @@ test("a design report shows its parts and follows the reader", async ({
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "location");
   await expect(link).toBeInViewport();
+  await expect
+    .poll(() =>
+      link.evaluate((anchor: HTMLElement) => {
+        const box = getComputedStyle(anchor.parentElement!, "::before");
+        return (
+          parseFloat(box.translate) === anchor.offsetLeft &&
+          parseFloat(box.width) === anchor.offsetWidth
+        );
+      }),
+    )
+    .toBe(true);
 
   const sample = page.locator(".sample-stage > span");
   await expect(sample).toHaveCSS("background-color", "rgb(41, 77, 196)");
