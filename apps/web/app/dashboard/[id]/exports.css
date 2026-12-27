@@ -23,9 +23,12 @@
 }
 .asset-source {
   display: grid;
-  grid-template-columns: 5em 1fr auto;
+  grid-template-columns: 5em minmax(0, 1fr) max-content;
   gap: 12px;
   padding: 10px 0;
+}
+.asset-source .text-link {
+  white-space: normal;
 }
 .variant-grid {
   display: grid;
