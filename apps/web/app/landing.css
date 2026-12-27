@@ -762,37 +762,31 @@
 }
 
 .passes {
+  --pass-gap: 16px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  counter-reset: pass;
+  gap: var(--pass-gap);
 }
 
-/* One trace line runs through every node. */
-.passes::before {
-  content: "";
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  right: 20px;
-  height: 1px;
-  background: var(--color-border);
-}
-
+/* Connect the first and last centers across three of the four columns. */
+.passes::before,
 .passes::after {
   content: "";
   position: absolute;
   top: 20px;
   left: 20px;
-  right: 20px;
+  width: calc((100% + var(--pass-gap)) * 3 / 4);
   height: 1px;
+  background: var(--color-border);
+}
+
+.passes::after {
   background: var(--color-accent);
   transform-origin: left;
 }
 
 .passes li {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -800,6 +794,7 @@
 }
 
 .pass-node {
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 40px;
@@ -897,17 +892,20 @@
 .workflows {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
-  gap: 32px;
-  align-items: start;
+  grid-template-rows: auto 1fr;
+  column-gap: 24px;
 }
 
 .workflow-tabs {
   display: grid;
+  grid-row: 1 / 3;
+  grid-auto-rows: 1fr;
   gap: 8px;
 }
 
 .workflow-tabs button {
   display: grid;
+  align-content: center;
   gap: 4px;
   padding: 16px 20px;
   border: 1px solid var(--color-line);
@@ -923,9 +921,12 @@
 }
 
 .workflow-tabs button[aria-selected="true"] {
-  border-color: var(--color-border);
+  border-color: color-mix(
+    in srgb,
+    var(--color-accent) 55%,
+    var(--color-border)
+  );
   background: var(--color-surface);
-  box-shadow: 0 1px 2px #1616180a;
 }
 
 .workflow-name {
@@ -938,14 +939,42 @@
   font-size: 14px;
 }
 
+/* Share both rows so wrapped text never shifts the tabs or copy button. */
 .workflow-panel {
+  display: grid;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  grid-template-rows: subgrid;
   min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
 }
 
-.workflow-panel > p {
+.workflow-panel[inert] {
+  visibility: hidden;
+}
+
+.workflow-details {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px;
+}
+
+.workflow-details p {
+  flex: 1;
   color: var(--color-muted);
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.5;
   text-wrap: pretty;
+}
+
+.workflow-panel .command {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-line);
+  border-radius: 0 0 12px 12px;
 }
 
 .closing {
@@ -1052,10 +1081,24 @@
   }
 
   .agents,
-  .local,
-  .workflows {
+  .local {
     grid-template-columns: 1fr;
     gap: 40px;
+  }
+
+  .workflows {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .workflow-tabs {
+    grid-row: 1;
+    margin-bottom: 16px;
+  }
+
+  .workflow-panel {
+    grid-column: 1;
+    grid-row: 2 / 4;
   }
 
   .passes {
@@ -1063,12 +1106,19 @@
     row-gap: 48px;
   }
 
-  .passes::before {
+  .passes::before,
+  .passes::after {
     display: none;
   }
 }
 
 @media (max-width: 760px) {
+  .workflow-details {
+    flex-direction: column;
+    align-items: start;
+    gap: 8px;
+  }
+
   .glance {
     margin-top: 48px;
   }
@@ -1202,7 +1252,21 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workflow-tabs button,
+  .workflow-tabs button {
+    transition:
+      background-color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      scale 160ms var(--ease-out);
+  }
+
+  .workflow-tabs button:active {
+    scale: 0.98;
+  }
+
+  .workflow-panel:not([inert]) :is(p, pre) {
+    animation: rise 200ms var(--ease-out);
+  }
+
   .terminal-tabs button {
     transition:
       background-color 160ms var(--ease-out),
@@ -1281,18 +1345,39 @@
       animation-range: entry 10% cover 45%;
     }
 
-    /* The trace fills and each pass lights up as the section scrolls by. */
+    /* Keep timelines out of the animation shorthand in production CSS. */
+    .pass-node,
     .passes::after {
-      animation: fill linear both;
-      animation-timeline: view();
-      animation-range: entry 100% cover 55%;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
     }
 
     .pass-node {
-      animation: light linear both;
+      animation-name: light;
       animation-timeline: view();
       animation-range: cover calc(40% + var(--n) * 4%) cover
         calc(44% + var(--n) * 4%);
+    }
+
+    @media (width > 1000px) {
+      .passes {
+        view-timeline-name: --passes;
+        --start: 28%;
+        --step: 8%;
+      }
+
+      .passes::after {
+        animation-name: fill;
+        animation-timeline: --passes;
+        animation-range: cover var(--start) cover
+          calc(var(--start) + 3 * var(--step));
+      }
+
+      .pass-node {
+        --arrival: calc(var(--start) + var(--n) * var(--step));
+        animation-timeline: --passes;
+        animation-range: cover calc(var(--arrival) - 1%) cover var(--arrival);
+      }
     }
 
     .crawl li {

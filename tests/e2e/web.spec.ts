@@ -261,6 +261,12 @@ test("sign in, explore the first scan and revisit extracted colors", async ({
   await page.getByRole("link", { name: "Home", exact: true }).press("Enter");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("main")).toBeFocused();
+  await expect(page.getByRole("main")).toHaveCSS("outline-style", "none");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus-visible")).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
   await preview.getByRole("button", { name: "Copy Studio #294dc4" }).click();
   await expect(preview.getByRole("status")).toHaveText("Copied");
   fixtureOnly = true;
@@ -290,6 +296,48 @@ test("the header and feature grid fit narrow screens", async ({ page }) => {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
   }
+});
+
+test("the trace runs behind the numbers and lights each pass in order", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const passes = page.locator(".passes");
+  await passes.evaluate((list) => {
+    const top = innerHeight - (innerHeight + list.offsetHeight) * 0.4;
+    window.scrollBy({
+      top: list.getBoundingClientRect().top - top,
+      behavior: "instant",
+    });
+  });
+
+  await expect
+    .poll(() =>
+      passes.evaluate((list) => {
+        const line = getComputedStyle(list, "::after");
+        const end = parseFloat(line.width) * parseFloat(line.scale);
+        const nodes = Array.from(list.querySelectorAll(".pass-node"));
+        const start = nodes[0]!.getBoundingClientRect().left;
+        return nodes.map((node) => {
+          const { left, top, width, height } = node.getBoundingClientRect();
+          return {
+            reached: left - start < end,
+            lit: getComputedStyle(node).borderColor === line.backgroundColor,
+            visible:
+              document.elementFromPoint(left + width / 2, top + height / 2) ===
+              node,
+          };
+        });
+      }),
+    )
+    .toEqual(
+      [true, true, false, false].map((lit) => ({
+        reached: lit,
+        lit,
+        visible: true,
+      })),
+    );
 });
 
 test("mobile menu closes on Escape and follows section links", async ({
@@ -692,6 +740,39 @@ for (const width of [375, 1280]) {
   });
 }
 
+test("switching setups keeps the panel and copy button in place", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const picker = page.locator(".workflows");
+  const tabs = picker.getByRole("tablist");
+  const panel = picker.getByRole("tabpanel");
+  const copy = panel.getByRole("button", { name: "Copy commands" });
+  await picker.scrollIntoViewIfNeeded();
+  await expect(
+    page.locator("astro-island:has(.workflows)"),
+  ).not.toHaveAttribute("ssr");
+
+  for (const width of [1120, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    await picker.evaluate((el) =>
+      el.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    const bounds = await panel.boundingBox();
+    const button = await copy.boundingBox();
+    if (width === 1120) {
+      const list = await tabs.boundingBox();
+      expect(bounds).toMatchObject({ y: list!.y, height: list!.height });
+    }
+    for (const name of [/Standalone CLI/, /Self-hosted stack/, /Local mode/]) {
+      await tabs.getByRole("tab", { name }).click();
+      await expect(panel).toHaveAccessibleName(name);
+      expect(await panel.boundingBox()).toEqual(bounds);
+      expect(await copy.boundingBox()).toEqual(button);
+    }
+  }
+});
+
 test("the MCP terminal and the setup picker switch with the keyboard", async ({
   page,
 }) => {
@@ -725,12 +806,12 @@ test("the MCP terminal and the setup picker switch with the keyboard", async ({
   await expect(
     setups.getByRole("tab", { name: /Standalone CLI/ }),
   ).toBeFocused();
-  await expect(page.locator(".workflow-panel")).toContainText(
+  await expect(page.locator(".workflows").getByRole("tabpanel")).toContainText(
     "node apps/cli/dist/index.js scan --out ./data",
   );
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
-  await expect(page.locator(".workflow-panel")).toContainText(
+  await expect(page.locator(".workflows").getByRole("tabpanel")).toContainText(
     "docker compose up -d --build",
   );
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -885,6 +966,25 @@ test("a design report shows its parts and follows the reader", async ({
   await link.click();
   await expect(link).toHaveAttribute("aria-current", "location");
   await expect(link).toBeInViewport();
+  await expect
+    .poll(() =>
+      link.evaluate((anchor: HTMLElement) => {
+        const box = getComputedStyle(anchor.parentElement!, "::before");
+        return (
+          parseFloat(box.translate) === anchor.offsetLeft &&
+          parseFloat(box.width) === anchor.offsetWidth
+        );
+      }),
+    )
+    .toBe(true);
+
+  // Scrolling away during a jump marks the section the reader ends up in.
+  const links = page
+    .getByRole("navigation", { name: "Jump to section" })
+    .getByRole("link");
+  await links.last().click();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect(links.first()).toHaveAttribute("aria-current", "location");
 
   const sample = page.locator(".sample-stage > span");
   await expect(sample).toHaveCSS("background-color", "rgb(41, 77, 196)");

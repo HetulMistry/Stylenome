@@ -85,10 +85,27 @@ for (const width of [1280, 390]) {
         page.getByRole("menuitem", { name: "Download brand kit" }),
       ).toHaveAttribute("href", (await kit.getAttribute("href"))!);
       await page.keyboard.press("Escape");
-      await page.getByText(/Brand assets/).click();
+      const assets = page.getByText(/Brand assets/);
+      const details = assets.locator("..");
+      await assets.click();
       await expect(
         page.getByText("https://example.com/logo.svg"),
       ).toBeVisible();
+      await assets.press("Enter");
+      await expect(details).not.toHaveAttribute("open");
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      for (const open of [true, false]) {
+        await assets.press("Enter");
+        await expect
+          .poll(() =>
+            details.evaluate(
+              (el) => getComputedStyle(el, "::details-content").opacity,
+            ),
+          )
+          .toBe(open ? "1" : "0");
+        await expect(assets).toBeFocused();
+      }
+      await page.emulateMedia({ reducedMotion: "reduce" });
       const toggle = page.locator("summary").filter({ hasText: "button" });
       await toggle.focus();
       await toggle.press("Enter");

@@ -16,7 +16,6 @@ export function Workflows({ workflows }: { workflows: Workflow[] }) {
   const [active, setActive] = useState(0);
   const id = useId();
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const workflow = workflows[active]!;
 
   function move(event: KeyboardEvent) {
     const step =
@@ -51,7 +50,7 @@ export function Workflows({ workflows }: { workflows: Workflow[] }) {
             role="tab"
             id={`${id}-tab-${index}`}
             aria-selected={index === active}
-            aria-controls={`${id}-panel`}
+            aria-controls={`${id}-panel-${index}`}
             tabIndex={index === active ? 0 : -1}
             onClick={() => setActive(index)}
           >
@@ -60,18 +59,24 @@ export function Workflows({ workflows }: { workflows: Workflow[] }) {
           </button>
         ))}
       </div>
-      <div
-        role="tabpanel"
-        id={`${id}-panel`}
-        aria-labelledby={`${id}-tab-${active}`}
-        className="workflow-panel"
-      >
-        <p>{workflow.description}</p>
-        <CommandBlock key={workflow.name} command={workflow.command} />
-        <a className="text-link" href={workflow.guide}>
-          Setup guide <ArrowUpRight />
-        </a>
-      </div>
+      {workflows.map(({ name, description, guide, command }, index) => (
+        <div
+          key={name}
+          role="tabpanel"
+          id={`${id}-panel-${index}`}
+          aria-labelledby={`${id}-tab-${index}`}
+          inert={index !== active}
+          className="workflow-panel"
+        >
+          <div className="workflow-details">
+            <p>{description}</p>
+            <a className="text-link" href={guide}>
+              Setup guide <ArrowUpRight />
+            </a>
+          </div>
+          <CommandBlock command={command} />
+        </div>
+      ))}
     </div>
   );
 }

@@ -253,7 +253,8 @@ test("selects indexed websites and restricts the draft to those designs", async 
           const expand = page.getByRole("button", { name: "Expand sidebar" });
           await collapse.click();
           await expect(expand).toHaveAttribute("aria-expanded", "false");
-          await expect(page.locator(".sidebar-brand .wordmark")).toBeVisible();
+          await expect(expand.locator(".rail-mark")).toBeVisible();
+          await expand.hover();
           await expect(expand.locator(".rail-expand")).toBeVisible();
           await expect(expand.locator(".rail-collapse")).toBeHidden();
           await expand.click();
@@ -336,7 +337,7 @@ test("selects indexed websites and restricts the draft to those designs", async 
   await expect(page.locator("#mashup-name")).toHaveCount(0);
 });
 
-test("resizes and resets the sidebar while keeping its logo linked to Home", async ({
+test("resizes the sidebar and keeps the collapsed controls accessible at short heights", async ({
   page,
   baseURL,
 }) => {
@@ -379,15 +380,85 @@ test("resizes and resets the sidebar while keeping its logo linked to Home", asy
   await expect(page).toHaveURL("/dashboard?tab=history");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await page.reload();
+  await expect(handle).toHaveAttribute("aria-valuenow", "300");
   await expect(sidebar).toHaveCSS("width", "300px");
   await handle.dblclick();
   await expect(sidebar).toHaveCSS("width", "72px");
   await expect(handle).not.toBeFocused();
-  await expect(toggle.locator(".rail-expand")).toBeVisible();
+  const profile = sidebar.locator(".account-initial");
+  const nav = sidebar.getByRole("navigation");
+  const linkCenters = () =>
+    nav.locator("a svg").evaluateAll((icons) =>
+      icons.map((icon) => {
+        const box = icon.getBoundingClientRect();
+        return box.top + box.height / 2;
+      }),
+    );
+  // Right after the click, every control must still be where it was.
+  const toggleInPlace = async () => {
+    const [before, after] = await sidebar.evaluate((el) => {
+      const places = () =>
+        Array.from(
+          el.querySelectorAll(
+            "nav svg, .theme-toggle, .theme-palette, .account-bar button, .account-initial",
+          ),
+          (control) => {
+            const { x, y } = control.getBoundingClientRect();
+            return [x, y];
+          },
+        );
+      const before = places();
+      el.querySelector<HTMLElement>(".rail-toggle")!.click();
+      return [before, places()];
+    });
+    expect(after).toEqual(before);
+  };
+  for (const [width, height] of [
+    [1366, 684],
+    [1518, 760],
+    [1920, 1080],
+    [1366, 600],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(profile).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(() => nav.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBe(0);
+    const centers = await sidebar
+      .locator(
+        ".rail-mark svg, nav a svg, .theme-toggle, .theme-palette, .account-bar button, .account-initial",
+      )
+      .evaluateAll((icons) =>
+        icons.map((icon) => {
+          const box = icon.getBoundingClientRect();
+          return box.left + box.width / 2;
+        }),
+      );
+    for (const x of centers) expect(Math.abs(x - 36)).toBeLessThan(1);
+    const rows = await linkCenters();
+    const gaps = rows.slice(1).map((y, i) => y - rows[i]!);
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(1);
+    if (height === 1080) {
+      await toggleInPlace();
+      await expect(sidebar).toHaveCSS("width", "300px");
+      expect(await linkCenters()).toEqual(rows);
+      await toggleInPlace();
+      await expect(sidebar).toHaveCSS("width", "72px");
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 440 });
+  const before = await profile.boundingBox();
+  await nav.getByRole("link", { name: "Guides" }).focus();
+  await expect(nav.getByRole("link", { name: "Guides" })).toBeInViewport({
+    ratio: 1,
+  });
+  expect(await profile.boundingBox()).toEqual(before);
+  await expect(profile).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await toggle.click();
+  await expect(sidebar).toHaveCSS("width", "300px");
   await page.locator(".sidebar-brand .wordmark").click();
   await expect(page).toHaveURL("/app");
-  await expect(sidebar).toHaveCSS("width", "72px");
-  await handle.dblclick();
   await expect(sidebar).toHaveCSS("width", "300px");
   await handle.press("ArrowRight");
   await expect(sidebar).toHaveCSS("width", "308px");
@@ -412,4 +483,9 @@ test("resizes and resets the sidebar while keeping its logo linked to Home", asy
   await sidebar.getByRole("link", { name: "Guides" }).click();
   await expect(page).toHaveURL("/guides/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Guides");
+  await page
+    .getByRole("button", { name: "Go back", exact: true })
+    .press("Enter");
+  await expect(page).toHaveURL("/app");
+  await expect(sidebar).toHaveCSS("width", "72px");
 });

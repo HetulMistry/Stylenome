@@ -35,7 +35,7 @@ export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
   return (
     <div className="account-bar">
       {sidebar && name && (
-        <span className="account-initial" aria-hidden>
+        <span className="account-initial" title={name} aria-hidden>
           {Array.from(name)[0]?.toUpperCase()}
         </span>
       )}

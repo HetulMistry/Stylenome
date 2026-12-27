@@ -1149,6 +1149,33 @@ footer .wordmark svg {
     scroll-behavior: smooth;
   }
 
+  details::details-content {
+    opacity: 0;
+    transition:
+      block-size 220ms var(--ease-out),
+      opacity 160ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+
+  details[open]::details-content {
+    opacity: 1;
+  }
+
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content {
+      /* Holds the margins inside, which would otherwise snap on closing. */
+      display: flow-root;
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      overflow-clip-margin: 8px;
+      block-size: 0;
+    }
+
+    details[open]::details-content {
+      block-size: auto;
+    }
+  }
+
   .intro {
     animation: rise 420ms var(--ease-out);
   }
@@ -3620,10 +3647,10 @@ input[type="range"] {
     transition: none;
     user-select: none;
     cursor: col-resize;
-  }
-  .dashboard-sidebar nav a[aria-label="Palettes"],
-  .dashboard-sidebar nav a:last-child {
-    margin-top: 16px;
+
+    .dashboard-sidebar * {
+      transition: none;
+    }
   }
 }
 :root[data-sidebar-collapsed] .dashboard-shell {
@@ -3631,6 +3658,8 @@ input[type="range"] {
 }
 
 .dashboard-sidebar {
+  --sidebar-row: 42px;
+  --sidebar-gap: 5px;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -3706,13 +3735,14 @@ input[type="range"] {
 }
 
 .dashboard-sidebar .sidebar-brand .mobile-nav-toggle,
+.rail-toggle .rail-mark,
 .rail-toggle .rail-expand {
   display: none;
 }
 
 .dashboard-sidebar nav {
   display: grid;
-  gap: 5px;
+  gap: var(--sidebar-gap);
   margin: 36px 0 auto;
   padding-bottom: 36px;
   position: static;
@@ -3726,7 +3756,7 @@ input[type="range"] {
   align-items: center;
   gap: 12px;
   padding: 0 13px;
-  height: 42px;
+  height: var(--sidebar-row);
   border-radius: 8px;
   white-space: nowrap;
   font-size: 14px;
@@ -3839,7 +3869,7 @@ input[type="range"] {
 @media (min-width: 1051px) {
   .dashboard-sidebar {
     min-width: 0;
-    overflow-x: hidden;
+    overflow: clip;
   }
   .sidebar-brand {
     position: relative;
@@ -3855,25 +3885,17 @@ input[type="range"] {
     position: absolute;
     right: 4px;
   }
-  :root[data-sidebar-collapsed] .sidebar-brand .wordmark {
-    width: 32px;
-    overflow: hidden;
-  }
-  :root[data-sidebar-collapsed] .sidebar-brand .rail-toggle {
-    left: 3px;
-    top: 40px;
-  }
-  :root[data-sidebar-collapsed] .dashboard-sidebar nav {
-    margin-top: 52px;
-  }
-  :root[data-sidebar-collapsed] .rail-toggle .rail-collapse {
-    display: none;
-  }
-  :root[data-sidebar-collapsed] .rail-toggle .rail-expand {
-    display: block;
-  }
+  /* Only the links scroll when browser zoom leaves little vertical space. */
   .dashboard-sidebar nav {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: none;
+    margin-top: clamp(8px, 12dvh - 64px, 36px);
+    padding-bottom: 0;
+  }
+  .dashboard-sidebar nav a:focus-visible {
+    outline-offset: -3px;
   }
   .dashboard-sidebar nav a {
     padding: 0 12px;
@@ -3881,17 +3903,6 @@ input[type="range"] {
   }
   .dashboard-sidebar nav a span {
     flex: none;
-  }
-  :root[data-sidebar-collapsed] .dashboard-sidebar nav a {
-    border-radius: 14px;
-  }
-  :root[data-sidebar-collapsed]
-    .dashboard-sidebar
-    :is(nav a, .sidebar-tools, .account-bar)
-    > span {
-    opacity: 0;
-    translate: -8px 0;
-    visibility: hidden;
   }
   .sidebar-tools.masthead {
     position: relative;
@@ -3912,71 +3923,141 @@ input[type="range"] {
   }
   .dashboard-sidebar .account-bar {
     position: relative;
-    min-height: 51px;
+    flex: none;
   }
   .dashboard-sidebar .account-name {
+    height: 36px;
+    line-height: 36px;
     margin-right: 80px;
   }
   .dashboard-sidebar .account-bar button {
     position: absolute;
     right: 4px;
+    bottom: 0;
   }
   .dashboard-sidebar .account-bar .session-trigger {
     right: 42px;
   }
-  :root[data-sidebar-collapsed] .dashboard-sidebar .account-bar {
-    min-height: 94px;
+
+  /* Controls keep their expanded anchors, so they move from where they were. */
+  :root[data-sidebar-collapsed] .dashboard-sidebar {
+    --step: calc(var(--sidebar-row) + var(--sidebar-gap));
+
+    .wordmark {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .rail-collapse {
+      display: none;
+    }
+
+    /* Lands on the wordmark's mark, so the mark holds still. */
+    .rail-toggle {
+      left: 4px;
+    }
+
+    .rail-toggle:not(:hover, :focus-visible) .rail-mark,
+    .rail-toggle:is(:hover, :focus-visible) .rail-expand {
+      display: block;
+    }
+
+    .rail-mark svg {
+      width: 26px;
+      height: 26px;
+      color: var(--color-foreground);
+    }
+
+    nav a {
+      border-radius: 14px;
+    }
+
+    nav a .lucide {
+      transform: none;
+    }
+
+    :is(nav a, .sidebar-tools) > span,
+    .account-name {
+      opacity: 0;
+      translate: -8px 0;
+      visibility: hidden;
+    }
+
+    /* Centers sit one step apart, with the divider halfway between two. */
+    .sidebar-tools {
+      margin-top: calc(2 * var(--step) - 56px);
+    }
+
+    .theme-toggle {
+      right: 3.5px;
+      bottom: calc(1.5 * var(--step) - 18px);
+    }
+
+    .theme-palette {
+      right: 3.5px;
+      bottom: calc(0.5 * var(--step) - 18px);
+    }
+
+    .account-bar {
+      padding: calc(2.5 * var(--step) - 19px) 4px 0 6.5px;
+    }
+
+    .account-bar button {
+      right: 3.5px;
+      bottom: var(--step);
+    }
+
+    .account-bar .session-trigger {
+      bottom: calc(2 * var(--step));
+    }
   }
-  :root[data-sidebar-collapsed] .dashboard-sidebar .account-bar button {
-    bottom: 0;
-  }
-  :root[data-sidebar-collapsed]
-    .dashboard-sidebar
-    .account-bar
-    .session-trigger {
-    right: 4px;
-    bottom: 40px;
-  }
-  :root[data-sidebar-collapsed] .sidebar-tools.masthead {
-    min-height: 94px;
-  }
-  :root[data-sidebar-collapsed] .sidebar-tools.masthead .theme-toggle {
-    right: 4px;
-    bottom: 48px;
+}
+
+@media (min-width: 1051px) and (max-height: 700px) {
+  .dashboard-sidebar {
+    --sidebar-row: 36px;
+    --sidebar-gap: 4px;
+    padding-block: 12px;
   }
 }
 
 @media (min-width: 1051px) and (prefers-reduced-motion: no-preference) {
-  .dashboard-shell {
-    --rail-motion: 300ms cubic-bezier(0.22, 1, 0.36, 1);
-    transition: grid-template-columns var(--rail-motion);
+  .dashboard-shell,
+  .dashboard-sidebar :is(.sidebar-tools, .account-bar) {
+    transition: 300ms var(--ease-out);
+    transition-property: grid-template-columns, margin, padding;
   }
-  .rail-toggle .rail-collapse {
+  .dashboard-sidebar :is(.theme-toggle, .theme-palette, .account-bar button) {
+    transition:
+      right 300ms var(--ease-out),
+      bottom 300ms var(--ease-out),
+      background-color 150ms,
+      color 150ms;
+  }
+  :root:not([data-sidebar-collapsed]) .rail-toggle {
     animation: appear 120ms ease-out 100ms backwards;
   }
+  :root[data-sidebar-collapsed] .rail-toggle {
+    transition: none;
+  }
 
-  .dashboard-sidebar :is(nav a, .sidebar-tools, .account-bar) > span {
+  .dashboard-sidebar
+    :is(nav a, .sidebar-tools, .account-bar)
+    > span:not(.account-initial) {
     transition:
       opacity 150ms ease-out 90ms,
       translate 220ms ease-out 70ms,
       visibility 0s 70ms;
   }
+  :root[data-sidebar-collapsed] .dashboard-sidebar .wordmark,
   :root[data-sidebar-collapsed]
     .dashboard-sidebar
     :is(nav a, .sidebar-tools, .account-bar)
-    > span {
+    > span:not(.account-initial) {
     transition:
       opacity 90ms ease-out,
       translate 110ms ease-out,
       visibility 0s 110ms;
-  }
-  .dashboard-sidebar .sidebar-tools.masthead {
-    transition: min-height var(--rail-motion);
-  }
-  .sidebar-tools.masthead .theme-toggle {
-    transition:
-      right var(--rail-motion),
-      bottom var(--rail-motion);
   }
 }
 
@@ -3987,6 +4068,11 @@ input[type="range"] {
       background-color 140ms ease,
       color 140ms ease;
   }
+}
+
+/* Route changes focus the main landmark, which spans the entire dashboard. */
+.dashboard-content[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 .dashboard-content {
@@ -4132,14 +4218,16 @@ input[type="range"] {
   letter-spacing: 0;
   line-height: 32px;
 }
-.first-design:not([open]) summary {
-  margin: 0;
+.first-design ol {
+  padding-top: 16px;
 }
 .first-design summary,
 .recent-designs h2 {
   font-size: 22px;
   font-weight: 550;
   letter-spacing: -0.03em;
+}
+.recent-designs h2 {
   margin-bottom: 16px;
 }
 .first-design li {
@@ -5097,14 +5185,30 @@ ul.pairs li {
   border-radius: 8px;
 }
 
-.report-links a:hover {
+.report-links::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  width: var(--section-width, 0px);
+  translate: var(--section-left, 0px) 0;
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.report-links a:is(:hover, [aria-current]) {
   color: var(--color-foreground);
 }
 
-.report-links a[aria-current] {
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  color: var(--color-foreground);
+@media (prefers-reduced-motion: no-preference) {
+  .report-links::before {
+    transition:
+      translate 320ms var(--ease-out),
+      width 320ms var(--ease-out);
+  }
 }
 
 .report-links a:focus-visible {
@@ -5119,6 +5223,12 @@ ul.pairs li {
   border: 1px solid var(--color-line);
   border-radius: 16px;
   box-shadow: var(--desk-shadow);
+}
+
+/* The reveal animation gives each report card its own stacking context. */
+.design-report .block:has(.select__menu) {
+  position: relative;
+  z-index: 1;
 }
 
 .design-report .stats {

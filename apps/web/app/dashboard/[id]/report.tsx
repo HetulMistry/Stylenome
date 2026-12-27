@@ -1,6 +1,6 @@
 import type { LibraryDetail } from "@stylenome/api-client";
 import { Download, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "../../ui/button";
 import { ColorSwatch } from "../color-swatch";
 import { callsTo, usageDays } from "../insights";
@@ -26,33 +26,69 @@ const files = [
 /** Follows the reader: the link of the section on screen is marked. */
 function Sections({ links }: { links: (readonly [string, string])[] }) {
   const nav = useRef<HTMLElement>(null);
-  const [current, setCurrent] = useState<string>();
+  const [current, setCurrent] = useState(links[0]?.[0]);
+  const jump = useRef<{ id: string; timer: number } | undefined>(undefined);
   const ids = links.map(([id]) => id).join(" ");
-  useEffect(() => {
+
+  function find() {
     const headings = ids
       .split(" ")
       .flatMap((id) => document.getElementById(id) ?? []);
-    const find = () => {
-      const passed = headings.filter(
-        (heading) => heading.getBoundingClientRect().top < innerHeight * 0.35,
-      );
-      const atEnd =
-        scrollY > 0 &&
-        scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
-      setCurrent((atEnd ? headings : passed).at(-1)?.id);
-    };
-    find();
-    addEventListener("scroll", find, { passive: true });
-    return () => removeEventListener("scroll", find);
-  }, [ids]);
+    const passed = headings.filter(
+      (heading) => heading.getBoundingClientRect().top < innerHeight * 0.35,
+    );
+    const atEnd =
+      scrollY > 0 &&
+      scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+    setCurrent((atEnd ? headings : passed).at(-1)?.id ?? headings[0]?.id);
+  }
+
+  // Keep the chosen section marked while smooth scrolling past other headings.
+  function hold(id: string) {
+    window.clearTimeout(jump.current?.timer);
+    const timer = window.setTimeout(() => {
+      jump.current = undefined;
+      // The reader may have scrolled somewhere else on the way there.
+      const top =
+        document.getElementById(id)?.getBoundingClientRect().top ?? -1;
+      if (top < 0 || top > innerHeight) find();
+    }, 120);
+    jump.current = { id, timer };
+  }
+
   useEffect(() => {
-    // Only the bar scrolls. scrollIntoView would also move the page.
-    const link = nav.current?.querySelector<HTMLElement>("[aria-current]");
-    if (link)
-      nav.current!.scrollTo({
-        left: link.offsetLeft - nav.current!.clientWidth / 2,
-      });
-  }, [current]);
+    const follow = () => (jump.current ? hold(jump.current.id) : find());
+    find();
+    addEventListener("scroll", follow, { passive: true });
+    return () => {
+      removeEventListener("scroll", follow);
+      window.clearTimeout(jump.current?.timer);
+      jump.current = undefined;
+    };
+  }, [ids]);
+
+  useLayoutEffect(() => {
+    const bar = nav.current!;
+    const link = bar.querySelector<HTMLElement>("[aria-current]");
+    if (!link) return;
+    const align = () => {
+      const left = link.offsetLeft;
+      const width = link.offsetWidth;
+      bar.style.setProperty("--section-left", left + "px");
+      bar.style.setProperty("--section-width", width + "px");
+      // Keep visible targets under the pointer, even in the scrollable mobile bar.
+      if (
+        left < bar.scrollLeft ||
+        left + width > bar.scrollLeft + bar.clientWidth
+      )
+        bar.scrollTo({ left: left + (width - bar.clientWidth) / 2 });
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(bar);
+    for (const anchor of bar.children) observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [current, ids]);
   return (
     <nav className="report-links" aria-label="Jump to section" ref={nav}>
       {links.map(([id, label]) => (
@@ -60,6 +96,17 @@ function Sections({ links }: { links: (readonly [string, string])[] }) {
           key={id}
           href={"#" + id}
           aria-current={current === id ? "location" : undefined}
+          onClick={(event) => {
+            if (
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            hold(id);
+            setCurrent(id);
+          }}
         >
           {label}
         </a>

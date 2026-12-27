@@ -35,6 +35,12 @@ test("direct links serve the correct screen before hydration", async ({
   }
 });
 
+test("Guides falls back to the homepage in a fresh tab", async ({ page }) => {
+  await page.goto("/guides/");
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(page).toHaveURL("/");
+});
+
 test("the footer links to both policies", async ({ page }) => {
   await page.goto("/");
   for (const name of ["Terms and conditions", "Privacy policy"]) {

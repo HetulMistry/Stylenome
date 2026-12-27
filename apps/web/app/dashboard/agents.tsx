@@ -50,9 +50,9 @@ const tools = [
   ["get_screenshot", "Looks at a reference screenshot"],
   ["check_css", "Finds values in its CSS that are not in the design"],
   ["search_website_text", "Searches the saved text, when it was kept"],
-  ["get_motion", "Reads the rebuilt animations, when they were captured"],
-  ["ask_design", "Asks your AI model about the design, when one is set up"],
-  ["plan_screen", "Has your AI model plan a new screen in this design"],
+  ["get_motion", "Reads rebuilt animations when available"],
+  ["ask_design", "Asks your configured AI model about the design"],
+  ["plan_screen", "Uses your AI model to plan a matching screen"],
 ] as const;
 
 export function Agents({ items }: { items: LibraryItem[] }) {

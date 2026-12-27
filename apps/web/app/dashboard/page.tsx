@@ -17,7 +17,7 @@ import { Providers } from "../providers";
 import { ThemeToggle } from "../ui/theme-toggle";
 import { Button } from "../ui/button";
 import { lazyPart } from "../ui/lazy";
-import { Wordmark } from "../wordmark";
+import { BrandMark, Wordmark } from "../wordmark";
 import { Dashboard, type Tab } from "./dashboard";
 import { useSession } from "../account";
 import { AccountBar } from "./session";
@@ -178,6 +178,9 @@ function Workspace({
               toggleSidebar();
             }}
           >
+            <span className="rail-mark">
+              <BrandMark />
+            </span>
             <PanelLeftOpen className="rail-expand" aria-hidden />
             <PanelLeftClose className="rail-collapse" aria-hidden />
           </Button>
