@@ -70,7 +70,7 @@ for (const width of [1280, 375]) {
           { id: "oldest", capturedAt: "2025-12-01T00:00:00.000Z" },
         ],
         schedule,
-        changes: { tokens: 1, screenshots: 1, compared: 2 },
+        changes: schedule ? { tokens: 1, screenshots: 1, compared: 2 } : null,
         kind: "scan",
         status: "completed",
         markdown: "Design",
@@ -135,12 +135,15 @@ for (const width of [1280, 375]) {
     await expect(link).toHaveCount(0);
 
     const repeat = page.getByRole("region", { name: "Repeat this scan" });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await repeat.getByLabel("Scan again").focus();
+    await page.keyboard.press("ArrowDown");
+    // The last option extends over the next report card.
+    await page.getByRole("option", { name: "Every week" }).click();
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(repeat).toContainText(
       "found 1 drifted token, and 1 of 2 screenshots changed",
     );
-    await repeat.getByLabel("Scan again").focus();
-    await page.keyboard.press("ArrowDown");
-    await page.getByRole("option", { name: "Every week" }).click();
     await expect(repeat.getByRole("status")).toContainText("Next scan after");
 
     const drift = page.getByRole("region", { name: "Token drift" });
