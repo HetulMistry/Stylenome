@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 const email = "owner@example.test";
-const link = `/password#${new URLSearchParams({ email, token: "t".repeat(43) })}`;
+const token = "t".repeat(43);
+const link = `#${new URLSearchParams({ email, token })}`;
+const lastUsed = (page: Page) =>
+  page.locator(".last-used").locator("xpath=..").textContent();
 const loginRequired = {
   status: 401,
   json: { code: "LOGIN_REQUIRED", message: "Log in to continue." },
@@ -56,14 +59,18 @@ test("a session that ends while a page is open leads to the login page", async (
   await expect(page).toHaveURL("/login");
 });
 
-test("sign-up with email asks for the password through a link", async ({
+test("sign-up needs no password and takes the code from the email", async ({
   page,
 }) => {
-  const posted = await server(page, { mail: true }, (path) =>
-    path === "/auth/register"
-      ? { status: 202, json: { ok: true, emailed: true } }
-      : undefined,
-  );
+  let loggedIn = false;
+  const posted = await server(page, {}, (path) => {
+    if (path === "/auth/session")
+      return { json: { email: loggedIn ? email : null, mail: true } };
+    if (path === "/auth/register")
+      return { status: 202, json: { ok: true, emailed: true } };
+    if (path === "/auth/login") loggedIn = true;
+    return undefined;
+  });
   await page.goto("/signup");
   await page.getByLabel("Name", { exact: true }).fill("Owner");
   await page.getByLabel("Email").fill(email);
@@ -73,8 +80,102 @@ test("sign-up with email asks for the password through a link", async ({
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Check your inbox");
   await expect(heading).toBeFocused();
-  await expect(page.getByRole("main")).toContainText(email);
-  expect(posted["/auth/register"]).toEqual({ name: "Owner", email });
+  expect(posted["/auth/register"]).toMatchObject({ name: "Owner", email });
+  expect(posted["/auth/register"]).not.toHaveProperty("password");
+  await page.getByLabel("Or enter the code from the email").fill("1234 5678");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL("/app");
+  expect(posted["/auth/login"]).toEqual({ email, code: "12345678" });
+});
+
+test("a login link waits for a click and is remembered as the last way in", async ({
+  page,
+}) => {
+  let loggedIn = false;
+  const posted = await server(page, {}, (path) => {
+    if (path === "/auth/session")
+      return { json: { email: loggedIn ? email : null, mail: true } };
+    if (path === "/auth/login") loggedIn = true;
+    return undefined;
+  });
+  await page.goto("/login");
+  await expect(page.locator(".last-used")).toHaveCount(0);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a login link" }).click();
+  await expect(page.getByRole("main")).toContainText(
+    `If ${email} has an account`,
+  );
+  expect(posted["/auth/link"]).toEqual({ email });
+  // The link may land in the tab that asked for it.
+  await page.evaluate((hash) => (location.hash = hash), link);
+  await expect(page.getByRole("main")).toContainText(`Continue as ${email}`);
+  expect(posted["/auth/login"]).toBeUndefined();
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL("/app");
+  expect(posted["/auth/login"]).toEqual({ email, token });
+  loggedIn = false;
+  await page.goto("/login");
+  expect(await lastUsed(page)).toContain("Email me a login link");
+});
+
+test("Google comes back logged in, and GitHub explains an unknown address", async ({
+  page,
+}) => {
+  let loggedIn = false;
+  let known = true;
+  const clerk = `pk_test_${Buffer.from("clerk.example.test$").toString("base64")}`;
+  const posted = await server(page, {}, (path) => {
+    if (path === "/auth/session")
+      return { json: { email: loggedIn ? email : null, mail: true, clerk } };
+    if (path !== "/auth/clerk") return;
+    if (!known)
+      return {
+        status: 404,
+        json: { code: "NO_ACCOUNT", message: "No account here uses it." },
+      };
+    loggedIn = true;
+    return { json: { ok: true } };
+  });
+  let loads = 0;
+  // Stands in for Clerk's script and for the visit to Google.
+  await page.route("https://clerk.example.test/**", (route) => {
+    loads++;
+    return route.fulfill({
+      contentType: "text/javascript",
+      body: `window.Clerk = {
+        load: async () => {},
+        client: { signIn: { authenticateWithRedirect: async (options) => {
+          sessionStorage.setItem("asked", JSON.stringify(options));
+          location.assign(options.redirectUrl);
+        } } },
+        handleRedirectCallback: async () => {
+          window.Clerk.session = { getToken: async () => "from-clerk", end: async () => {} };
+        },
+      };`,
+    });
+  });
+  await page.goto("/login");
+  const google = page.getByRole("button", { name: "Continue with Google" });
+  await expect(google).toBeVisible();
+  // Nothing of Clerk loads before someone asks for it.
+  expect(loads).toBe(0);
+  await google.click();
+  await expect(page).toHaveURL("/app");
+  expect(posted["/auth/clerk"]).toEqual({ token: "from-clerk", signup: false });
+  expect(
+    JSON.parse(
+      (await page.evaluate(() => sessionStorage.getItem("asked"))) ?? "",
+    ).strategy,
+  ).toBe("oauth_google");
+
+  loggedIn = false;
+  known = false;
+  await page.goto("/login");
+  expect(await lastUsed(page)).toContain("Google");
+  await page.getByRole("button", { name: "Continue with GitHub" }).click();
+  await expect(page.getByRole("alert")).toHaveText("No account here uses it.");
+  await expect(page).toHaveURL("/login");
+  expect(await lastUsed(page)).toContain("Google");
 });
 
 test("a forgotten password leads to a link and never reveals an account", async ({
@@ -82,6 +183,7 @@ test("a forgotten password leads to a link and never reveals an account", async 
 }) => {
   const posted = await server(page, { mail: true });
   await page.goto("/login");
+  await page.getByRole("button", { name: "Use a password instead" }).click();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
   await page.getByLabel("Email").fill(email);
@@ -114,7 +216,7 @@ test("an emailed link sets a password of at least 12 characters", async ({
     loggedIn = true;
     return { json: { ok: true } };
   });
-  await page.goto(link);
+  await page.goto(`/password${link}`);
   await expect(page.getByLabel("Email")).toHaveValue(email);
   const password = page.getByLabel("Password", { exact: true });
   const save = page.getByRole("button", { name: "Save password" });
@@ -127,16 +229,14 @@ test("an emailed link sets a password of at least 12 characters", async ({
   await save.click();
   await expect(page.getByRole("alert")).toHaveText("This link has expired.");
   await expect(
-    page.getByRole("link", { name: "Reset your password" }),
+    page.getByRole("link", { name: "Request a new one" }),
   ).toBeVisible();
-  // This server takes no more accounts, so signing up again is no way out.
-  await expect(page.getByRole("link", { name: "sign up" })).toHaveCount(0);
   expired = false;
   await save.click();
   await expect(page).toHaveURL("/app");
   expect(posted["/auth/password"]).toEqual({
     email,
-    token: "t".repeat(43),
+    token,
     password: "a much newer password",
   });
 
@@ -150,12 +250,15 @@ test("screens a server cannot serve lead back to the login page", async ({
   page,
 }) => {
   await server(page, { full: true });
-  for (const path of ["/signup", "/forgot", link]) {
+  for (const path of ["/signup", "/forgot", `/password${link}`]) {
     await page.goto(path);
     await expect(page, path).toHaveURL("/login");
   }
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Forgot" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /link|Continue/ })).toHaveCount(
+    0,
+  );
   await expect(page.getByRole("link", { name: "Create" })).toHaveCount(0);
 });
 
@@ -172,4 +275,41 @@ test("a logged-in owner can change the password from the sessions dialog", async
   await page.getByRole("link", { name: "Change password" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
   await expect(page.getByLabel("Email")).toHaveValue(email);
+});
+
+test("deleting an account asks for proof and returns to the homepage", async ({
+  page,
+}) => {
+  const createdAt = new Date().toISOString();
+  const current = { id: "a", current: true, createdAt, expiresAt: createdAt };
+  let tries = 0;
+  const posted = await server(
+    page,
+    { email, name: "Owner", mail: true },
+    (path) => {
+      if (path === "/auth/sessions") return { json: [current] };
+      if (path === "/auth/delete" && tries++ === 0)
+        return {
+          status: 401,
+          json: { code: "WRONG_CODE", message: "This code is wrong." },
+        };
+      return undefined;
+    },
+  );
+  await page.goto("/app");
+  await page.getByRole("button", { name: "Active sessions" }).click();
+  await page.getByRole("button", { name: "Delete account" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete account" });
+  await expect(dialog).toContainText("It cannot be undone.");
+  await dialog.getByRole("button", { name: "Email me a code" }).click();
+  const code = dialog.getByLabel(`Code we sent to ${email}`);
+  await expect(code).toBeFocused();
+  expect(posted["/auth/delete"]).toBeUndefined();
+  await code.fill("1111 1111");
+  await dialog.getByRole("button", { name: "Delete my account" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("This code is wrong.");
+  await code.fill("1234 5678");
+  await dialog.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page).toHaveURL("/");
+  expect(posted["/auth/delete"]).toEqual({ code: "12345678" });
 });
