@@ -192,6 +192,27 @@ it("accepts the hashes of earlier versions and spends more work on new ones", as
   );
 });
 
+it("forgets the last account for good, also when an earlier version left it", async () => {
+  const salt = "0123456789abcdef0123456789abcdef";
+  const only = { email: "only@example.com", password: "test-password" };
+  const hash = scryptSync(only.password, salt, 64).toString("hex");
+  await writeFile(
+    join(root, "account.json"),
+    JSON.stringify({ email: only.email, salt, hash }),
+  );
+  await app.close();
+  app = await open(false, true);
+  const cookie = cookieOf(await post("login", only));
+  const proof = { password: only.password };
+  expect((await post("delete", proof, { origin, cookie })).statusCode).toBe(
+    200,
+  );
+  await app.close();
+  app = await open(false, true);
+  expect((await post("login", only)).statusCode).toBe(401);
+  expect((await post("register", credentials)).statusCode).toBe(201);
+});
+
 it("rejects wrong credentials, foreign origins and anonymous listings", async () => {
   expect((await post("login", login)).statusCode).toBe(401);
   await post("register", credentials);

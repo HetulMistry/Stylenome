@@ -313,7 +313,7 @@ export async function createApp({
     },
   );
 
-  if (auth) await app.register(authRoutes(auth, origin), { prefix });
+  if (auth) await app.register(authRoutes(auth, origin, library), { prefix });
   if (auth && library)
     await app.register(
       libraryRoutes(library, auth.account, origin, undefined, ai),

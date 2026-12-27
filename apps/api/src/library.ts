@@ -617,6 +617,13 @@ export class Library {
     await this.inOrder(() => this.store.discard(entry.item.id));
   }
 
+  /** Deletes all that an account saved, with its files and share links. */
+  async removeAll(userId: string) {
+    for (const { id } of this.list(userId)) await this.remove(userId, id);
+    await this.bookmarkWrites;
+    await this.store.saveBookmarks(userId, []);
+  }
+
   requireOwner(userId: string, id: string) {
     return this.owned(userId, id).item.id;
   }

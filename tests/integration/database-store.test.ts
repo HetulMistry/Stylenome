@@ -132,7 +132,7 @@ it("replaces a password and ends its sessions in the database", async () => {
   await accounts.register({ email: login.email, name: "Owner" });
   const cookie = await follow(login.password);
   const owner = await accounts.find(cookie);
-  accounts.forgot(login.email);
+  accounts.emailLink("password-reset", login.email);
   const password = "another long password";
   await follow(password);
 
@@ -147,6 +147,15 @@ it("replaces a password and ends its sessions in the database", async () => {
     email: login.email,
     name: "Owner",
   });
+
+  const saved = { id: randomUUID(), url: "https://example.com/" };
+  await records.saveBookmarks(owner!.id, [
+    { ...saved, createdAt: new Date().toISOString() },
+  ]);
+  await reopened.remove(fresh, { password }, async () => {});
+  expect(await records.accounts()).toHaveLength(0);
+  expect((await records.sessions()).sessions).toHaveLength(0);
+  expect(await records.bookmarks(owner!.id)).toHaveLength(0);
 });
 
 it("imports files once, then keeps everything in the databases", async () => {

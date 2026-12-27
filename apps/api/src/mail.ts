@@ -7,8 +7,9 @@ import { Resend } from "resend";
 /** Sends the published Resend template `stylenome-<name>` (see docs/email.md). */
 export type SendMail = (
   to: string,
-  name: "sign-up" | "password-reset" | "password-changed",
+  name: "login" | "sign-up" | "password-reset" | "password-changed",
   path: string,
+  code?: string,
 ) => Promise<void>;
 
 export function openMail(
@@ -18,10 +19,14 @@ export function openMail(
 ): SendMail | undefined {
   if (!key) return;
   const resend = new Resend(key);
-  return async (to, name, path) => {
+  return async (to, name, path, code) => {
     // Links use the configured origin. A request could forge its Host header.
     const link = new URL(path, origin);
-    const variables = { SITE: link.host, LINK: link.href };
+    const variables = {
+      SITE: link.host,
+      LINK: link.href,
+      ...(code ? { CODE: code } : {}),
+    };
     // One key for all tries, so that Resend sends the email once.
     const idempotencyKey = randomUUID();
     for (let attempt = 1; ; attempt++) {
