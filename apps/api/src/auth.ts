@@ -3,12 +3,19 @@ import type { ScryptOptions } from "node:crypto";
 import { promisify } from "node:util";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { accountInput, sessionParams, signupInput } from "@stylenome/contracts";
+import {
+  accountInput,
+  forgotInput,
+  passwordInput,
+  sessionParams,
+  signupInput,
+} from "@stylenome/contracts";
 import type { SessionState } from "@stylenome/contracts";
-import { Sessions } from "./sessions.js";
+import { digest, Sessions } from "./sessions.js";
 import { DomainError } from "@stylenome/errors";
 import { MemoryAttempts } from "./attempts.js";
 import type { Attempts } from "./attempts.js";
+import type { SendMail } from "./mail.js";
 import { accountSchema, FileAccounts } from "./store.js";
 import type { Account, AccountStore } from "./store.js";
 
@@ -31,11 +38,23 @@ export const devLogin = {
   password: "stylenome-dev",
 };
 const maxAccounts = 100;
+const linkLifetime = 60 * 60_000;
+const maxLinks = 3;
+const invalidLogin = () =>
+  new DomainError("INVALID_LOGIN", "The email or password is incorrect.", 401);
 
 export class LocalAccounts {
   private accounts: Account[] = [];
   private writing: Promise<void> = Promise.resolve();
   private seeded = false;
+  /**
+   * Emailed links by address. A newer link replaces the older one.
+   * shortcut: a restart ends them, move them to Redis if the API runs twice.
+   */
+  private readonly links = new Map<
+    string,
+    { hash: string; name: string; until: number; sent: number }
+  >();
 
   private constructor(
     private readonly store: AccountStore,
@@ -44,6 +63,7 @@ export class LocalAccounts {
     /** Tells the web app that this server scans only the bundled fixture. */
     private readonly fixtureOnly: boolean,
     private readonly attempts: Attempts,
+    readonly mail: SendMail | undefined,
   ) {}
 
   static async open(
@@ -53,11 +73,13 @@ export class LocalAccounts {
       singleOperator = false,
       fixtureOnly = singleOperator,
       attempts = new MemoryAttempts(),
+      mail,
     }: {
       secure?: boolean;
       singleOperator?: boolean;
       fixtureOnly?: boolean;
       attempts?: Attempts;
+      mail?: SendMail | undefined;
     } = {},
   ) {
     const store = typeof root === "string" ? new FileAccounts(root) : root;
@@ -67,6 +89,7 @@ export class LocalAccounts {
       singleOperator,
       fixtureOnly,
       attempts,
+      mail,
     );
     local.accounts = accountSchema.array().parse(await store.accounts());
     if (
@@ -81,7 +104,7 @@ export class LocalAccounts {
     if (this.singleOperator)
       throw new Error("The operator API cannot seed a development login.");
     if (!this.accounts.some(({ email }) => email === devLogin.email))
-      await this.add({ ...devLogin, name: "Test user" });
+      await this.save({ ...devLogin, name: "Test user" });
     this.seeded = true;
   }
 
@@ -89,6 +112,8 @@ export class LocalAccounts {
     const user = await this.find(cookie);
     return {
       ...(this.fixtureOnly ? { fixtureOnly: true } : {}),
+      ...(this.mail ? { mail: true } : {}),
+      ...(this.full ? { full: true } : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
       devLogin: this.seeded ? devLogin : null,
@@ -102,11 +127,50 @@ export class LocalAccounts {
     return user;
   }
 
-  async register(input: z.infer<typeof signupInput>) {
-    if (input.email === devLogin.email)
+  /** Returns a cookie, or nothing when the new owner has to open a link first. */
+  async register({ email, name, password }: z.infer<typeof signupInput>) {
+    if (email === devLogin.email)
       throw new DomainError("ACCOUNT_EXISTS", "This email is reserved.", 409);
-    const account = await this.add(input);
+    if (this.mail) {
+      // A known address gets a reset link, so the answer does not reveal it.
+      this.requireRoom();
+      await this.sendLink(this.mail, email, name);
+      return;
+    }
+    if (!password)
+      throw new DomainError("INVALID_REQUEST", "Choose a password.");
+    const { account } = await this.save({ email, name, password });
     return this.sessions.issue(account.id);
+  }
+
+  /** Sends in the background, so the answer is the same for every address. */
+  forgot(email: string) {
+    const account = this.accounts.find((item) => item.email === email);
+    if (this.mail && account && email !== devLogin.email)
+      // The sender logs its own failures.
+      this.sendLink(this.mail, email, account.name).catch(() => {});
+  }
+
+  /** Uses up a link. A new password ends every other session of the account. */
+  async setPassword({ email, token, password }: z.infer<typeof passwordInput>) {
+    const link = this.links.get(email);
+    if (!link || link.until <= Date.now() || link.hash !== digest(token))
+      throw new DomainError(
+        "LINK_EXPIRED",
+        "This link has expired or was already used. Request a new one.",
+        410,
+      );
+    // Before the first await, so that parallel requests cannot share a link.
+    this.links.delete(email);
+    const { account, known } = await this.save(
+      { email, name: link.name, password },
+      true,
+    );
+    await this.attempts.clear(email);
+    const cookie = await this.sessions.issue(account.id, true);
+    if (known)
+      this.mail?.(email, "password-changed", "/forgot").catch(() => {});
+    return cookie;
   }
 
   async login({ email, password }: Credentials) {
@@ -124,13 +188,15 @@ export class LocalAccounts {
       (!this.seeded && account.email === devLogin.email) ||
       !timingSafeEqual(hash, Buffer.from(account.hash, "hex"))
     )
-      throw new DomainError(
-        "INVALID_LOGIN",
-        "The email or password is incorrect.",
-        401,
-      );
+      throw invalidLogin();
     await this.attempts.clear(email);
-    return this.sessions.issue(account.id);
+    const cookie = await this.sessions.issue(account.id);
+    // A password that was replaced meanwhile must not leave a session behind.
+    if (!this.accounts.includes(account)) {
+      await this.sessions.revoke(cookie);
+      throw invalidLogin();
+    }
+    return cookie;
   }
 
   logout(cookie: string | undefined) {
@@ -145,31 +211,80 @@ export class LocalAccounts {
     return this.sessions.revokeFor((await this.require(cookie)).id, cookie, id);
   }
 
-  private async add({ email, password, name }: z.infer<typeof signupInput>) {
+  private get full() {
+    return this.accounts.length >= (this.singleOperator ? 1 : maxAccounts);
+  }
+
+  private requireRoom() {
+    if (this.full)
+      throw new DomainError(
+        "ACCOUNT_LIMIT",
+        "This installation cannot take more accounts.",
+        409,
+      );
+  }
+
+  private async sendLink(mail: SendMail, email: string, name: string) {
+    const now = Date.now();
+    for (const [key, { until }] of this.links)
+      if (until <= now) this.links.delete(key);
+    const sent = this.links.get(email)?.sent ?? 0;
+    if (sent >= maxLinks)
+      throw new DomainError(
+        "TOO_MANY_LINKS",
+        "This address already got three links. Use the newest one, or try again in an hour.",
+        429,
+      );
+    const token = randomBytes(32).toString("base64url");
+    const link = {
+      hash: digest(token),
+      name,
+      until: now + linkLifetime,
+      sent: sent + 1,
+    };
+    this.links.set(email, link);
+    const known = this.accounts.some((item) => item.email === email);
+    try {
+      // A fragment stays in the browser, out of server logs and referrers.
+      await mail(
+        email,
+        known ? "password-reset" : "sign-up",
+        `/password#${new URLSearchParams({ email, token })}`,
+      );
+    } catch (error) {
+      if (this.links.get(email) === link) this.links.delete(email);
+      throw error;
+    }
+  }
+
+  /** Adds an account, or with `replace` gives a known one a new password. */
+  private async save(
+    { email, password, name }: Credentials & { name: string },
+    replace = false,
+  ) {
     const salt = strong + randomBytes(16).toString("hex");
     const hash = (await derive(password, salt)).toString("hex");
-    const account = { id: randomUUID(), email, name, salt, hash };
     // Serialize admission and persistence. Readers see only committed accounts.
     const pending = this.writing.then(async () => {
-      if (this.accounts.some((item) => item.email === email))
+      const known = this.accounts.find((item) => item.email === email);
+      if (known && !replace)
         throw new DomainError(
           "ACCOUNT_EXISTS",
           "An account with this email already exists. Log in instead.",
           409,
         );
-      if (this.accounts.length >= (this.singleOperator ? 1 : maxAccounts))
-        throw new DomainError(
-          "ACCOUNT_LIMIT",
-          "This installation cannot take more accounts.",
-          409,
-        );
-      const next = [...this.accounts, account];
-      await this.store.addAccount(account, next);
+      if (!known) this.requireRoom();
+      const account = { id: randomUUID(), email, name, ...known, salt, hash };
+      const next = [...this.accounts.filter((a) => a !== known), account];
+      await this.store.saveAccount(account, next);
       this.accounts = next;
+      return { account, known: known !== undefined };
     });
-    this.writing = pending.catch(() => {});
-    await pending;
-    return account;
+    this.writing = pending.then(
+      () => {},
+      () => {},
+    );
+    return pending;
   }
 
   async find(cookie: string | undefined) {
@@ -223,9 +338,43 @@ export function authRoutes(
       },
       async (request, reply) => {
         const cookie = await account.register(signupInput.parse(request.body));
-        return reply.code(201).header("set-cookie", cookie).send({ ok: true });
+        return cookie
+          ? reply.code(201).header("set-cookie", cookie).send({ ok: true })
+          : reply.code(202).send({ ok: true, emailed: true });
       },
     );
+    if (account.mail) {
+      app.post(
+        "/auth/forgot",
+        {
+          config,
+          schema: {
+            summary: "Email a link that sets a new password",
+            body: json(forgotInput),
+          },
+        },
+        async (request, reply) => {
+          account.forgot(forgotInput.parse(request.body).email);
+          return reply.code(202).send({ ok: true });
+        },
+      );
+      app.post(
+        "/auth/password",
+        {
+          config,
+          schema: {
+            summary: "Set a password with an emailed link",
+            body: json(passwordInput),
+          },
+        },
+        async (request, reply) => {
+          const cookie = await account.setPassword(
+            passwordInput.parse(request.body),
+          );
+          return reply.header("set-cookie", cookie).send({ ok: true });
+        },
+      );
+    }
     app.post(
       "/auth/login",
       { config, schema: { summary: "Log in", body: json(accountInput) } },

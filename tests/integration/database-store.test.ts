@@ -106,6 +106,49 @@ it("resets only the offline installation after restoring old sessions", async ()
   expect(await other.accounts.find(otherCookie)).toBeDefined();
 });
 
+it("replaces a password and ends its sessions in the database", async () => {
+  const db = new Database(needed("DATABASE_URL"));
+  closing.push(() => db.close());
+  const records = await openRecords(
+    db,
+    `password-${randomUUID()}`,
+    { accounts: join(root, "password") },
+    () => {},
+  );
+  const links: string[] = [];
+  const open = () =>
+    LocalAccounts.open(new DatabaseAccounts(records), {
+      mail: async (_to, _name, path) => void links.push(path),
+    });
+  const accounts = await open();
+  const follow = (password: string) => {
+    const link = new URLSearchParams(links.at(-1)!.split("#")[1]);
+    return accounts.setPassword({
+      email: link.get("email")!,
+      token: link.get("token")!,
+      password,
+    });
+  };
+  await accounts.register({ email: login.email, name: "Owner" });
+  const cookie = await follow(login.password);
+  const owner = await accounts.find(cookie);
+  accounts.forgot(login.email);
+  const password = "another long password";
+  await follow(password);
+
+  const reopened = await open();
+  expect(await reopened.find(cookie)).toBeUndefined();
+  await expect(reopened.login(login)).rejects.toMatchObject({
+    code: "INVALID_LOGIN",
+  });
+  const fresh = await reopened.login({ ...login, password });
+  expect(await reopened.find(fresh)).toMatchObject({
+    id: owner!.id,
+    email: login.email,
+    name: "Owner",
+  });
+});
+
 it("imports files once, then keeps everything in the databases", async () => {
   const installation = `test-${randomUUID()}`;
   const library = join(root, "library");

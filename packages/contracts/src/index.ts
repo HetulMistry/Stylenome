@@ -61,8 +61,17 @@ export const accountInput = z.strictObject({
   email: z.email().max(254).toLowerCase(),
   password: z.string().min(8).max(200),
 });
+/** Login keeps accepting the shorter passwords of earlier versions. */
+const newPassword = z.string().min(12).max(200);
 export const signupInput = accountInput.extend({
   name: z.string().trim().min(1).max(80),
+  /** Left out when the server emails a link, which asks for it. */
+  password: newPassword.optional(),
+});
+export const forgotInput = accountInput.pick({ email: true });
+export const passwordInput = accountInput.extend({
+  password: newPassword,
+  token: z.string().regex(/^[\w-]{43}$/),
 });
 export const sessionParams = z.object({
   id: z.string().regex(/^[a-f0-9]{64}$/),
@@ -78,6 +87,10 @@ export interface SessionState {
   email: string | null;
   name: string | null;
   devLogin: { email: string; password: string } | null;
+  /** The server emails links for sign-up and forgotten passwords. */
+  mail?: boolean;
+  /** The server takes no more accounts. */
+  full?: boolean;
 }
 
 export const bookmarkInput = z.strictObject({

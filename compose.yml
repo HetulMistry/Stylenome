@@ -95,6 +95,7 @@ services:
       STYLENOME_AI_BASE_URL: ${STYLENOME_AI_BASE_URL:-}
       STYLENOME_OMNIROUTE_URL: http://omniroute:20128/v1
       STYLENOME_WEB_ORIGIN: ${STYLENOME_WEB_ORIGIN:-http://127.0.0.1:3000}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
     volumes:
       - auth:/var/lib/stylenome-auth
       - artifacts:/var/lib/stylenome:ro

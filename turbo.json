@@ -55,6 +55,7 @@
         "DATABASE_URL",
         "MONGODB_URL",
         "REDIS_URL",
+        "RESEND_API_KEY",
         "STORAGE_ROOT",
         "LOG_LEVEL",
         "PLAYWRIGHT_BROWSERS_PATH"
@@ -69,6 +70,7 @@
         "STYLENOME_*",
         "DATABASE_URL",
         "REDIS_URL",
+        "RESEND_API_KEY",
         "STORAGE_ROOT",
         "WORKER_CONCURRENCY",
         "LOG_LEVEL",

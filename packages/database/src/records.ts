@@ -73,10 +73,12 @@ export class Records {
       .orderBy(asc(accounts.createdAt));
   }
 
-  async addAccount(account: AccountRow) {
+  async saveAccount(account: AccountRow) {
+    const { salt, hash } = account;
     await this.orm
       .insert(accounts)
-      .values({ ...account, installation: this.installation });
+      .values({ ...account, installation: this.installation })
+      .onConflictDoUpdate({ target: accounts.id, set: { salt, hash } });
   }
 
   private users() {

@@ -14,6 +14,7 @@ import {
   openRecords,
 } from "./database-store.js";
 import { Library } from "./library.js";
+import { openMail } from "./mail.js";
 import { MemoryStore } from "./memory.js";
 import { openScans } from "./scans.js";
 import { publicTarget } from "./target.js";
@@ -68,6 +69,7 @@ const account = await LocalAccounts.open(
   {
     secure: new URL(publicUrl).protocol === "https:",
     attempts: counts.attempts,
+    mail: openMail(config.RESEND_API_KEY, config.STYLENOME_WEB_ORIGIN, logger),
   },
 );
 // A known test login for development. Never seeded in production.

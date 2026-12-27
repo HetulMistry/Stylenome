@@ -22,8 +22,8 @@ export class DatabaseAccounts implements AccountStore {
     return this.records.accounts();
   }
 
-  addAccount(account: Account) {
-    return this.records.addAccount(account);
+  saveAccount(account: Account) {
+    return this.records.saveAccount(account);
   }
 
   async sessions() {
