@@ -93,7 +93,7 @@ Accounts are stored in `STORAGE_ROOT/accounts.json` with salted password hashes,
 
 ### Around the dashboard
 
-After signing in, [Home](http://127.0.0.1:3000/app) shows your first steps and recent designs. Select the sidebar logo to return there. Open **Palettes** to copy a color from a scan or mashup.
+After signing in, [Home](http://127.0.0.1:3000/app) shows your first steps and recent designs. Select **Home** to return there. In the collapsed sidebar, select the Stylenome logo to expand it. Open **Palettes** to copy a color from a scan or mashup.
 
 | Action               | How it works                                                                                                                                                                                                            |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
