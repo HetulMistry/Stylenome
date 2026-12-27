@@ -3621,16 +3621,14 @@ input[type="range"] {
     user-select: none;
     cursor: col-resize;
   }
-  .dashboard-sidebar nav a[aria-label="Palettes"],
-  .dashboard-sidebar nav a:last-child {
-    margin-top: 16px;
-  }
 }
 :root[data-sidebar-collapsed] .dashboard-shell {
   --sidebar-width: 72px;
 }
 
 .dashboard-sidebar {
+  --sidebar-row: 42px;
+  --sidebar-gap: 5px;
   position: sticky;
   top: 0;
   height: 100dvh;
@@ -3706,13 +3704,14 @@ input[type="range"] {
 }
 
 .dashboard-sidebar .sidebar-brand .mobile-nav-toggle,
+.rail-toggle .rail-mark,
 .rail-toggle .rail-expand {
   display: none;
 }
 
 .dashboard-sidebar nav {
   display: grid;
-  gap: 5px;
+  gap: var(--sidebar-gap);
   margin: 36px 0 auto;
   padding-bottom: 36px;
   position: static;
@@ -3726,7 +3725,7 @@ input[type="range"] {
   align-items: center;
   gap: 12px;
   padding: 0 13px;
-  height: 42px;
+  height: var(--sidebar-row);
   border-radius: 8px;
   white-space: nowrap;
   font-size: 14px;
@@ -3839,7 +3838,7 @@ input[type="range"] {
 @media (min-width: 1051px) {
   .dashboard-sidebar {
     min-width: 0;
-    overflow-x: hidden;
+    overflow: clip;
   }
   .sidebar-brand {
     position: relative;
@@ -3855,25 +3854,17 @@ input[type="range"] {
     position: absolute;
     right: 4px;
   }
-  :root[data-sidebar-collapsed] .sidebar-brand .wordmark {
-    width: 32px;
-    overflow: hidden;
-  }
-  :root[data-sidebar-collapsed] .sidebar-brand .rail-toggle {
-    left: 3px;
-    top: 40px;
-  }
-  :root[data-sidebar-collapsed] .dashboard-sidebar nav {
-    margin-top: 52px;
-  }
-  :root[data-sidebar-collapsed] .rail-toggle .rail-collapse {
-    display: none;
-  }
-  :root[data-sidebar-collapsed] .rail-toggle .rail-expand {
-    display: block;
-  }
+  /* Only the links scroll when browser zoom leaves little vertical space. */
   .dashboard-sidebar nav {
     grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: none;
+    margin-top: clamp(8px, 12dvh - 64px, 36px);
+    padding-bottom: 0;
+  }
+  .dashboard-sidebar nav a:focus-visible {
+    outline-offset: -3px;
   }
   .dashboard-sidebar nav a {
     padding: 0 12px;
@@ -3881,17 +3872,6 @@ input[type="range"] {
   }
   .dashboard-sidebar nav a span {
     flex: none;
-  }
-  :root[data-sidebar-collapsed] .dashboard-sidebar nav a {
-    border-radius: 14px;
-  }
-  :root[data-sidebar-collapsed]
-    .dashboard-sidebar
-    :is(nav a, .sidebar-tools, .account-bar)
-    > span {
-    opacity: 0;
-    translate: -8px 0;
-    visibility: hidden;
   }
   .sidebar-tools.masthead {
     position: relative;
@@ -3912,6 +3892,7 @@ input[type="range"] {
   }
   .dashboard-sidebar .account-bar {
     position: relative;
+    flex: none;
     min-height: 51px;
   }
   .dashboard-sidebar .account-name {
@@ -3924,38 +3905,97 @@ input[type="range"] {
   .dashboard-sidebar .account-bar .session-trigger {
     right: 42px;
   }
-  :root[data-sidebar-collapsed] .dashboard-sidebar .account-bar {
-    min-height: 94px;
+
+  :root[data-sidebar-collapsed] .dashboard-sidebar {
+    .sidebar-brand .wordmark,
+    .rail-collapse,
+    .logout-trigger {
+      display: none;
+    }
+
+    .sidebar-brand {
+      justify-content: center;
+      padding: 0;
+    }
+
+    .rail-toggle {
+      position: static;
+    }
+
+    .rail-toggle:not(:hover, :focus-visible) .rail-mark,
+    .rail-toggle:is(:hover, :focus-visible) .rail-expand {
+      display: block;
+    }
+
+    .rail-mark svg {
+      width: 26px;
+      height: 26px;
+      color: var(--color-foreground);
+    }
+
+    nav a {
+      justify-content: center;
+      padding: 0;
+      border-radius: 14px;
+    }
+
+    nav a .lucide {
+      transform: none;
+    }
+
+    :is(nav a, .sidebar-tools) > span,
+    .account-name {
+      position: absolute;
+      opacity: 0;
+      translate: -8px 0;
+      visibility: hidden;
+    }
+
+    .sidebar-tools.masthead,
+    .account-bar {
+      display: grid;
+      grid-template-rows: repeat(
+        2,
+        calc(var(--sidebar-row) + var(--sidebar-gap))
+      );
+      place-items: center;
+      justify-content: center;
+      gap: 0;
+      padding: 0;
+    }
+
+    .sidebar-tools.masthead :is(.theme-toggle, .theme-palette),
+    .account-bar .session-trigger {
+      position: relative;
+      inset: auto;
+      margin: 0;
+    }
+
+    .account-bar .session-trigger {
+      order: -1;
+    }
   }
-  :root[data-sidebar-collapsed] .dashboard-sidebar .account-bar button {
-    bottom: 0;
-  }
-  :root[data-sidebar-collapsed]
-    .dashboard-sidebar
-    .account-bar
-    .session-trigger {
-    right: 4px;
-    bottom: 40px;
-  }
-  :root[data-sidebar-collapsed] .sidebar-tools.masthead {
-    min-height: 94px;
-  }
-  :root[data-sidebar-collapsed] .sidebar-tools.masthead .theme-toggle {
-    right: 4px;
-    bottom: 48px;
+}
+
+@media (min-width: 1051px) and (max-height: 700px) {
+  .dashboard-sidebar {
+    --sidebar-row: 36px;
+    --sidebar-gap: 4px;
+    padding-block: 12px;
   }
 }
 
 @media (min-width: 1051px) and (prefers-reduced-motion: no-preference) {
   .dashboard-shell {
-    --rail-motion: 300ms cubic-bezier(0.22, 1, 0.36, 1);
-    transition: grid-template-columns var(--rail-motion);
+    transition: grid-template-columns 300ms var(--ease-out);
   }
   .rail-toggle .rail-collapse {
     animation: appear 120ms ease-out 100ms backwards;
   }
 
-  .dashboard-sidebar :is(nav a, .sidebar-tools, .account-bar) > span {
+  .dashboard-sidebar
+    :is(nav a, .sidebar-tools, .account-bar)
+    > span:not(.account-initial) {
     transition:
       opacity 150ms ease-out 90ms,
       translate 220ms ease-out 70ms,
@@ -3964,19 +4004,11 @@ input[type="range"] {
   :root[data-sidebar-collapsed]
     .dashboard-sidebar
     :is(nav a, .sidebar-tools, .account-bar)
-    > span {
+    > span:not(.account-initial) {
     transition:
       opacity 90ms ease-out,
       translate 110ms ease-out,
       visibility 0s 110ms;
-  }
-  .dashboard-sidebar .sidebar-tools.masthead {
-    transition: min-height var(--rail-motion);
-  }
-  .sidebar-tools.masthead .theme-toggle {
-    transition:
-      right var(--rail-motion),
-      bottom var(--rail-motion);
   }
 }
 
