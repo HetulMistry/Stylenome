@@ -264,14 +264,11 @@ test("selects indexed websites and restricts the draft to those designs", async 
           ).toBeVisible();
           await expect(
             page.getByRole("button", { name: "Log out" }),
-          ).toBeHidden();
+          ).toBeVisible();
           await page.reload();
           await expect(expand).toBeVisible();
           await expand.press("Enter");
           await expect(collapse).toHaveAttribute("aria-expanded", "true");
-          await expect(
-            page.getByRole("button", { name: "Log out" }),
-          ).toBeVisible();
         }
         await start.click();
         await expect(page.getByLabel("Website address")).toBeFocused();
@@ -410,7 +407,7 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
     );
     const centers = await sidebar
       .locator(
-        ".rail-mark svg, nav a svg, .theme-toggle, .theme-palette, .session-trigger, .account-initial",
+        ".rail-mark svg, nav a svg, .theme-toggle, .theme-palette, .account-bar button, .account-initial",
       )
       .evaluateAll((icons) =>
         icons.map((icon) => {

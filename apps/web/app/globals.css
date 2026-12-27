@@ -3933,8 +3933,7 @@ input[type="range"] {
 
   :root[data-sidebar-collapsed] .dashboard-sidebar {
     .sidebar-brand .wordmark,
-    .rail-collapse,
-    .logout-trigger {
+    .rail-collapse {
       display: none;
     }
 
@@ -3979,10 +3978,7 @@ input[type="range"] {
     .sidebar-tools.masthead,
     .account-bar {
       display: grid;
-      grid-template-rows: repeat(
-        2,
-        calc(var(--sidebar-row) + var(--sidebar-gap))
-      );
+      grid-auto-rows: calc(var(--sidebar-row) + var(--sidebar-gap));
       place-items: center;
       justify-content: center;
       gap: 0;
@@ -3990,13 +3986,13 @@ input[type="range"] {
     }
 
     .sidebar-tools.masthead :is(.theme-toggle, .theme-palette),
-    .account-bar .session-trigger {
+    .account-bar button {
       position: relative;
       inset: auto;
       margin: 0;
     }
 
-    .account-bar .session-trigger {
+    .account-bar button {
       order: -1;
     }
   }

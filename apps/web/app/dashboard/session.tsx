@@ -66,7 +66,6 @@ export function AccountBar({ sidebar = false }: { sidebar?: boolean }) {
         variant="outline"
         size="sm"
         disabled={logout.isPending}
-        className="logout-trigger"
         aria-label={label}
         title={label}
         onClick={() => logout.mutate()}
