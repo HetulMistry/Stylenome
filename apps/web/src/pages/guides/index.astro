@@ -1,6 +1,5 @@
 ---
 import { ArrowLeft } from "lucide-react";
-import { buttonVariants } from "../../../app/ui/button";
 import Reading from "../../Reading.astro";
 import { guides } from "../../guides";
 import { canonicalUrl } from "../../../lib/site";
@@ -27,11 +26,7 @@ const site = Astro.site;
     })),
   }] : []}
 >
-  <button
-    id="guides-back"
-    type="button"
-    class={buttonVariants({ variant: "outline", size: "sm" })}
-  >
+  <button id="guides-back" type="button" class="text-link">
     <ArrowLeft aria-hidden="true" /> Go back
   </button>
   <h1>Guides</h1>
