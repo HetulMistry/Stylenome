@@ -196,7 +196,20 @@ function Workspace({
             {open ? <X aria-hidden /> : <Menu aria-hidden />}
           </button>
         </div>
-        <nav id="workspace-nav" aria-label="Dashboard">
+        <nav
+          id="workspace-nav"
+          aria-label="Dashboard"
+          onPointerOver={(event) => {
+            if (event.pointerType === "touch") return;
+            const link = (event.target as Element).closest("a");
+            if (!link) return;
+            const nav = event.currentTarget;
+            nav.style.setProperty(
+              "--hover-row",
+              String(Array.from(nav.children).indexOf(link)),
+            );
+          }}
+        >
           {tabs
             .filter(([key]) => !fixture || key === "home")
             .map(([key, label, Icon]) => (
