@@ -1,6 +1,6 @@
 import type { LibraryDetail } from "@stylenome/api-client";
 import { Download, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "../../ui/button";
 import { ColorSwatch } from "../color-swatch";
 import { callsTo, usageDays } from "../insights";
@@ -26,33 +26,63 @@ const files = [
 /** Follows the reader: the link of the section on screen is marked. */
 function Sections({ links }: { links: (readonly [string, string])[] }) {
   const nav = useRef<HTMLElement>(null);
-  const [current, setCurrent] = useState<string>();
+  const [current, setCurrent] = useState(links[0]?.[0]);
+  const jump = useRef<number | undefined>(undefined);
+
+  // Keep the chosen section active while smooth scrolling past other headings.
+  function waitForScroll() {
+    window.clearTimeout(jump.current);
+    jump.current = window.setTimeout(() => {
+      jump.current = undefined;
+    }, 120);
+  }
+
   const ids = links.map(([id]) => id).join(" ");
   useEffect(() => {
     const headings = ids
       .split(" ")
       .flatMap((id) => document.getElementById(id) ?? []);
     const find = () => {
+      if (jump.current !== undefined) return waitForScroll();
       const passed = headings.filter(
         (heading) => heading.getBoundingClientRect().top < innerHeight * 0.35,
       );
       const atEnd =
         scrollY > 0 &&
         scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
-      setCurrent((atEnd ? headings : passed).at(-1)?.id);
+      setCurrent((atEnd ? headings : passed).at(-1)?.id ?? headings[0]?.id);
     };
     find();
     addEventListener("scroll", find, { passive: true });
-    return () => removeEventListener("scroll", find);
+    return () => {
+      removeEventListener("scroll", find);
+      window.clearTimeout(jump.current);
+      jump.current = undefined;
+    };
   }, [ids]);
-  useEffect(() => {
-    // Only the bar scrolls. scrollIntoView would also move the page.
-    const link = nav.current?.querySelector<HTMLElement>("[aria-current]");
-    if (link)
-      nav.current!.scrollTo({
-        left: link.offsetLeft - nav.current!.clientWidth / 2,
-      });
-  }, [current]);
+
+  useLayoutEffect(() => {
+    const bar = nav.current!;
+    const link = bar.querySelector<HTMLElement>("[aria-current]");
+    if (!link) return;
+    const align = () => {
+      const left = link.offsetLeft;
+      const width = link.offsetWidth;
+      bar.style.setProperty("--section-left", left + "px");
+      bar.style.setProperty("--section-width", width + "px");
+      // Keep visible targets under the pointer, even in the scrollable mobile bar.
+      if (
+        left < bar.scrollLeft ||
+        left + width > bar.scrollLeft + bar.clientWidth
+      )
+        bar.scrollTo({ left: left + (width - bar.clientWidth) / 2 });
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(bar);
+    for (const anchor of bar.children) observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [current, ids]);
   return (
     <nav className="report-links" aria-label="Jump to section" ref={nav}>
       {links.map(([id, label]) => (
@@ -60,6 +90,17 @@ function Sections({ links }: { links: (readonly [string, string])[] }) {
           key={id}
           href={"#" + id}
           aria-current={current === id ? "location" : undefined}
+          onClick={(event) => {
+            if (
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            waitForScroll();
+            setCurrent(id);
+          }}
         >
           {label}
         </a>

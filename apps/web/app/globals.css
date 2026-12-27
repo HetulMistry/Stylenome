@@ -5161,14 +5161,30 @@ ul.pairs li {
   border-radius: 8px;
 }
 
-.report-links a:hover {
+.report-links::before {
+  content: "";
+  position: absolute;
+  inset-block: 8px;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  width: var(--section-width, 0px);
+  translate: var(--section-left, 0px) 0;
+  border-radius: 8px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.report-links a:is(:hover, [aria-current]) {
   color: var(--color-foreground);
 }
 
-.report-links a[aria-current] {
-  background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  color: var(--color-foreground);
+@media (prefers-reduced-motion: no-preference) {
+  .report-links::before {
+    transition:
+      translate 320ms var(--ease-out),
+      width 320ms var(--ease-out);
+  }
 }
 
 .report-links a:focus-visible {
