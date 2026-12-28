@@ -481,7 +481,7 @@ The interactive report uses a static selection of fixture colors and typography.
 
 Stylenome is a TypeScript monorepo. [Bun workspaces](package.json) link the apps and libraries. [Turborepo](turbo.json) schedules builds and type checks in dependency order and caches their results.
 
-Six libraries are available on [GitHub Packages](https://github.com/HetulMistry?tab=packages). See the [installation guide and examples](docs/github-packages.md) for design analysis, CSS exports and motion timelines.
+Eight libraries are available on [GitHub Packages](https://github.com/HetulMistry?tab=packages). See the [installation guide and examples](docs/github-packages.md) for design analysis, CSS exports and motion timelines.
 
 | Area                    | Responsibility                                                      |
 | ----------------------- | ------------------------------------------------------------------- |

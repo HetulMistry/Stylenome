@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../lib/api";
 import { repo } from "../../lib/site";
 import { explain, sessionKey, useSession } from "../account";
-import { Button } from "../ui/button";
+import { Button, buttonVariants } from "../ui/button";
 import { comeBack, leaveFor, providers, type Provider } from "./clerk";
 
 type Way = "link" | "password" | Provider;
@@ -281,11 +281,9 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
   const elsewhere =
     mode === "password"
       ? session.data && !mail && "/login"
-      : user && mode !== "forgot"
-        ? session.data?.onboarding
-          ? "/welcome"
-          : "/app"
-        : creating && full && "/login";
+      : user &&
+        mode !== "forgot" &&
+        (session.data?.onboarding ? "/welcome" : "/app");
   // A form that logged someone in stays, still busy, until the next page.
   const entered = Boolean(elsewhere) && (submit.isSuccess || enter.isSuccess);
   useEffect(() => {
@@ -325,6 +323,24 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
       <p role="status">
         Finishing your login with {providers[back.variables.provider]}
       </p>
+    );
+
+  if (creating && full && !user)
+    return (
+      <Screen
+        title="New accounts are closed"
+        intro="This server takes no more accounts. Stylenome is free and open source, so you can run your own."
+      >
+        <a
+          className={buttonVariants({ className: "mt-7 w-full" })}
+          href={`${repo}#quick-start`}
+        >
+          Run your own copy
+        </a>
+        <p className="auth-switch mt-4">
+          Already have an account? <a href="/login">Log in</a>
+        </p>
+      </Screen>
     );
 
   // The server never gets past the lines above, so the link is readable here.
@@ -552,11 +568,18 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           Link not working? <a href="/forgot">Request a new one</a>
         </p>
       ) : mode === "login" ? (
-        !full && (
-          <p className="auth-switch">
-            New to Stylenome? <a href="/signup">Create an account</a>
-          </p>
-        )
+        <>
+          <p className="auth-divider">New to Stylenome?</p>
+          <a
+            className={buttonVariants({
+              variant: "outline",
+              className: "w-full",
+            })}
+            href="/signup"
+          >
+            Create account
+          </a>
+        </>
       ) : (
         <p className="auth-switch">
           {creating ? "Already have an account? " : "Remembered it? "}
