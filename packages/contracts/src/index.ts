@@ -4,7 +4,7 @@ import { maxSitePages } from "./limits.js";
 export * from "./limits.js";
 
 /** The application version, as in the root package.json. */
-export const version = "0.1.0-alpha.2";
+export const version = "1.0.0-beta.1";
 export const apiVersion = "v1";
 export const fixtureUrl = "https://stylenome.test/";
 export const viewport = { width: 1280, height: 800 } as const;
@@ -111,6 +111,8 @@ export interface SessionState {
   clerk?: string;
   /** The server takes no more accounts. */
   full?: boolean;
+  /** This new account has neither finished nor skipped the introduction. */
+  onboarding?: boolean;
 }
 
 export const bookmarkInput = z.strictObject({

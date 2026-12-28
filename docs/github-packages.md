@@ -1,8 +1,6 @@
 # Stylenome libraries
 
-Six experimental libraries are public on [GitHub Packages](https://github.com/HetulMistry?tab=packages). The [first release](https://github.com/HetulMistry/Stylenome/actions/runs/51611397458) published version `0.1.0` of each library. Use the registry links below to check available versions. The examples track `main`.
-
-The API client and its contracts are new. They are packaged and verified with the others and become available with the next release.
+Eight experimental libraries are on [GitHub Packages](https://github.com/HetulMistry?tab=packages). Until `1.0.0`, `npm install` gives you the newest beta. Use the registry links below to check available versions. The examples track `main`.
 
 | GitHub Packages                                                                                                             | Example                                            | Use it to                                                           |
 | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
@@ -12,8 +10,8 @@ The API client and its contracts are new. They are packaged and verified with th
 | [`@hetulmistry/stylenome-exporters`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-exporters)         | [Usage](../packages/exporters/README.md#usage)     | Write a report as JSON or extract CSS color variables.              |
 | [`@hetulmistry/stylenome-dna`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-dna)                     | [Usage](../packages/dna/README.md#usage)           | Inspect CSS, analyze page captures and compare design fingerprints. |
 | [`@hetulmistry/stylenome-motion`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-motion)               | [Usage](../packages/motion/README.md#usage)        | Compose timelines and sample CSS animation frames.                  |
-| `@hetulmistry/stylenome-contracts` (next release)                                                                           | [Usage](../packages/contracts/README.md#usage)     | Validate API requests and responses.                                |
-| `@hetulmistry/stylenome-api-client` (next release)                                                                          | [Usage](../packages/api-client/README.md#usage)    | Call a self-hosted Stylenome API with types.                        |
+| [`@hetulmistry/stylenome-contracts`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-contracts)         | [Usage](../packages/contracts/README.md#usage)     | Validate API requests and responses.                                |
+| [`@hetulmistry/stylenome-api-client`](https://github.com/users/HetulMistry/packages/npm/package/stylenome-api-client)       | [Usage](../packages/api-client/README.md#usage)    | Call a self-hosted Stylenome API with types.                        |
 
 For a snapshot pipeline, parse the input with `snapshotSchema`, pass it to `generate`, then call `cssExport.export` or `jsonExport.export`. DNA uses richer page captures and has a separate data model. The examples use local data.
 

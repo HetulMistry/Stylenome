@@ -60,6 +60,7 @@ Both local and worker deployments use the same cookie endpoints under `/api/v1/a
 | `POST /forgot`               | Email a link to an address that has an account. The answer is `202` for every address.                                                                                         |
 | `POST /password`             | Set a password with the `email` and `token` of an emailed link. Issues a session cookie and ends every other session. A used or expired link returns `410`.                    |
 | `GET /session`               | Read the current account, with a null email when signed out. `mail` is true when the server sends email, and `full` when it takes no more accounts.                            |
+| `POST /onboarded`            | End the introduction of a new account. Until then, `/session` has `onboarding: true`.                                                                                          |
 | `GET /sessions`              | List your active sessions newest first. Each record contains an opaque `id`, `current`, and UTC timestamps `createdAt` and `expiresAt`.                                        |
 | `POST /sessions/<id>/revoke` | End one other session. Unknown, expired and other accounts' IDs return 404. The current session returns 409.                                                                   |
 | `POST /logout`               | End this session and clear its cookie.                                                                                                                                         |

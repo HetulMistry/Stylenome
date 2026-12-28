@@ -81,7 +81,9 @@ jobs:
     needs: checks
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_VPS == 'true'
     runs-on: ubuntu-24.04
-    environment: production
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_STYLENOME_SITE_URL }}
     concurrency:
       group: stylenome-production
       cancel-in-progress: false

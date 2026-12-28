@@ -282,8 +282,12 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
     mode === "password"
       ? session.data && !mail && "/login"
       : user && mode !== "forgot"
-        ? "/app"
+        ? session.data?.onboarding
+          ? "/welcome"
+          : "/app"
         : creating && full && "/login";
+  // A form that logged someone in stays, still busy, until the next page.
+  const entered = Boolean(elsewhere) && (submit.isSuccess || enter.isSuccess);
   useEffect(() => {
     if (elsewhere) window.location.replace(elsewhere);
   }, [elsewhere]);
@@ -299,7 +303,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
     return () => window.removeEventListener("hashchange", reload);
   }, []);
 
-  if (session.isPending || elsewhere)
+  if (session.isPending || (elsewhere && !entered))
     return <p role="status">Checking your session</p>;
   if (mode === "forgot" && session.data && !mail)
     return (
@@ -350,7 +354,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           }}
         >
           <Submit
-            pending={enter.isPending}
+            pending={enter.isPending || entered}
             busy="Logging in…"
             error={enter.error}
           >
@@ -399,7 +403,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
               required
             />
             <Submit
-              pending={enter.isPending}
+              pending={enter.isPending || entered}
               busy="Logging in…"
               error={enter.error}
             >
@@ -517,7 +521,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           </div>
         )}
         <Submit
-          pending={submit.isPending}
+          pending={submit.isPending || entered}
           busy={byLink ? "Sending link…" : busy}
           error={error}
         >

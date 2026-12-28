@@ -1,6 +1,7 @@
 import {
   bigint,
   bigserial,
+  boolean,
   index,
   integer,
   jsonb,
@@ -105,6 +106,7 @@ export const accounts = pgTable(
     name: text().notNull(),
     salt: text().notNull(),
     hash: text().notNull(),
+    onboarding: boolean().notNull().default(false),
     createdAt: createdAt(),
   },
   (table) => [unique().on(table.installation, table.email)],

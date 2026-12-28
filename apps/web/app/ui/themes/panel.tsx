@@ -25,6 +25,7 @@ import {
   deleteTheme,
   editTheme,
   effects,
+  isActive,
   saveTheme,
   setEffect,
   useSavedThemes,
@@ -34,7 +35,7 @@ import {
 
 export const panelId = "theme-panel";
 
-function Swatch({
+export function Swatch({
   theme,
   active,
   onDelete,
@@ -71,7 +72,8 @@ function Swatch({
 }
 
 export function ThemePanel() {
-  const { mode, custom, effect } = useThemeState();
+  const state = useThemeState();
+  const { mode, custom, effect } = state;
   const saved = useSavedThemes();
   const speed = useThemeSpeed();
   const message = useThemeMessage();
@@ -89,10 +91,6 @@ export function ThemePanel() {
     null,
     2,
   );
-  const active = (theme: CustomTheme) =>
-    theme.id === "light" || theme.id === "dark"
-      ? !custom && mode === theme.id
-      : custom?.id === theme.id;
   const edit = (patch: Partial<CustomTheme>) =>
     editTheme({ ...live, id: "custom", name: "custom", ...patch });
 
@@ -164,7 +162,11 @@ export function ThemePanel() {
           {[...builtins, ...presets]
             .filter((theme) => filter === "all" || theme.base === filter)
             .map((theme) => (
-              <Swatch key={theme.id} theme={theme} active={active(theme)} />
+              <Swatch
+                key={theme.id}
+                theme={theme}
+                active={isActive(state, theme)}
+              />
             ))}
         </ul>
 
@@ -176,7 +178,7 @@ export function ThemePanel() {
                 <Swatch
                   key={theme.id}
                   theme={theme}
-                  active={active(theme)}
+                  active={isActive(state, theme)}
                   onDelete={() => deleteTheme(theme.id)}
                 />
               ))}

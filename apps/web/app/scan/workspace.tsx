@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ApiRequestError, type ScanStatus } from "@stylenome/api-client";
+import type { ScanStatus } from "@stylenome/api-client";
 import { useState, type FormEvent } from "react";
-import { api } from "../../lib/api";
+import { api, siteAddress } from "../../lib/api";
 import { explain, useRequiredSession } from "../account";
 import { Button } from "../ui/button";
 import { ScanReport } from "./report";
@@ -16,29 +16,12 @@ const progress: Record<Exclude<ScanStatus, "failed">, string> = {
   completed: "Loading the report",
 };
 
-function withProtocol(input: string) {
-  const value = input.trim();
-  return /^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`;
-}
-
 export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
   const session = useRequiredSession();
   const fixture = session.data?.fixtureOnly;
   const [url, setUrl] = useState("");
   const start = useMutation({
-    mutationFn: async (input: string) => {
-      const target = withProtocol(input);
-      if (!URL.canParse(target))
-        throw new ApiRequestError(
-          {
-            code: "INVALID_URL",
-            message: "Enter a website address, such as example.com.",
-            requestId: "",
-          },
-          400,
-        );
-      return api.startScan(target);
-    },
+    mutationFn: async (input: string) => api.startScan(siteAddress(input)),
   });
   // A saved scan stays open until a new one is submitted.
   const id = start.isIdle ? savedId : start.data?.id;

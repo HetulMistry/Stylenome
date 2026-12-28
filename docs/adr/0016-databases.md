@@ -32,6 +32,7 @@ To go back to files, remove `MONGODB_URL`. Changes made in the databases are not
 
 ## Limits
 
+- **Migrate after an update.** Run `bun run db:migrate` again when a release adds a migration. Until then the API stops at start, because a column is missing. The server runs its migrations itself.
 - **One API process.** Accounts, sessions and the library are held in memory. A PostgreSQL lock refuses a second process.
 - **Redis is required once configured.** Requests fail while it is down, because continuing without limits would allow password guessing.
 - **Quick scans in local mode** from `/scan` stay in memory, and their exports in `STORAGE_ROOT`.

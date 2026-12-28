@@ -36,6 +36,7 @@ async function answer(page: Page, email: string | null) {
 for (const [path, email, budgetKb] of [
   ["/", null, 110],
   ["/login", null, 108],
+  ["/welcome", "fixture@example.test", 107],
   ["/scan", "fixture@example.test", 109],
   ["/dashboard", "fixture@example.test", 115],
 ] as const)

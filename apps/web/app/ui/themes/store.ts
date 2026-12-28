@@ -122,6 +122,12 @@ function commit(mode: Mode, custom: CustomTheme | null) {
   emit();
 }
 
+/** Whether this is the theme on screen. */
+export const isActive = ({ mode, custom }: State, theme: CustomTheme) =>
+  theme.id === "light" || theme.id === "dark"
+    ? !custom && mode === theme.id
+    : custom?.id === theme.id;
+
 export function useThemeState() {
   return useSyncExternalStore(subscribe, state, () => serverState);
 }

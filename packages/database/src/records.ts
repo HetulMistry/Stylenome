@@ -65,20 +65,23 @@ export class Records {
   }
 
   accounts() {
-    const { id, email, name, salt, hash } = accounts;
+    const { id, email, name, salt, hash, onboarding } = accounts;
     return this.orm
-      .select({ id, email, name, salt, hash })
+      .select({ id, email, name, salt, hash, onboarding })
       .from(accounts)
       .where(eq(accounts.installation, this.installation))
       .orderBy(asc(accounts.createdAt));
   }
 
   async saveAccount(account: AccountRow) {
-    const { salt, hash } = account;
+    const { salt, hash, onboarding = false } = account;
     await this.orm
       .insert(accounts)
       .values({ ...account, installation: this.installation })
-      .onConflictDoUpdate({ target: accounts.id, set: { salt, hash } });
+      .onConflictDoUpdate({
+        target: accounts.id,
+        set: { salt, hash, onboarding },
+      });
   }
 
   /** Its sessions, bookmarks and design records go with it. */

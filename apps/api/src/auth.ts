@@ -137,6 +137,7 @@ export class LocalAccounts {
       ...(this.mail ? { mail: true } : {}),
       ...(this.clerk ? { clerk: this.clerk.key } : {}),
       ...(this.full ? { full: true } : {}),
+      ...(user?.onboarding ? { onboarding: true } : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
       devLogin: this.seeded ? devLogin : null,
@@ -245,7 +246,7 @@ export class LocalAccounts {
     const account = await this.checkPassword(email, input.password);
     const cookie = await this.sessions.issue(account.id);
     // A password that was replaced meanwhile must not leave a session behind.
-    if (!this.accounts.includes(account)) {
+    if (!this.accounts.some(({ hash }) => hash === account.hash)) {
       await this.sessions.revoke(cookie);
       throw invalidLogin();
     }
@@ -304,6 +305,19 @@ export class LocalAccounts {
 
   async revokeSessions(cookie: string | undefined, id: string | null) {
     return this.sessions.revokeFor((await this.require(cookie)).id, cookie, id);
+  }
+
+  /** The introduction is offered once. Finishing and skipping both end it. */
+  async finishOnboarding(cookie: string | undefined) {
+    const { id } = await this.require(cookie);
+    await this.change(async () => {
+      const known = this.accounts.find((account) => account.id === id);
+      if (!known?.onboarding) return;
+      const account = { ...known, onboarding: false };
+      const next = this.accounts.map((a) => (a === known ? account : a));
+      await this.store.saveAccount(account, next);
+      this.accounts = next;
+    });
   }
 
   private get full() {
@@ -386,7 +400,11 @@ export class LocalAccounts {
           409,
         );
       if (!known) this.requireRoom();
-      const account = { id: randomUUID(), email, name, ...known, salt, hash };
+      const account = {
+        ...(known ?? { id: randomUUID(), email, name, onboarding: true }),
+        salt,
+        hash,
+      };
       const next = [...this.accounts.filter((a) => a !== known), account];
       await this.store.saveAccount(account, next);
       this.accounts = next;
@@ -541,6 +559,14 @@ export function authRoutes(
         reply
           .header("set-cookie", await account.logout(request.headers.cookie))
           .send({ ok: true }),
+    );
+    app.post(
+      "/auth/onboarded",
+      { schema: { summary: "Finish or skip the introduction" } },
+      async (request) => {
+        await account.finishOnboarding(request.headers.cookie);
+        return { ok: true };
+      },
     );
     app.get(
       "/auth/sessions",

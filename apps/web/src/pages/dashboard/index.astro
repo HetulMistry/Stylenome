@@ -1,6 +1,7 @@
 ---
 import Layout from "../../Layout.astro";
 import SidebarWidth from "../../SidebarWidth.astro";
+import WelcomeFade from "../../WelcomeFade.astro";
 import Page from "../../../app/dashboard/page";
 
 export const prerender = false;
@@ -13,6 +14,7 @@ const tabs = Astro.url.searchParams.getAll("tab");
 ---
 
 <Layout title="Dashboard - Stylenome">
+  <WelcomeFade slot="head" />
   <SidebarWidth />
   <Page
     client:load

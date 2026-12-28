@@ -77,6 +77,8 @@ jobs:
               echo "Already published $spec"
             else
               jq -e '.error.code == "E404"' result.json
-              npm publish "./$archive" --ignore-scripts --registry="$registry"
+              # npm refuses a prerelease without an explicit tag.
+              # shortcut: betas become `latest`, give them their own tag once 1.0.0 is out.
+              npm publish "./$archive" --ignore-scripts --registry="$registry" --tag latest
             fi
           done < release.txt

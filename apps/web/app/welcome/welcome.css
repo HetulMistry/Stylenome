@@ -1,0 +1,622 @@
+/* The introduction for new accounts. The same pieces play every step: a sample
+   page under a scan beam, a deck of themes, then a blank page to fill. */
+
+/* Steps share one cell, so the buttons below them never move. */
+.welcome-steps {
+  display: grid;
+}
+
+.welcome-step {
+  grid-area: 1 / 1;
+}
+
+.welcome-step[inert] {
+  visibility: hidden;
+}
+
+.welcome-step[inert] > * {
+  opacity: 0;
+}
+
+.welcome-step[data-side="past"] > * {
+  translate: -16px 0;
+}
+
+.welcome-step[data-side="next"] > * {
+  translate: 16px 0;
+}
+
+.welcome .auth-intro {
+  text-wrap: pretty;
+}
+
+.welcome-list,
+.welcome-themes {
+  margin-top: 24px;
+}
+
+.welcome-list {
+  border-top: 1px solid var(--color-line);
+  font-size: 14px;
+}
+
+.welcome-list > div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.welcome-list dt {
+  font-weight: 500;
+}
+
+.welcome-list dd {
+  color: var(--color-muted);
+}
+
+/* Light themes on the left and dark ones on the right, as in the deck. */
+.welcome-themes {
+  grid-template-rows: repeat(4, auto);
+  grid-auto-flow: column;
+}
+
+.welcome-themes .lucide {
+  width: 16px;
+  height: 16px;
+}
+
+.welcome .scan-form {
+  margin: 24px 0 0;
+}
+
+.welcome .actions {
+  align-items: center;
+  gap: 8px;
+}
+
+/* One size for links and the button, so nothing moves between the steps. */
+.welcome .actions > :not(p) {
+  height: 48px;
+  font-size: 15px;
+}
+
+.welcome .actions > :first-child {
+  min-width: 120px;
+}
+
+.welcome .actions > [inert] {
+  opacity: 0;
+}
+
+.welcome-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--color-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.welcome-progress > span {
+  display: flex;
+  gap: 4px;
+}
+
+/* Slanted like the strokes of the mark. */
+.welcome-progress i {
+  width: 16px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--color-border);
+  transform: skewX(-24deg);
+}
+
+.welcome-progress i[data-on="true"] {
+  background: var(--color-foreground);
+}
+
+.stage {
+  /* The bundled sample page, in its own colors. */
+  --page-paper: #f4f6fb;
+  --page-ink: #18243a;
+  --page-accent: #294dc4;
+  --page-surface: #ffffff;
+  --page-quiet: color-mix(in srgb, var(--page-ink) 36%, var(--page-paper));
+  --page-tint: color-mix(in srgb, var(--page-accent) 22%, var(--page-paper));
+  /* A middle lightness, so the beam reads on both sides of it. */
+  --edge: oklch(from var(--color-accent) 0.58 max(c, 0.16) h);
+  position: relative;
+  /* Its colors are what it shows, also in a high contrast mode. */
+  forced-color-adjust: none;
+  aspect-ratio: 100 / 80;
+  container-type: inline-size;
+  /* The boxes of the pieces reach further than what they show. */
+  overflow: clip;
+  overflow-clip-margin: 16px;
+}
+
+.sheet,
+.spec,
+.beam {
+  position: absolute;
+  top: 5cqw;
+  left: 8cqw;
+  width: 84cqw;
+  height: 72cqw;
+}
+
+.sheet-name {
+  position: absolute;
+  top: calc(5cqw - 22px);
+  left: 8cqw;
+  max-width: 84cqw;
+  overflow: hidden;
+  color: var(--color-muted);
+  font: 12px/16px var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet {
+  border-radius: 12px;
+  background: var(--page-paper);
+  box-shadow:
+    0 0 0 1px var(--color-border),
+    0 24px 48px -32px #00000059;
+}
+
+.stage[data-step="1"] :is(.sheet, .sheet-name) {
+  opacity: 0;
+}
+
+.stage[data-step="1"] .sheet {
+  scale: 0.94;
+}
+
+.stage[data-step="2"] .sheet {
+  background: var(--color-surface);
+}
+
+/* Every swatch turns around the pin, wherever its two pieces are. */
+.blade {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% calc(62 / 80 * 100%);
+  pointer-events: none;
+}
+
+/* One box for all pieces. Shares of it place and cut them, so a resized window
+   moves nothing. */
+.piece {
+  --x: var(--px);
+  --y: var(--py);
+  --w: var(--pw);
+  --h: var(--ph);
+  --r: var(--pr);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50cqw;
+  height: 50cqw;
+  translate: calc(var(--x) * 2%) calc(var(--y) * 2%);
+  clip-path: inset(
+    0 calc(100% - var(--w) * 2%) calc(100% - var(--h) * 2%) 0 round
+      calc(var(--r) * 2%)
+  );
+  background: var(--pf);
+}
+
+.stage[data-step="1"] .piece {
+  --x: 42;
+  --y: 16;
+  --w: 16;
+  --h: 50;
+  --r: 2.4;
+  background: var(--theme-paper);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.stage[data-step="1"] .ink {
+  --x: 43.2;
+  --y: 17.2;
+  --w: 13.6;
+  --h: 33;
+  --r: 1.4;
+  background: var(--theme-ink);
+}
+
+.stage[data-step="2"] .piece {
+  background: var(--color-line);
+}
+
+.piece > * {
+  display: block;
+}
+
+/* The headings are set in the sample's own type, until they turn to ink. */
+.piece b {
+  color: var(--page-ink);
+  font:
+    700 calc(var(--ph) * 0.85cqw) / calc(var(--ph) * 1cqw) Arial,
+    sans-serif;
+  white-space: nowrap;
+}
+
+.stage[data-step="0"] .piece:has(b) {
+  background: transparent;
+}
+
+.copy {
+  width: 22.4cqw;
+  height: 12cqw;
+  background:
+    linear-gradient(var(--page-accent), var(--page-accent)) 2cqw 2.4cqw / 2.4cqw
+      2.4cqw no-repeat,
+    linear-gradient(var(--page-quiet), var(--page-quiet)) 2cqw 6.6cqw / 15cqw
+      0.9cqw no-repeat,
+    linear-gradient(var(--page-quiet), var(--page-quiet)) 2cqw 8.8cqw / 10cqw
+      0.9cqw no-repeat;
+}
+
+.art {
+  width: 28cqw;
+  height: 32cqw;
+  background:
+    radial-gradient(circle at 19cqw 10cqw, var(--page-ink) 5cqw, transparent 0),
+    radial-gradient(circle at 0 32cqw, var(--page-accent) 19cqw, transparent 0);
+}
+
+.stage:not([data-step="0"]) .piece > * {
+  opacity: 0;
+}
+
+/* The edge and the shadow of a swatch, under its two pieces. */
+.blade::before {
+  content: "";
+  position: absolute;
+  top: 16cqw;
+  left: 42cqw;
+  width: 16cqw;
+  height: 50cqw;
+  border-radius: 2.4cqw;
+  box-shadow:
+    0 0 0 1px #8080804d,
+    0 12px 20px -10px #00000059;
+  opacity: 0;
+}
+
+.stage[data-step="1"] .blade {
+  rotate: calc(var(--i) * 14deg);
+}
+
+/* Closer to the eye, and still held by the pin. */
+.stage[data-step="1"] .blade[data-picked="true"] {
+  transform: scale(1.12);
+}
+
+/* The pin of the deck. */
+.stage::after {
+  content: "";
+  position: absolute;
+  top: calc(62cqw - 5px);
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff, #a4a4ad);
+  box-shadow:
+    0 1px 3px #16161866,
+    0 0 0 2px #16161824;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage[data-step="1"]::after,
+.stage[data-step="1"] .blade::before {
+  opacity: 1;
+}
+
+/* What was read lies over the page, up to the middle of the beam. */
+.spec {
+  --cut: calc(22px + (100% - 44px) * var(--scan));
+  clip-path: inset(0 calc(100% - var(--cut)) 0 0 round 12px 0 0 12px);
+  background:
+    radial-gradient(var(--color-border) 0.85px, transparent 0.95px) 0 0 / 16px
+      16px,
+    var(--color-surface);
+  pointer-events: none;
+}
+
+.spec span {
+  position: absolute;
+  top: calc((var(--py) - 5) * 1cqw);
+  left: calc((var(--px) - 8) * 1cqw);
+  display: grid;
+  align-items: center;
+  width: calc(var(--pw) * 1cqw);
+  height: calc(var(--ph) * 1cqw);
+  padding-left: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font: 11px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+/* Too small to read, as at 200% zoom, so only the outlines stay. */
+@container (max-width: 240px) {
+  .spec span {
+    font-size: 0;
+  }
+}
+
+/* Its grip is the native thumb, so touch and arrow keys come with it. */
+.beam {
+  --beam:
+    linear-gradient(var(--edge), var(--edge)) 50% 50% / var(--grip, 6px) 44px
+      no-repeat,
+    linear-gradient(var(--edge), var(--edge)) 50% 0 / var(--line, 2px) 100%
+      no-repeat;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: ew-resize;
+}
+
+.beam::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.beam::-webkit-slider-thumb {
+  appearance: none;
+  width: 44px;
+  height: 100%;
+  background: var(--beam);
+}
+
+.beam::-moz-range-thumb {
+  width: 44px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--beam);
+}
+
+/* The beam thickens instead of outlining the whole page. */
+.beam:focus-visible {
+  --grip: 14px;
+  --line: 4px;
+  outline: none;
+}
+
+.stage[data-step="1"] .beam,
+.stage:not([data-step="0"]) .spec {
+  opacity: 0;
+}
+
+/* Waits at the edge of the blank page. */
+.stage[data-step="2"] .beam {
+  translate: calc((44px - 100%) * var(--scan)) 0;
+}
+
+.stage-note {
+  height: 20px;
+  margin-top: 16px;
+  color: var(--color-muted);
+  font: 13px/20px var(--font-mono);
+  text-align: center;
+}
+
+.stage-note span[inert] {
+  opacity: 0;
+}
+
+.stage[data-step="1"] .blade:not([data-picked="true"]):hover {
+  transform: scale(1.04);
+}
+
+@media (min-width: 801px) {
+  .welcome {
+    grid-template-columns: minmax(0, 420px) minmax(0, 560px);
+    gap: clamp(40px, 6vw, 88px);
+  }
+}
+
+@media (max-width: 800px) {
+  .welcome {
+    gap: 24px;
+  }
+
+  .stage-frame {
+    order: -1;
+  }
+
+  /* Leaves room for the controls of each step on a short screen. */
+  .stage {
+    width: clamp(160px, 80svh - 300px, 100%);
+    margin-inline: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .scan:has(.welcome) {
+    padding-bottom: 0;
+  }
+
+  /* Whatever gets the focus stops above the bar below. */
+  :root:has(.welcome) {
+    scroll-padding-bottom: 88px;
+  }
+
+  /* The way on stays in reach while the text above it scrolls. */
+  .welcome .actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin: 20px -20px 0;
+    padding: 12px 20px;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-background);
+  }
+}
+
+@media (max-width: 359px) {
+  .welcome-progress > span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The one part that fades when the next page takes over. */
+  :root:active-view-transition-type(leave) .scan:has(.welcome) {
+    view-transition-name: welcome;
+  }
+
+  .welcome .auth {
+    animation: rise 320ms var(--ease-out);
+  }
+
+  /* The page is laid out once, then the beam reads the first part of it. */
+  .sheet,
+  .sheet-name {
+    animation: appear 240ms ease-out;
+  }
+
+  .piece {
+    animation: appear 320ms ease-out calc(80ms + var(--n) * 24ms) backwards;
+  }
+
+  .spec {
+    animation:
+      appear 200ms ease-out 480ms backwards,
+      read 1100ms cubic-bezier(0.6, 0, 0.2, 1) 640ms backwards;
+  }
+
+  .beam {
+    animation:
+      appear 200ms ease-out 480ms backwards,
+      enter 1100ms cubic-bezier(0.6, 0, 0.2, 1) 640ms backwards;
+  }
+
+  .stage[data-held="true"] :is(.spec, .beam) {
+    animation: none;
+  }
+
+  .stage[data-busy="true"] .beam {
+    animation: sweep 1300ms cubic-bezier(0.5, 0, 0.5, 1) infinite alternate;
+  }
+
+  .welcome-step > * {
+    transition:
+      opacity 320ms var(--ease-out),
+      translate 480ms var(--ease-out);
+    transition-delay: calc(60ms + var(--order) * 45ms);
+  }
+
+  /* The step that leaves is gone before the next one has settled. */
+  .welcome-step[inert] {
+    transition: visibility 0s 120ms;
+  }
+
+  .welcome-step[inert] > * {
+    transition:
+      opacity 120ms ease-out,
+      translate 120ms ease-out;
+  }
+
+  .welcome .actions > a:last-of-type {
+    transition: opacity 240ms ease-out;
+  }
+
+  .welcome-progress i {
+    transition: background-color 320ms ease-out;
+  }
+
+  /* Pieces fly apart once the deck has closed… */
+  .piece {
+    transition:
+      translate 620ms var(--ease-out) calc(140ms + var(--n) * 12ms),
+      clip-path 620ms var(--ease-out) calc(140ms + var(--n) * 12ms),
+      background-color 320ms ease 140ms;
+  }
+
+  .blade {
+    transition:
+      rotate 300ms cubic-bezier(0.5, 0, 0.2, 1),
+      transform 240ms var(--ease-out);
+  }
+
+  /* …and gather first, before it opens. */
+  .stage[data-step="1"] .piece {
+    transition:
+      translate 520ms var(--ease-out) calc(var(--n) * 12ms),
+      clip-path 520ms var(--ease-out) calc(var(--n) * 12ms),
+      background-color 320ms ease;
+  }
+
+  .stage[data-step="1"] .blade {
+    transition:
+      rotate 640ms cubic-bezier(0.3, 1.3, 0.5, 1) 300ms,
+      transform 320ms var(--ease-out);
+  }
+
+  .stage::after,
+  .blade::before,
+  .piece > *,
+  .spec,
+  .sheet-name,
+  .stage-note span {
+    transition: opacity 160ms ease-out;
+  }
+
+  .stage[data-step="1"]::after,
+  .stage[data-step="1"] .blade::before {
+    transition: opacity 240ms ease-out 260ms;
+  }
+
+  .sheet {
+    transition:
+      opacity 240ms ease-out,
+      scale 420ms var(--ease-out),
+      background-color 240ms ease;
+  }
+
+  .stage[data-step="0"] :is(.spec, .beam) {
+    transition: opacity 240ms ease-out 520ms;
+  }
+
+  /* It changes places while nobody sees it. */
+  .beam {
+    transition:
+      opacity 160ms ease-out,
+      translate 0s 160ms;
+  }
+
+  .stage[data-step="2"] .beam {
+    transition: opacity 240ms ease-out 240ms;
+  }
+}
+
+@keyframes read {
+  from {
+    clip-path: inset(0 calc(100% - 22px) 0 0 round 12px 0 0 12px);
+  }
+}
+
+@keyframes enter {
+  from {
+    translate: calc((44px - 100%) * var(--scan)) 0;
+  }
+}
+
+@keyframes sweep {
+  to {
+    translate: calc((100% - 44px) * (1 - var(--scan))) 0;
+  }
+}

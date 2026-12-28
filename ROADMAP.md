@@ -13,7 +13,7 @@
 11. Governed overrides and alerts for scheduled scans. Daily, weekly and monthly scans, up to ten kept results, token drift and screenshot comparison exist.
 12. Add optional GitHub Sponsors links to the public header and footer once the project can accept sponsorships.
 
-## Private alpha operations
+## Private beta operations
 
 Follow the [delivery and operations plan](docs/deployment/pipeline.md#delivery-and-operations-plan). Prioritize authentication and session recovery tests, shared-host isolation, backup restoration and worker monitoring. Rehearse rollback before automating promotion.
 

@@ -1,0 +1,10 @@
+<style is:inline>
+  /* The introduction fades out over the page it leads to. Both sides opt in
+     here, because a bundled rule would reach every page. */
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+      navigation: auto;
+      types: leave;
+    }
+  }
+</style>

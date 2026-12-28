@@ -11,6 +11,8 @@ export const accountSchema = z.object({
   name: z.string(),
   salt: z.string().min(1),
   hash: z.string().regex(/^[a-f0-9]{128}$/),
+  /** Set until a new account finishes or skips the introduction. */
+  onboarding: z.boolean().optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 export interface SessionFile {
