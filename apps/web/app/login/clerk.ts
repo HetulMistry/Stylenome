@@ -7,19 +7,21 @@ export type Provider = keyof typeof providers;
 interface ClerkScript {
   load(): Promise<void>;
   client: {
-    signIn: {
+    signIn: Attempt & {
+      firstFactorVerification: { status: string | null };
       authenticateWithRedirect(options: {
         strategy: `oauth_${Provider}`;
         redirectUrl: string;
         redirectUrlComplete: string;
       }): Promise<void>;
     };
+    signUp: { create(options: { transfer: true }): Promise<Attempt> };
   };
   session?: { getToken(): Promise<string | null>; end(): Promise<unknown> };
-  handleRedirectCallback(
-    options: object,
-    navigate: (to: string) => Promise<unknown>,
-  ): Promise<unknown>;
+  setActive(options: { session: string }): Promise<void>;
+}
+interface Attempt {
+  createdSessionId: string | null;
 }
 
 /** Loads the script from Clerk itself, and only once someone needs it. */
@@ -57,7 +59,16 @@ export async function leaveFor(provider: Provider, key: string, page: string) {
 /** Trades Clerk's session for one of our own, which is the only one used. */
 export async function comeBack(key: string, signup: boolean) {
   const clerk = await openClerk(key);
-  if (!clerk.session) await clerk.handleRedirectCallback({}, async () => {});
+  if (!clerk.session) {
+    const { signIn, signUp } = clerk.client;
+    // Clerk's own callback would leave this page before the trade below.
+    const { createdSessionId } =
+      signIn.firstFactorVerification.status === "transferable"
+        ? // New to Clerk, so the login that Google confirmed becomes a sign-up.
+          await signUp.create({ transfer: true })
+        : signIn;
+    if (createdSessionId) await clerk.setActive({ session: createdSessionId });
+  }
   const token = await clerk.session?.getToken();
   if (!token) throw new Error("Clerk returned no session.");
   try {

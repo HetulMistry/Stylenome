@@ -144,12 +144,24 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
       contentType: "text/javascript",
       body: `window.Clerk = {
         load: async () => {},
-        client: { signIn: { authenticateWithRedirect: async (options) => {
-          sessionStorage.setItem("asked", JSON.stringify(options));
-          location.assign(options.redirectUrl);
-        } } },
-        handleRedirectCallback: async () => {
-          window.Clerk.session = { getToken: async () => "from-clerk", end: async () => {} };
+        client: {
+          signIn: {
+            // Google's visitor is new to Clerk, GitHub's is known there.
+            firstFactorVerification: {
+              status: location.search === "?google" ? "transferable" : "verified",
+            },
+            createdSessionId: location.search === "?github" ? "known" : null,
+            authenticateWithRedirect: async (options) => {
+              sessionStorage.setItem("asked", JSON.stringify(options));
+              location.assign(options.redirectUrl);
+            },
+          },
+          signUp: {
+            create: async ({ transfer }) => ({ createdSessionId: transfer ? "new" : null }),
+          },
+        },
+        setActive: async ({ session }) => {
+          window.Clerk.session = { getToken: async () => session, end: async () => {} };
         },
       };`,
     });
@@ -161,7 +173,7 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
   expect(loads).toBe(0);
   await google.click();
   await expect(page).toHaveURL("/app");
-  expect(posted["/auth/clerk"]).toEqual({ token: "from-clerk", signup: false });
+  expect(posted["/auth/clerk"]).toEqual({ token: "new", signup: false });
   expect(
     JSON.parse(
       (await page.evaluate(() => sessionStorage.getItem("asked"))) ?? "",
@@ -174,6 +186,7 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
   expect(await lastUsed(page)).toContain("Google");
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByRole("alert")).toHaveText("No account here uses it.");
+  expect(posted["/auth/clerk"]).toEqual({ token: "known", signup: false });
   await expect(page).toHaveURL("/login");
   expect(await lastUsed(page)).toContain("Google");
 });
