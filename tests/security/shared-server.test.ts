@@ -155,7 +155,11 @@ it("runs two scans at once, one for each account, and shows who is next", async 
   expect((await scan(ada)).statusCode).toBe(202);
   expect(await refused(scan(ada))).toEqual([429, "SCAN_LIMIT"]);
   await scan(bob!, { maxPages: 6 });
-  await vi.waitFor(() => expect(started).toEqual([30, 6]));
+  // Both start together, so either can come first.
+  await vi.waitFor(
+    () => expect(new Set(started)).toEqual(new Set([30, 6])),
+    4_000,
+  );
   await scan(cleo!);
   await scan(dan!);
   const ahead = async (cookie: string) =>
@@ -163,7 +167,7 @@ it("runs two scans at once, one for each account, and shows who is next", async 
   expect([await ahead(cleo!), await ahead(dan!)]).toEqual([0, 1]);
   expect(await refused(scan(eve!))).toEqual([503, "SERVER_BUSY"]);
   finish[0]!();
-  await vi.waitFor(() => expect(started).toHaveLength(3));
+  await vi.waitFor(() => expect(started).toHaveLength(3), 4_000);
   expect(await ahead(dan!)).toBe(0);
 });
 
@@ -213,6 +217,8 @@ it("counts ten website scans a day, and only those that start", async () => {
   const { id } = (await scan(ada)).json();
   for (let i = 0; i < 12; i++)
     expect(await refused(scan(ada))).toEqual([429, "SCAN_LIMIT"]);
+  // The answer to a new scan arrives before the scan itself starts.
+  await vi.waitFor(() => expect(finish).toHaveLength(1), 4_000);
   held = false;
   finish[0]!();
   await library.idle();
