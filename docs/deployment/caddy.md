@@ -24,7 +24,7 @@ Open ports 80 and 443 in the firewall. Port 443 also uses UDP.
 
 ## Add Stylenome
 
-1. **Create the operator account first**, through the [SSH tunnel](pipeline.md#start-locally). The first signup owns the server. Nginx refuses signups that come through Caddy, so nobody on the internet can claim it. With [email](../email.md) on, open the sign-up link on the computer that runs the tunnel.
+1. **Create the operator account first**, through the [SSH tunnel](pipeline.md#start-locally). The first signup owns the server. Nginx refuses signups that come through Caddy, so nobody on the internet can claim it, unless you [let anyone sign up](#let-anyone-sign-up). With [email](../email.md) on, open the sign-up link on the computer that runs the tunnel.
 2. Point the domain's DNS at the server.
 3. Add `STYLENOME_DOMAIN=stylenome.example.com` to `~/stylenome/.env` and deploy. The release script then adds [compose.domain.yml](../../compose.domain.yml), which sets the public address and joins Nginx to `edge`.
 4. Tell Caddy about it:
@@ -37,6 +37,27 @@ docker compose -f ~/caddy/compose.caddy.yml exec caddy caddy reload --config /et
 ```
 
 With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again. Browsers that opened the domain keep refusing plain HTTP for it for a year.
+
+## Let anyone sign up
+
+A server is private to its first account. To run it as a public site instead:
+
+1. Turn on [email](../email.md), so that every address is confirmed. The API does not start without it.
+2. Add `STYLENOME_OPEN_SIGNUP=1` to `~/stylenome/.env` and deploy. With [GitHub Actions delivery](pipeline.md#enable-github-actions-delivery), set it as a repository variable.
+3. Read the [privacy policy](../../apps/web/src/pages/privacy.astro) and [terms](../../apps/web/src/pages/terms.astro) of your site. They switch to a text for public sites, and you answer for them.
+
+Every account sees only its own scans. These [limits](../../apps/api/src/limits.ts) keep one account from using up the server. They count for your own account too:
+
+| For            | Limit                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| Website scans  | 30 pages, one at a time, 10 a day                                                              |
+| Page scans     | 30 a day                                                                                       |
+| AI requests    | 20 a day for new briefs and mashup ideas. Share links get no AI tools                          |
+| Saved designs  | 25, of which 3 can repeat                                                                      |
+| Emails         | 10 an hour for each kind from one client                                                       |
+| The whole site | 2,000 accounts and 2,000 designs, 20 scans in line, no new scans below 2 GB of free disk space |
+
+Every scan can use your AI key, so set a spending limit at its provider. Check that [backups](backups.md) run before other people store their work here. To close sign-up again, remove the setting and deploy. The accounts stay, and so do the limits. A release from before this setting does not start once a second account exists, so you cannot roll back to one.
 
 ## Add another project
 

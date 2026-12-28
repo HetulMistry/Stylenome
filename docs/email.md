@@ -36,4 +36,4 @@ To check it, ask for a login link on the login page. The email appears under [Em
 - Asking for an email gives the same answer for every address, so it does not reveal who has an account.
 - An account that was created by email has no password. **Change password** in the sessions dialog adds one.
 - Links point to `STYLENOME_WEB_ORIGIN`. In local mode they open only on the computer that runs Stylenome.
-- On a server, the public domain still refuses sign-ups. Links, codes and password resets work there and never create an account.
+- On a server, the public domain refuses sign-ups unless you [let anyone sign up](deployment/caddy.md#let-anyone-sign-up). Login links, codes and password resets work there and never create an account.

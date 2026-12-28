@@ -420,7 +420,7 @@ Open <http://127.0.0.1:8080>. `bun run stack:stop` turns the stack off and `bun 
 
 ### On a server
 
-The server stack has one operator account and requires a login for every scan. Keep the committed lockfile, run `bun install` and use `bun run setup` to create `.env`. Set a URL-safe `POSTGRES_PASSWORD`, then start the stack.
+The server stack has one operator account, or [open sign-up](docs/deployment/caddy.md#let-anyone-sign-up), and requires a login for every scan. Keep the committed lockfile, run `bun install` and use `bun run setup` to create `.env`. Set a URL-safe `POSTGRES_PASSWORD`, then start the stack.
 
 ```sh
 docker compose up -d --build

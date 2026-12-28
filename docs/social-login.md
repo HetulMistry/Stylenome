@@ -22,7 +22,7 @@ A development instance (`pk_test_`) works at once on your computer, with credent
 
 - The browser loads Clerk's script from your instance's own address, only after a click on one of the buttons.
 - The API checks the signature, issuer, expiry and origin of Clerk's token. Then it asks Clerk for the user and accepts only a verified main email address.
-- That address logs in to the account that already uses it. A new account is created only from the sign-up page, and never on a server with one operator.
+- That address logs in to the account that already uses it. A new account is created only from the sign-up page, and never on a server that is private to its first account.
 - Clerk's own session ends right after that. Logging out, session lists and expiry work as for every other login.
 
 Clerk keeps the name, address and login times of whoever uses a button, so say so in your privacy policy.
