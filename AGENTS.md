@@ -1,5 +1,7 @@
 # Stylenome
 
+Whenever you create a GitHub issue or pull request in this repository, add @HetulMistry as an assignee and verify the assignment. Keep any existing assignees.
+
 Stylenome is a free, open-source, self-hosted, TypeScript-first website design intelligence platform. Preserve deterministic processing, user-owned data, and optional local AI. Preserve the existing web interface when changing the Astro framework or tooling.
 
 Write only the code required for the task. Reuse existing helpers where practical. Avoid speculative features, premature abstractions, and unrelated refactors. In the code you touch, remove confirmed dead code, unused imports, redundant comments, and commented-out code. Keep comments concise and use them to explain non-obvious decisions, constraints, or security boundaries. Preserve necessary validation, error handling, tests, and documentation.
