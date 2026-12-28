@@ -44,7 +44,7 @@ A server is private to its first account. To run it as a public site instead:
 
 1. Turn on [email](../email.md), so that every address is confirmed. The API does not start without it.
 2. Add `STYLENOME_OPEN_SIGNUP=1` to `~/stylenome/.env` and deploy. With [GitHub Actions delivery](pipeline.md#enable-github-actions-delivery), set it as a repository variable.
-3. Read the [privacy policy](../../apps/web/src/pages/privacy.astro) and [terms](../../apps/web/src/pages/terms.astro) of your site. They switch to a text for public sites, and you answer for them.
+3. Read the [privacy policy](../../apps/web/src/pages/privacy.astro) and [terms](../../apps/web/src/pages/terms.astro) of your site. They switch to a text for public sites, and you answer for them. The policy names `contact@` at your domain, so set that address up.
 
 Every account sees only its own scans. These [limits](../../apps/api/src/limits.ts) keep one account from using up the server. They count for your own account too:
 

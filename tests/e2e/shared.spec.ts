@@ -128,6 +128,10 @@ test.describe("hosted build", () => {
     await expect(text).toContainText("This policy covers");
     await expect(text).toContainText("Server logs record the IP address");
     await expect(text).not.toContainText("your installation");
+    await expect(text.getByRole("link", { name: /^contact@/ })).toHaveAttribute(
+      "href",
+      /^mailto:contact@/,
+    );
     await page.goto("/terms/");
     await expect(page.getByRole("article")).toContainText("is a free beta");
     await page.goto("/");
