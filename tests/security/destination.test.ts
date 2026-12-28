@@ -33,3 +33,50 @@ it("rejects a private address even beyond the fallback limit", async () => {
     resolvePublicDestination("https://site.test"),
   ).rejects.toMatchObject({ code: "PRIVATE_DESTINATION" });
 });
+
+const answers = (...addresses: string[]) =>
+  lookup.mockResolvedValueOnce(addresses.map((address) => ({ address })));
+
+it("reads the public IPv4 address inside a NAT64 address", async () => {
+  answers("64:ff9b::5db8:d70e", "93.184.215.14");
+  // The connection still needs the NAT64 address on an IPv6-only network.
+  expect(await resolvePublicDestination("https://site.test")).toEqual({
+    address: "64:ff9b::5db8:d70e",
+    alternatives: ["93.184.215.14"],
+    port: 443,
+  });
+});
+
+it.each([
+  ["loopback in NAT64", "64:ff9b::7f00:1"],
+  ["private in NAT64", "64:ff9b::a00:1"],
+  ["private in NAT64", "64:ff9b::c0a8:101"],
+  ["cloud metadata in NAT64", "64:ff9b::a9fe:a9fe"],
+  ["carrier network in NAT64", "64:ff9b::6440:1"],
+  ["fake address of a VPN in NAT64", "64:ff9b::c612:5"],
+  // Only the network itself knows where its own prefix leads.
+  ["local NAT64 prefix", "64:ff9b:1::5db8:d70e"],
+  ["fake address of a VPN", "198.18.0.5"],
+  ["DNS filter", "0.0.0.0"],
+  ["DNS filter", "::"],
+])("blocks and explains a %s answer (%s)", async (_name, address) => {
+  answers("93.184.215.14", address);
+  await expect(
+    resolvePublicDestination("https://site.test"),
+  ).rejects.toMatchObject({
+    code: "PRIVATE_DESTINATION",
+    message: expect.stringContaining("VPN, ad blocker or DNS filter"),
+  });
+});
+
+it("needs no DNS advice for an address typed by hand", async () => {
+  for (const host of ["10.0.0.1", "[64:ff9b::a00:1]"])
+    await expect(
+      resolvePublicDestination(`http://${host}/`),
+    ).rejects.toMatchObject({
+      message: "Non-public destinations are blocked.",
+    });
+  expect(
+    (await resolvePublicDestination("http://[64:ff9b::5db8:d70e]/")).address,
+  ).toBe("64:ff9b::5db8:d70e");
+});

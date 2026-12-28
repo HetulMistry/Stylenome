@@ -28,6 +28,21 @@ export function normalizeUrl(input: string): URL {
   return url;
 }
 
+const nat64 = ipaddr.IPv6.parseCIDR("64:ff9b::/96");
+
+/**
+ * IPv6-only networks reach an IPv4 site through a NAT64 address, whose last
+ * four bytes are the real one (RFC 6052).
+ */
+function isPublic(text: string) {
+  const address = ipaddr.process(text);
+  const real =
+    address instanceof ipaddr.IPv6 && address.match(nat64)
+      ? new ipaddr.IPv4(address.toByteArray().slice(12))
+      : address;
+  return real.range() === "unicast";
+}
+
 /** Resolves a URL to checked public addresses on a standard web port. */
 export async function resolvePublicDestination(
   input: string | URL,
@@ -53,15 +68,12 @@ export async function resolvePublicDestination(
         );
       });
   const [first] = addresses;
-  if (
-    !first ||
-    addresses.some(
-      ({ address }) => ipaddr.process(address).range() !== "unicast",
-    )
-  ) {
+  if (!first || !addresses.every(({ address }) => isPublic(address))) {
     throw new DomainError(
       "PRIVATE_DESTINATION",
-      "Non-public destinations are blocked.",
+      ipaddr.isValid(host)
+        ? "Non-public destinations are blocked."
+        : "DNS points this website to a non-public address, so it cannot be scanned. If the site is public, check for a VPN, ad blocker or DNS filter where Stylenome runs.",
     );
   }
   if (url.port) {
