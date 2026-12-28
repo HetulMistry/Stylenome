@@ -111,6 +111,8 @@ export interface SessionState {
   clerk?: string;
   /** The server takes no more accounts. */
   full?: boolean;
+  /** The most pages one scan may read. Set where several people share a server. */
+  maxPages?: number;
   /** This new account has neither finished nor skipped the introduction. */
   onboarding?: boolean;
 }
@@ -338,6 +340,8 @@ export interface LibraryItem {
   url: string | null;
   status: "queued" | "scanning" | "completed" | "failed";
   progress: SiteProgress | null;
+  /** While it waits, how many scans start before it. */
+  ahead?: number;
   /** Why a scan failed, or why a finished design kept an earlier result. */
   failure: string | null;
   saved: boolean;
