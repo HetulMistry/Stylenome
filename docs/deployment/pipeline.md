@@ -66,7 +66,7 @@ The command takes the API writer lock, rotates the signing key and clears active
 
 After a successful reset, start the stack privately with `"${stack[@]}" up -d --build --wait`. Run `bash infrastructure/deploy/check.sh`, verify that an old browser session needs a new login, and check a saved report and export. Review restored share links separately before reopening ingress. Session reset does not revoke them.
 
-## Deploy a tagged alpha on one server
+## Deploy a tagged release on one server
 
 Use this path for a private installation when you want to choose each revision. Leave `DEPLOY_VPS` unset. Bun workspaces and Turborepo organize the source and build. Compose runs the web app, API, worker, PostgreSQL and Nginx on one host. The migration container runs before the API starts. The images build from the repository, so the server needs no GitHub Packages token.
 
@@ -74,7 +74,7 @@ Follow the [VPS setup](vps-private.md) through Docker installation. Install Git 
 
 ```bash
 set -euo pipefail
-tag=v0.1.0-alpha.1
+tag=v1.0.0-beta.1
 git fetch origin "refs/tags/$tag:refs/tags/$tag"
 git show --no-patch "$tag"
 release="$HOME/stylenome/releases/$tag"
@@ -98,7 +98,7 @@ The release script runs the gateway checks before switching `current`. If startu
 
 ### Upgrade from 0.1.0-alpha.1
 
-The migration only adds tables. Accounts, projects, scans and their files stay. Sessions do not carry over, so sign in again after the upgrade. This was checked on a disposable stack in December 2026: an alpha.1 installation with an account and a scan was upgraded, rolled back to alpha.1 on the migrated database, and upgraded again. The account and the scan opened each time. Designs made after the upgrade are invisible to alpha.1.
+The migrations only add tables and a column. Accounts, projects, scans and their files stay. Sessions do not carry over, so sign in again after the upgrade. This was checked on a disposable stack in December 2026: an alpha.1 installation with an account and a scan was upgraded, rolled back to alpha.1 on the migrated database, and upgraded again. The account and the scan opened each time. Designs made after the upgrade are invisible to alpha.1.
 
 Run `bash tests/deployment/release.sh` from the repository root on Linux to exercise promotion and rollback with simulated Docker and HTTP responses in a temporary home. CI also runs the probes against the live test stack.
 
@@ -110,10 +110,10 @@ These are separate decisions. A green build permits review, a deployment changes
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Integration and continuous testing | [CI](../../.github/workflows/ci.yml) runs on pushes and pull requests. It checks formatting, dependencies, WASM parity, lint, types, builds, unit, security, integration and browser tests, worker isolation and the private Compose stack. | Require successful checks before promotion. Exercise migration from a previous alpha with disposable fixture data.                                                                                                                                                        |
 | Security                           | [Security](../../.github/workflows/security.yml) runs dependency, security and secret checks on pull requests and weekly. Pushes to main also run the secret scan.                                                                          | Scan production images and record their digests and dependency inventories.                                                                                                                                                                                               |
-| Delivery                           | The alpha can be installed by tag. Opt-in deployment rebuilds the tested source on the host and checks readiness, the web page and the session endpoint.                                                                                    | Rehearse a failed rollout on a separate staging host. Promote the same tested images by digest once builds are reproducible.                                                                                                                                              |
+| Delivery                           | A release can be installed by tag. Opt-in deployment rebuilds the tested source on the host and checks readiness, the web page and the session endpoint.                                                                                    | Rehearse a failed rollout on a separate staging host. Promote the same tested images by digest once builds are reproducible.                                                                                                                                              |
 | Releases                           | [Package publication](../github-packages.md#manual-release) requires manual confirmation. [Version tags](../../CONTRIBUTING.md#release-tags) identify the source.                                                                           | Create a [GitHub Release](https://github.com/HetulMistry/Stylenome/releases) for each application milestone. Mark alphas, betas and release candidates as prereleases. Include the tested SHA, CI link, upgrade notes and known limits. Link library versions separately. |
 | Monitoring and recovery            | Compose health checks and the release script detect startup failures. Rollback retains migrations. A [nightly encrypted backup](backups.md) is available. CI rehearses recovery.                                                            | Monitor backup age, test off-host copies and measure real recovery time before unattended deployment.                                                                                                                                                                     |
-| Feedback and improvement           | Operators can inspect service logs and report issues.                                                                                                                                                                                       | Review failures after each alpha. Turn reproducible defects into controlled regression fixtures. Track time to recover and failed deployments without sending scan data or enabling telemetry.                                                                            |
+| Feedback and improvement           | Operators can inspect service logs and report issues.                                                                                                                                                                                       | Review failures after each release. Turn reproducible defects into controlled regression fixtures. Track time to recover and failed deployments without sending scan data or enabling telemetry.                                                                          |
 
 ### Authentication and security priorities
 
