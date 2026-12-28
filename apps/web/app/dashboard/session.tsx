@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError } from "@stylenome/api-client";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LogOut, ShieldCheck, X } from "lucide-react";
+import { Eye, EyeOff, LogOut, ShieldCheck, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { explain, useSession } from "../account";
 import { Button, buttonVariants } from "../ui/button";
@@ -280,6 +280,7 @@ function DeleteAccount({
   full: boolean | undefined;
   onCancel: () => void;
 }) {
+  const [visible, setVisible] = useState(false);
   const send = useMutation({ mutationFn: () => api.emailLogin(email) });
   const remove = useMutation({
     mutationFn: (proof: string) =>
@@ -290,6 +291,17 @@ function DeleteAccount({
   });
   const error = send.error ?? remove.error;
   const asking = mail && !send.isSuccess;
+  const proofInput = (
+    <input
+      id="proof"
+      name="proof"
+      type={mail || visible ? "text" : "password"}
+      inputMode={mail ? "numeric" : undefined}
+      autoComplete={mail ? "one-time-code" : "current-password"}
+      autoFocus
+      required
+    />
+  );
   return (
     <form
       className="scan-form login-form"
@@ -311,15 +323,20 @@ function DeleteAccount({
           <label htmlFor="proof">
             {mail ? `Code we sent to ${email}` : "Your password"}
           </label>
-          <input
-            id="proof"
-            name="proof"
-            type={mail ? "text" : "password"}
-            inputMode={mail ? "numeric" : undefined}
-            autoComplete={mail ? "one-time-code" : "current-password"}
-            autoFocus
-            required
-          />
+          {mail ? (
+            proofInput
+          ) : (
+            <div className="password-field">
+              {proofInput}
+              <button
+                type="button"
+                aria-label={visible ? "Hide password" : "Show password"}
+                onClick={() => setVisible((shown) => !shown)}
+              >
+                {visible ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+          )}
         </>
       )}
       <div className="row">
