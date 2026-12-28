@@ -276,6 +276,9 @@ export function createApiClient(
         method: "POST",
       }),
     logoutAll: () => call("/auth/logout-all", { method: "POST" }),
+    /** Outlives the page, because it is sent while leaving the introduction. */
+    finishOnboarding: () =>
+      call("/auth/onboarded", { method: "POST", keepalive: true }),
     bookmarks: () => call<Bookmark[]>("/bookmarks"),
     bookmark: (url: string) => post<Bookmark>("/bookmarks", { url }),
     deleteBookmark: (id: string) =>
