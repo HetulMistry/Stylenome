@@ -33,6 +33,15 @@ async function server(
   return posted;
 }
 
+async function openSessions(page: Page) {
+  await page.goto("/app");
+  // A click before hydration is lost.
+  await expect(
+    page.locator("astro-island:has(.session-trigger)"),
+  ).not.toHaveAttribute("ssr");
+  await page.getByRole("button", { name: "Active sessions" }).click();
+}
+
 for (const path of ["/app", "/dashboard", "/dashboard/one", "/scan"])
   test(`${path} sends a visitor who is not logged in to the login page`, async ({
     page,
@@ -288,12 +297,7 @@ test("a logged-in owner can change the password from the sessions dialog", async
   await server(page, { email, name: "Owner", mail: true }, (path) =>
     path === "/auth/sessions" ? { json: [current] } : undefined,
   );
-  await page.goto("/app");
-  // A click before hydration is lost.
-  await expect(
-    page.locator("astro-island:has(.session-trigger)"),
-  ).not.toHaveAttribute("ssr");
-  await page.getByRole("button", { name: "Active sessions" }).click();
+  await openSessions(page);
   await page.getByRole("link", { name: "Change password" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
   await expect(page.getByLabel("Email")).toHaveValue(email);
@@ -318,8 +322,7 @@ test("deleting an account asks for proof and returns to the homepage", async ({
       return undefined;
     },
   );
-  await page.goto("/app");
-  await page.getByRole("button", { name: "Active sessions" }).click();
+  await openSessions(page);
   await page.getByRole("button", { name: "Delete account" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete account" });
   await expect(dialog).toContainText("It cannot be undone.");
