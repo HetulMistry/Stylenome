@@ -13,6 +13,8 @@ const environment = z.object({
     .optional(),
   /** Set when every request comes through the bundled Nginx gateway. */
   STYLENOME_TRUST_PROXY: z.enum(["", "0", "1"]).optional(),
+  /** Lets anyone who reaches a server create an account. Needs email. */
+  STYLENOME_OPEN_SIGNUP: z.enum(["", "0", "1"]).optional(),
   /** Turns on email through Resend. Without it, nothing leaves the server. */
   RESEND_API_KEY: z.string().optional(),
   /** Both turn on Google and GitHub logins through Clerk. */

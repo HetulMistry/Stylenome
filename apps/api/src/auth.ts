@@ -25,6 +25,7 @@ import { MemoryAttempts } from "./attempts.js";
 import type { Attempts } from "./attempts.js";
 import type { Clerk } from "./clerk.js";
 import type { Library } from "./library.js";
+import type { Limits } from "./limits.js";
 import type { SendMail } from "./mail.js";
 import { accountSchema, FileAccounts } from "./store.js";
 import type { Account, AccountStore } from "./store.js";
@@ -77,7 +78,9 @@ export class LocalAccounts {
   private constructor(
     private readonly store: AccountStore,
     private readonly sessions: Sessions,
+    /** Only the first signup gets an account. */
     readonly singleOperator: boolean,
+    private readonly shared: Limits | undefined,
     /** Tells the web app that this server scans only the bundled fixture. */
     private readonly fixtureOnly: boolean,
     private readonly attempts: Attempts,
@@ -90,6 +93,7 @@ export class LocalAccounts {
     {
       secure = false,
       singleOperator = false,
+      limits,
       fixtureOnly = singleOperator,
       attempts = new MemoryAttempts(),
       mail,
@@ -97,6 +101,8 @@ export class LocalAccounts {
     }: {
       secure?: boolean;
       singleOperator?: boolean;
+      /** For a server. Local mode has none. */
+      limits?: Limits;
       fixtureOnly?: boolean;
       attempts?: Attempts;
       mail?: SendMail | undefined;
@@ -108,6 +114,7 @@ export class LocalAccounts {
       store,
       await Sessions.open(store, secure),
       singleOperator,
+      limits,
       fixtureOnly,
       attempts,
       mail,
@@ -115,11 +122,18 @@ export class LocalAccounts {
     );
     local.accounts = accountSchema.array().parse(await store.accounts());
     if (
-      singleOperator &&
-      (local.accounts.length > 1 || local.accounts[0]?.email === devLogin.email)
+      (singleOperator || limits) &&
+      local.accounts.some(({ email }) => email === devLogin.email)
     )
-      throw new Error("Use a dedicated single-operator account directory.");
+      throw new Error("Use a dedicated account directory for a server.");
     return local;
+  }
+
+  /** They stay in place when a server that others joined closes its sign-up. */
+  get limits() {
+    return this.singleOperator && this.accounts.length < 2
+      ? undefined
+      : this.shared;
   }
 
   async seedDevLogin() {
@@ -137,6 +151,7 @@ export class LocalAccounts {
       ...(this.mail ? { mail: true } : {}),
       ...(this.clerk ? { clerk: this.clerk.key } : {}),
       ...(this.full ? { full: true } : {}),
+      ...(this.limits ? { maxPages: this.limits.pages } : {}),
       ...(user?.onboarding ? { onboarding: true } : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
@@ -321,7 +336,10 @@ export class LocalAccounts {
   }
 
   private get full() {
-    return this.accounts.length >= (this.singleOperator ? 1 : maxAccounts);
+    return (
+      this.accounts.length >=
+      (this.singleOperator ? 1 : (this.shared?.accounts ?? maxAccounts))
+    );
   }
 
   private requireRoom() {
@@ -454,6 +472,10 @@ export function authRoutes(
     const json = (schema: z.ZodType) =>
       z.toJSONSchema(schema, { io: "input", target: "draft-7" });
     const config = { rateLimit: { max: 10, timeWindow: "1 minute" } };
+    // Each of these sends an email, and a mail plan has a daily limit.
+    const mailing = account.limits
+      ? { rateLimit: { max: 10, timeWindow: "1 hour" } }
+      : config;
 
     app.addHook("onRequest", sameOrigin(origin));
     // Responses carry sessions and credentials hints, so nothing may cache them.
@@ -469,7 +491,7 @@ export function authRoutes(
     app.post(
       "/auth/register",
       {
-        config,
+        config: mailing,
         schema: { summary: "Sign up", body: json(signupInput) },
       },
       async (request, reply) => {
@@ -486,7 +508,7 @@ export function authRoutes(
       ] as const)
         app.post(
           `/auth/${path}`,
-          { config, schema: { summary, body: json(emailInput) } },
+          { config: mailing, schema: { summary, body: json(emailInput) } },
           async (request, reply) => {
             account.emailLink(kind, emailInput.parse(request.body).email);
             return reply.code(202).send({ ok: true });

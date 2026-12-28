@@ -16,6 +16,7 @@ import {
   openRecords,
 } from "./database-store.js";
 import { Library } from "./library.js";
+import { sharedLimits } from "./limits.js";
 import { openMail } from "./mail.js";
 import { openScans } from "./scans.js";
 import { publicTarget } from "./target.js";
@@ -46,9 +47,15 @@ const records = await openRecords(
   },
   (err, id) => logger.error({ err, id }, "Import skipped a design"),
 );
+const openSignup = config.STYLENOME_OPEN_SIGNUP === "1";
+if (openSignup && !config.RESEND_API_KEY)
+  throw new Error(
+    "Open sign-up needs RESEND_API_KEY, so that every address is confirmed.",
+  );
 const account = await LocalAccounts.open(new DatabaseAccounts(records), {
   secure: new URL(config.STYLENOME_WEB_ORIGIN).protocol === "https:",
-  singleOperator: true,
+  singleOperator: !openSignup,
+  limits: { ...sharedLimits, disk: config.STORAGE_ROOT },
   fixtureOnly: !content,
   attempts: counts.attempts,
   mail: openMail(config.RESEND_API_KEY, config.STYLENOME_WEB_ORIGIN, logger),
@@ -67,6 +74,7 @@ const library =
     ? await Library.open({
         root: new DatabaseDesigns(records, content),
         publicUrl,
+        limits: () => account.limits,
         ...openScans(ai, logger, stopping.signal, scannerUrl).library,
       })
     : undefined;

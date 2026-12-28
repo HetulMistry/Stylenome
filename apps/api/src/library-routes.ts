@@ -33,6 +33,7 @@ import { previewMashup, suggestMashup } from "./mashup.js";
 import { sameOrigin } from "./auth.js";
 import type { LocalAccounts } from "./auth.js";
 import type { Library } from "./library.js";
+import { daily } from "./limits.js";
 
 const params = z.object({ id: z.uuid() });
 const motionTypes: Record<MotionFile | SceneFile, string> = {
@@ -108,6 +109,9 @@ export function libraryRoutes(
     const user = async (request: {
       headers: { cookie?: string | undefined };
     }) => (await account.require(request.headers.cookie)).id;
+
+    const countScan = daily(app, account, "website scans", 10);
+    const countAi = daily(app, account, "AI requests", 20);
 
     app.addHook("onRequest", sameOrigin(origin));
     // Lists and details can include live share credentials as well as private data.
@@ -191,6 +195,9 @@ export function libraryRoutes(
         );
         const { href } = normalizeUrl(url);
         await check(href);
+        library.requireTurn(userId);
+        library.requireRoom(userId);
+        await countScan(request);
         return reply
           .code(202)
           .send(
@@ -210,6 +217,8 @@ export function libraryRoutes(
         const { url } = library.detail(userId, id);
         // The address may point somewhere else since the first scan.
         if (url) await check(url);
+        library.requireTurn(userId);
+        await countScan(request);
         return reply.code(202).send(await library.rescan(userId, id));
       },
     );
@@ -238,15 +247,13 @@ export function libraryRoutes(
           params: json(params),
         },
       },
-      async (request, reply) =>
-        reply
-          .code(202)
-          .send(
-            await library.writeBrief(
-              await user(request),
-              params.parse(request.params).id,
-            ),
-          ),
+      async (request, reply) => {
+        const userId = await user(request);
+        const { id } = params.parse(request.params);
+        library.requireOwner(userId, id);
+        await countAi(request);
+        return reply.code(202).send(await library.writeBrief(userId, id));
+      },
     );
     app.post(
       "/library/mashups/sources",
@@ -311,14 +318,14 @@ export function libraryRoutes(
           body: json(mashupSuggestionInput),
         },
       },
-      async (request) =>
-        suggestMashup(
-          library,
-          await user(request),
-          mashupSuggestionInput.parse(request.body),
-          ai,
-          (err) => request.log.warn({ err }, "AI mashup suggestions failed"),
-        ),
+      async (request) => {
+        const userId = await user(request);
+        const input = mashupSuggestionInput.parse(request.body);
+        if (ai?.capabilities.text) await countAi(request);
+        return suggestMashup(library, userId, input, ai, (err) =>
+          request.log.warn({ err }, "AI mashup suggestions failed"),
+        );
+      },
     );
     app.post(
       "/library/mashups",

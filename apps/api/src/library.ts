@@ -47,6 +47,7 @@ import {
 } from "@stylenome/dna";
 import type { Brief, SiteDna } from "@stylenome/dna";
 import { DomainError } from "@stylenome/errors";
+import type { Limits } from "./limits.js";
 import { FileDesigns } from "./store.js";
 import type { DesignStore } from "./store.js";
 
@@ -195,15 +196,65 @@ function describeChanges(before: SiteDna, after: SiteDna): ScanChanges {
   };
 }
 
+/** Works through designs in the order they came, `atOnce` at a time. */
+class Line {
+  private readonly waiting: { entry: Entry; signal: AbortSignal }[] = [];
+  private readonly running = new Set<Promise<void>>();
+
+  constructor(
+    private readonly work: (entry: Entry, signal: AbortSignal) => Promise<void>,
+    private readonly onError: (error: unknown, id: string) => void,
+    private readonly atOnce = 1,
+  ) {}
+
+  add(entry: Entry) {
+    entry.abort = new AbortController();
+    this.waiting.push({ entry, signal: entry.abort.signal });
+    this.next();
+  }
+
+  private next() {
+    while (this.running.size < this.atOnce && this.waiting.length) {
+      const { entry, signal } = this.waiting.shift()!;
+      const run = Promise.resolve()
+        .then(() => this.work(entry, signal))
+        .catch((error: unknown) => this.onError(error, entry.item.id))
+        .finally(() => {
+          this.running.delete(run);
+          this.next();
+        });
+      this.running.add(run);
+    }
+  }
+
+  /** How many start before this one. */
+  ahead(entry: Entry) {
+    return Math.max(
+      0,
+      this.waiting.findIndex((job) => job.entry === entry),
+    );
+  }
+
+  get idle() {
+    return this.running.size === 0;
+  }
+
+  settle() {
+    return Promise.all(this.running);
+  }
+}
+
 /**
  * Saved site scans and mashups, one folder each. Every scan writes its files to
  * a new folder in `results`, and saving item.json is what makes them current. A
  * crash at any moment leaves the earlier result or the new one, both complete.
- * Scans run one at a time in this process.
+ * Scans run one at a time in this process, or a few on a shared server. Writing
+ * briefs has a line of its own, because it mostly waits for the model.
  */
 export class Library {
   private readonly entries = new Map<string, Entry>();
-  private tail: Promise<void> = Promise.resolve();
+  private readonly scans: Line;
+  private readonly briefs: Line;
   private saves: Promise<void> = Promise.resolve();
   private readonly store: DesignStore;
 
@@ -215,11 +266,22 @@ export class Library {
       scrape?: Scrape;
       motion?: Motion;
       brief?: WriteBrief;
+      /** Asked for each time, because they start with the second account. */
+      limits?: () => Limits | undefined;
       onError: (error: unknown, id: string) => void;
     },
   ) {
-    const { root } = options;
+    const { root, onError } = options;
     this.store = typeof root === "string" ? new FileDesigns(root) : root;
+    this.scans = new Line(
+      (entry, signal) => this.run(entry, signal),
+      onError,
+      options.limits?.()?.scansAtOnce,
+    );
+    this.briefs = new Line(
+      (entry, signal) => this.runBrief(entry, signal),
+      onError,
+    );
   }
 
   static async open(options: Library["options"]) {
@@ -308,6 +370,18 @@ export class Library {
     const { item } = entry;
     if (item.kind !== "scan")
       throw new DomainError("NOT_A_SCAN", "A mashup has no website.", 409);
+    const most = this.options.limits?.()?.repeatsEach;
+    if (
+      every &&
+      !item.schedule &&
+      most !== undefined &&
+      this.of(userId).filter(({ item }) => item.schedule).length >= most
+    )
+      throw new DomainError(
+        "REPEAT_LIMIT",
+        `You can repeat ${most} scans. Stop repeating one of them first.`,
+        409,
+      );
     item.schedule = every && {
       every,
       nextAt: new Date(
@@ -340,8 +414,11 @@ export class Library {
             nextAt: new Date(nextAt).toISOString(),
           };
       } catch (error) {
-        // The account is at its limit of running scans, so try again later.
-        if (error instanceof DomainError && error.code === "SCAN_LIMIT")
+        // The account or the server is busy, so try again later.
+        if (
+          error instanceof DomainError &&
+          ["SCAN_LIMIT", "SERVER_BUSY"].includes(error.code)
+        )
           continue;
         this.options.onError(error, item.id);
       }
@@ -478,7 +555,7 @@ export class Library {
   async writeBrief(userId: string, id: string) {
     const entry = this.owned(userId, id);
     if (!this.options.brief)
-      throw new DomainError("AI_DISABLED", "No AI model is configured.", 503);
+      throw new DomainError("AI_DISABLED", "No AI model is connected.", 503);
     if (!entry.dna || entry.item.kind !== "scan")
       throw new DomainError(
         "NOT_READY",
@@ -502,7 +579,8 @@ export class Library {
     fullText = false,
     motion = false,
   ) {
-    this.requireCapacity(userId);
+    this.requireTurn(userId);
+    const limits = this.options.limits?.();
     const entry = await this.create(userId, {
       kind: "scan",
       name: new URL(url).hostname.replace(/^www\./, "").slice(0, 100),
@@ -511,9 +589,9 @@ export class Library {
       saved: false,
       content: fullText && Boolean(this.options.scrape),
       motion: motion && Boolean(this.options.motion),
-      maxPages,
+      maxPages: Math.min(maxPages, limits?.pages ?? maxPages),
     });
-    this.enqueue(entry);
+    this.scans.add(entry);
     return this.summary(entry);
   }
 
@@ -528,14 +606,16 @@ export class Library {
       throw new DomainError("NOT_A_SCAN", "A mashup has no website.", 409);
     if (item.status === "queued" || item.status === "scanning")
       throw new DomainError("SCAN_RUNNING", "This scan is still running.", 409);
-    this.requireCapacity(userId);
+    this.requireTurn(userId);
     // Changed before the first await, so that a second request is refused.
     item.status = "queued";
+    const limits = this.options.limits?.();
+    if (limits) item.maxPages = Math.min(item.maxPages, limits.pages);
     item.failure = null;
     item.rescanning = entry.dna !== null;
     entry.scheduled = scheduled;
     await this.save(item);
-    this.enqueue(entry);
+    this.scans.add(entry);
     return this.summary(entry);
   }
 
@@ -870,11 +950,9 @@ export class Library {
   }
 
   async idle() {
-    let seen: Promise<void>;
-    do {
-      seen = this.tail;
-      await seen;
-    } while (seen !== this.tail);
+    // A finished scan can still ask for its brief.
+    while (!this.scans.idle || !this.briefs.idle)
+      await Promise.all([this.scans.settle(), this.briefs.settle()]);
   }
 
   /**
@@ -904,24 +982,49 @@ export class Library {
     };
   }
 
-  private requireCapacity(userId: string) {
-    const active = [...this.entries.values()].filter(
-      ({ item }) =>
-        item.userId === userId &&
-        (item.status === "queued" || item.status === "scanning"),
+  private of(userId: string) {
+    return [...this.entries.values()].filter(
+      ({ item }) => item.userId === userId,
     );
-    if (active.length >= activePerUser)
+  }
+
+  /** Refuses a scan while the account, or a shared server, has enough running. */
+  requireTurn(userId: string) {
+    const limits = this.options.limits?.();
+    const active = [...this.entries.values()].filter(
+      ({ item }) => item.status === "queued" || item.status === "scanning",
+    );
+    const own = active.filter(({ item }) => item.userId === userId);
+    if (own.length >= (limits?.scansEach ?? activePerUser))
       throw new DomainError(
         "SCAN_LIMIT",
         "Wait for one of your running scans to finish.",
         429,
       );
+    if (limits && active.length >= limits.scansInLine)
+      throw new DomainError(
+        "SERVER_BUSY",
+        "Many scans are waiting right now. Try again in a few minutes.",
+        503,
+      );
   }
 
-  private enqueue(entry: Entry) {
-    const abort = new AbortController();
-    entry.abort = abort;
-    this.tail = this.tail.then(() => this.run(entry, abort.signal));
+  /** Refuses a new design when a shared server has no room for it. */
+  requireRoom(userId: string) {
+    const limits = this.options.limits?.();
+    if (!limits) return;
+    if (this.of(userId).length >= limits.designsEach)
+      throw new DomainError(
+        "DESIGN_LIMIT",
+        `You can keep ${limits.designsEach} designs. Delete one to make room.`,
+        409,
+      );
+    if (this.entries.size >= limits.designs)
+      throw new DomainError(
+        "SERVER_FULL",
+        "Stylenome is out of space right now. Try again later.",
+        503,
+      );
   }
 
   /** A rescan reuses file names, so its images need a new address. */
@@ -968,6 +1071,7 @@ export class Library {
       saved,
       createdAt,
       progress,
+      ahead: this.scans.ahead(entry),
       // One color can have several roles.
       palette: [
         ...new Set(
@@ -1001,6 +1105,7 @@ export class Library {
     >,
     dna: SiteDna | null = null,
   ) {
+    this.requireRoom(userId);
     const entry: Entry = {
       brief: null,
       briefing: null,
@@ -1027,9 +1132,10 @@ export class Library {
     };
     const { id, result } = entry.item;
     try {
+      // Counted before the first wait, so that parallel requests stay in the limit.
+      this.entries.set(id, entry);
       if (dna)
         await this.store.write(id, `${result}/dna.json`, JSON.stringify(dna));
-      this.entries.set(id, entry);
       await this.save(entry.item);
     } catch (error) {
       this.entries.delete(id);
@@ -1114,7 +1220,7 @@ export class Library {
       const reason =
         error instanceof DomainError
           ? error.message
-          : "The scan failed. The API log has the details.";
+          : "The scan failed. Try again in a few minutes.";
       item.status = item.rescanning ? "completed" : "failed";
       item.failure = item.rescanning
         ? `${reason} The earlier result is kept.`
@@ -1162,15 +1268,16 @@ export class Library {
   private enqueueBrief(entry: Entry) {
     entry.briefing = "Waiting for the model";
     entry.briefFailure = null;
-    const abort = new AbortController();
-    entry.abort = abort;
-    this.tail = this.tail.then(() => this.runBrief(entry, abort.signal));
+    this.briefs.add(entry);
   }
 
   /** The earlier brief is kept when a new one cannot be written. */
   private async runBrief(entry: Entry, signal: AbortSignal) {
     const { item, dna } = entry;
-    const live = () => this.entries.get(item.id) === entry;
+    const { result } = item;
+    // A rescan that finished meanwhile replaced what this brief describes.
+    const live = () =>
+      this.entries.get(item.id) === entry && item.result === result;
     try {
       if (!dna || !live()) return;
       const shots = (
@@ -1205,7 +1312,7 @@ export class Library {
       if (!live()) return;
       await this.store.write(
         item.id,
-        `${item.result}/${briefFile}`,
+        `${result}/${briefFile}`,
         JSON.stringify(brief),
       );
       entry.brief = brief;

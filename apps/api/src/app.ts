@@ -20,6 +20,7 @@ import { authRoutes, sameOrigin } from "./auth.js";
 import { tokenFrom } from "./sessions.js";
 import type { AuthOptions } from "./auth.js";
 import { libraryRoutes } from "./library-routes.js";
+import { daily } from "./limits.js";
 import type { Library } from "./library.js";
 import { mcpRoutes } from "./mcp-routes.js";
 import type { AIProvider } from "@stylenome/ai";
@@ -204,10 +205,12 @@ export async function createApp({
         return;
       reply.header("cache-control", "private, no-store");
       await checkOrigin(request);
-      if (auth.account.singleOperator)
+      if (auth.account.singleOperator || auth.account.limits)
         await auth.account.require(request.headers.cookie);
     });
   }
+  const countPage = auth && daily(app, auth.account, "pages", 30);
+  const countPageScan = auth && daily(app, auth.account, "page scans", 30);
 
   app.post(
     `${prefix}/projects`,
@@ -223,9 +226,11 @@ export async function createApp({
       const owner = tokenFrom(request.headers.cookie)
         ? await auth?.account.require(request.headers.cookie)
         : undefined;
+      const target = await resolveTarget(url);
+      await countPage?.(request);
       const project = await db.addProject({
         name,
-        url: await resolveTarget(url),
+        url: target,
         userId: owner?.id ?? null,
       });
       return reply.code(201).send(describe(project));
@@ -275,6 +280,7 @@ export async function createApp({
       if (!project)
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
       await resolveTarget(project.url);
+      await countPageScan?.(request);
       return reply.code(202).send(await db.createScan(id, enqueue));
     },
   );
@@ -317,11 +323,18 @@ export async function createApp({
         prefix,
       },
     );
-  // Registered apart from the library: agents send no web Origin.
+  // Registered apart from the library: agents send no web Origin. On a shared
+  // server they get no AI, because whoever holds a link could run up its bill.
   if (auth && library)
-    await app.register(mcpRoutes(library, origin, ai, allowedHosts), {
-      prefix,
-    });
+    await app.register(
+      mcpRoutes(
+        library,
+        origin,
+        auth.account.limits ? undefined : ai,
+        allowedHosts,
+      ),
+      { prefix },
+    );
 
   if (storage) {
     const artifact = scanId.extend({ format: z.enum(["json", "css", "png"]) });
