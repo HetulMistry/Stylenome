@@ -80,7 +80,8 @@ test("sign-up needs no password and takes the code from the email", async ({
     if (path === "/auth/login") loggedIn = true;
     return undefined;
   });
-  await page.goto("/signup");
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Create account" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Owner");
   await page.getByLabel("Email").fill(email);
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
@@ -271,15 +272,12 @@ test("screens a server cannot serve lead back to the login page", async ({
   page,
 }) => {
   await server(page, { full: true });
-  for (const path of ["/signup", `/password${link}`]) {
-    await page.goto(path);
-    await expect(page, path).toHaveURL("/login");
-  }
+  await page.goto(`/password${link}`);
+  await expect(page).toHaveURL("/login");
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /link|Continue/ })).toHaveCount(
     0,
   );
-  await expect(page.getByRole("link", { name: "Create" })).toHaveCount(0);
   // Without email there is no reset, so the page says what helps instead.
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
@@ -287,6 +285,25 @@ test("screens a server cannot serve lead back to the login page", async ({
     "This server does not send email",
   );
   await expect(page.getByRole("button", { name: "Send link" })).toHaveCount(0);
+});
+
+test("a server that takes no more accounts says so on its sign-up page", async ({
+  page,
+}) => {
+  await server(page, { mail: true, full: true });
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/signup\/?$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(
+    "New accounts are closed",
+  );
+  await expect(main.getByRole("textbox")).toHaveCount(0);
+  await expect(
+    main.getByRole("link", { name: "Run your own copy" }),
+  ).toHaveAttribute("href", /github\.com/);
+  await main.getByRole("link", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/login\/?$/);
 });
 
 test("a logged-in owner can change the password from the sessions dialog", async ({
