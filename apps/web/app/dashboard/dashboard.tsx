@@ -1,11 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ApiRequestError,
-  maxSitePages,
-  type LibraryItem,
-} from "@stylenome/api-client";
+import { maxSitePages, type LibraryItem } from "@stylenome/api-client";
 import {
   Check,
   Globe,
@@ -24,7 +20,7 @@ import {
   type Ref,
   type FormEvent,
 } from "react";
-import { api } from "../../lib/api";
+import { api, siteAddress } from "../../lib/api";
 import { explain } from "../account";
 import { Button, buttonVariants } from "../ui/button";
 import { lazyPart } from "../ui/lazy";
@@ -231,20 +227,8 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
   const [motion, setMotion] = useState(true);
   const client = useQueryClient();
   const scan = useMutation({
-    mutationFn: () => {
-      const value = url.trim();
-      const target = /^https?:\/\//i.test(value) ? value : `https://${value}`;
-      if (!value || !URL.canParse(target))
-        throw new ApiRequestError(
-          {
-            code: "INVALID_URL",
-            message: "Enter a website address, such as example.com",
-            requestId: "",
-          },
-          400,
-        );
-      return api.scanSite(target, pages, fullText, motion);
-    },
+    mutationFn: async () =>
+      api.scanSite(siteAddress(url), pages, fullText, motion),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["library"] });
     },
