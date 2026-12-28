@@ -465,7 +465,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Development Compose publishes PostgreSQL on `127.0.0.1:55433`, MongoDB on `57017` and Redis on `56379`, all on loopback, to avoid conflicts with local installations. MongoDB is used only by local mode with [database storage](docs/adr/0016-databases.md). If you already have an .env file using the previous Compose port, change the port in DATABASE_URL from 5432 to 55433 and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
+Development Compose publishes PostgreSQL on `127.0.0.1:15433`, MongoDB on `17017` and Redis on `16379`, all on loopback, to avoid conflicts with local installations. MongoDB is used only by local mode with [database storage](docs/adr/0016-databases.md). These ports stay below 49152 because Windows reserves changing blocks of ports above it. If your .env file uses earlier Compose ports, copy the ports from .env.example and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
 
 Without Compose, skip `bun run infra:up` and set `DATABASE_URL` in `.env` to your local database before migrating.
 
