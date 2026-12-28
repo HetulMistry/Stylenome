@@ -250,16 +250,22 @@ test("screens a server cannot serve lead back to the login page", async ({
   page,
 }) => {
   await server(page, { full: true });
-  for (const path of ["/signup", "/forgot", `/password${link}`]) {
+  for (const path of ["/signup", `/password${link}`]) {
     await page.goto(path);
     await expect(page, path).toHaveURL("/login");
   }
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Forgot" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /link|Continue/ })).toHaveCount(
     0,
   );
   await expect(page.getByRole("link", { name: "Create" })).toHaveCount(0);
+  // Without email there is no reset, so the page says what helps instead.
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot\/?$/);
+  await expect(page.getByRole("main")).toContainText(
+    "This server does not send email",
+  );
+  await expect(page.getByRole("button", { name: "Send link" })).toHaveCount(0);
 });
 
 test("a logged-in owner can change the password from the sessions dialog", async ({
@@ -271,6 +277,10 @@ test("a logged-in owner can change the password from the sessions dialog", async
     path === "/auth/sessions" ? { json: [current] } : undefined,
   );
   await page.goto("/app");
+  // A click before hydration is lost.
+  await expect(
+    page.locator("astro-island:has(.session-trigger)"),
+  ).not.toHaveAttribute("ssr");
   await page.getByRole("button", { name: "Active sessions" }).click();
   await page.getByRole("link", { name: "Change password" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
