@@ -167,6 +167,45 @@ it("runs two scans at once, one for each account, and shows who is next", async 
   expect(await ahead(dan!)).toBe(0);
 });
 
+it("shares the daily allowance between scheduled and manual website scans", async () => {
+  await open();
+  const ada = await signUp("ada");
+  const { id } = (await scan(ada)).json();
+  await library.idle();
+  await call(`/library/${id}/schedule`, ada, { every: "day" });
+  const tomorrow = Date.now() + 86_401_000;
+  await library.runDue(tomorrow);
+  await library.idle();
+  expect(started).toHaveLength(2);
+  for (let i = 2; i < 10; i++) {
+    expect((await scan(ada)).statusCode).toBe(202);
+    await library.idle();
+  }
+  expect(await refused(scan(ada))).toEqual([429, "DAILY_LIMIT"]);
+  await library.runDue(tomorrow + 86_400_000);
+  await library.idle();
+  expect(started).toHaveLength(10);
+});
+
+it("leaves a scheduled scan due while disk space is low", async () => {
+  await open();
+  const ada = await signUp("ada");
+  const { id } = (await scan(ada)).json();
+  await library.idle();
+  await call(`/library/${id}/schedule`, ada, { every: "day" });
+  const tomorrow = Date.now() + 86_401_000;
+  vi.mocked(statfs).mockResolvedValueOnce({
+    bavail: 100000,
+    bsize: 4096,
+  } as Awaited<ReturnType<typeof statfs>>);
+  await library.runDue(tomorrow);
+  await library.idle();
+  expect(started).toHaveLength(1);
+  await library.runDue(tomorrow);
+  await library.idle();
+  expect(started).toHaveLength(2);
+});
+
 it("counts ten website scans a day, and only those that start", async () => {
   await open();
   const [ada, bob] = [await signUp("ada"), await signUp("bob")];

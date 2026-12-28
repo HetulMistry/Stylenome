@@ -287,6 +287,38 @@ test("screens a server cannot serve lead back to the login page", async ({
   await expect(page.getByRole("button", { name: "Send link" })).toHaveCount(0);
 });
 
+for (const path of ["/login", "/signup"])
+  test(`${path} retries a failed session check before offering credentials`, async ({
+    page,
+  }) => {
+    let offline = true;
+    await page.route("**/api/v1/auth/session", (route) =>
+      offline
+        ? route.abort()
+        : route.fulfill({
+            json: {
+              email: null,
+              name: null,
+              devLogin: null,
+              mail: true,
+              full: true,
+            },
+          }),
+    );
+    await page.goto(path);
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading")).toHaveText(
+      "We couldn’t check your session",
+    );
+    await expect(main.locator("input")).toHaveCount(0);
+    await expect(main).not.toContainText("bun run");
+    offline = false;
+    await main.getByRole("button", { name: "Try again" }).press("Enter");
+    await expect(main.getByRole("heading")).toHaveText(
+      path === "/login" ? "Log in" : "New accounts are closed",
+    );
+  });
+
 test("a server that takes no more accounts says so on its sign-up page", async ({
   page,
 }) => {

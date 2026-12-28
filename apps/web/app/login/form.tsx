@@ -301,8 +301,24 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
     return () => window.removeEventListener("hashchange", reload);
   }, []);
 
-  if (session.isPending || (elsewhere && !entered))
+  if (
+    session.isPending ||
+    (!session.data && session.isFetching) ||
+    (elsewhere && !entered)
+  )
     return <p role="status">Checking your session</p>;
+  if (!session.data && session.isError)
+    return (
+      <Screen
+        announce
+        title="We couldn’t check your session"
+        intro="Check your connection and try again."
+      >
+        <Button className="mt-7 w-full" onClick={() => void session.refetch()}>
+          Try again
+        </Button>
+      </Screen>
+    );
   if (mode === "forgot" && session.data && !mail)
     return (
       <Screen
