@@ -1,0 +1,11 @@
+---
+import Layout from "../Layout.astro";
+import WelcomeFade from "../WelcomeFade.astro";
+import Page from "../../app/welcome/page";
+import "../../app/welcome/welcome.css";
+---
+
+<Layout title="Get started - Stylenome">
+  <WelcomeFade slot="head" />
+  <Page client:load />
+</Layout>

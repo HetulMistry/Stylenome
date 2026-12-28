@@ -33,6 +33,7 @@ const answers = {
 const routes = [
   "/",
   "/login",
+  "/welcome",
   "/scan",
   "/dashboard",
   "/dashboard?tab=mashup",

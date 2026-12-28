@@ -94,15 +94,18 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
   });
 
   useEffect(() => {
-    if (loggedIn) window.location.replace("/app");
+    if (loggedIn)
+      window.location.replace(session.data?.onboarding ? "/welcome" : "/app");
   }, [loggedIn]);
 
-  if (session.isPending || loggedIn)
+  // A form that logged someone in stays, still busy, until the next page.
+  const waiting = submit.isPending || submit.isSuccess;
+  if (session.isPending || (loggedIn && !submit.isSuccess))
     return <p role="status">Checking your session</p>;
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submit.isPending) return;
+    if (waiting) return;
     const data = new FormData(event.currentTarget);
     submit.mutate({
       name: String(data.get("name") ?? ""),
@@ -185,12 +188,8 @@ export function AccountForm({ mode }: { mode: "login" | "signup" }) {
               </div>
             </>
           )}
-          <Button
-            type="submit"
-            disabled={submit.isPending}
-            aria-busy={submit.isPending}
-          >
-            {submit.isPending
+          <Button type="submit" disabled={waiting} aria-busy={waiting}>
+            {waiting
               ? creating
                 ? "Creating account…"
                 : "Logging in…"
