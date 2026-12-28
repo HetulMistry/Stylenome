@@ -55,6 +55,7 @@ Both local and worker deployments use the same cookie endpoints under `/api/v1/a
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `POST /register`, `POST /login` | Issue a session cookie. The eleventh active login evicts the oldest session for that account.                                           |
 | `GET /session`                  | Read the current account, with a null email when signed out.                                                                            |
+| `POST /onboarded`               | End the introduction of a new account. Until then, `/session` has `onboarding: true`.                                                   |
 | `GET /sessions`                 | List your active sessions newest first. Each record contains an opaque `id`, `current`, and UTC timestamps `createdAt` and `expiresAt`. |
 | `POST /sessions/<id>/revoke`    | End one other session. Unknown, expired and other accounts' IDs return 404. The current session returns 409.                            |
 | `POST /logout`                  | End this session and clear its cookie.                                                                                                  |

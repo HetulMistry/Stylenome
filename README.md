@@ -65,7 +65,7 @@ bun run dev:local
 ```
 
 1. [Sign in or create an account](http://127.0.0.1:3000/login). In development, the login page also shows a test account.
-2. Choose **New scan** in the dashboard and enter a public website you have permission to analyze. Leave the text and motion options checked to capture both.
+2. A new account opens with a short introduction that ends in a first scan. You can skip it. Then choose **New scan** in the dashboard and enter a public website you have permission to analyze. Leave the text and motion options checked to capture both.
 3. Select **Scan website**. Keep the API running. You can close the tab and return through **Scan history**.
 4. Open the finished design to inspect the evidence, download a brand kit or export a design file.
 

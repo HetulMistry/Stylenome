@@ -55,7 +55,7 @@ React itself is about 65 KB of each. The rest came down as follows:
 
 The design page was measured without a stored design. One with several themes or scans also loads the dropdown, about 27 KB.
 
-`tests/e2e/loading.spec.ts` holds a script budget for four routes. Raise one only on purpose.
+`tests/e2e/loading.spec.ts` holds a script budget for five routes. Raise one only on purpose.
 
 ## Production stack
 
