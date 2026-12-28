@@ -196,7 +196,6 @@ test("a forgotten password leads to a link and never reveals an account", async 
 }) => {
   const posted = await server(page, { mail: true });
   await page.goto("/login");
-  await page.getByRole("button", { name: "Use a password instead" }).click();
   await page.getByRole("link", { name: "Forgot password?" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
   await page.getByLabel("Email").fill(email);

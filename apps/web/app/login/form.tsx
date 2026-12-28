@@ -500,13 +500,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
                 {visible ? <EyeOff /> : <Eye />}
               </button>
             </div>
-            {choosing ? (
-              <p id="password-hint">At least 12 characters</p>
-            ) : (
-              <a href="/forgot" className="forgot-link">
-                Forgot password?
-              </a>
-            )}
+            {choosing && <p id="password-hint">At least 12 characters</p>}
           </>
         )}
         {creating && (
@@ -530,19 +524,23 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           {mode === "login" && byLink ? "Email me a login link" : action}
           {mode === "login" && <LastUsed way={byLink ? "link" : "password"} />}
         </Submit>
-        {mode === "login" && mail && (
-          <button
-            type="button"
-            className="auth-toggle"
-            onClick={() => {
-              submit.reset();
-              setByPassword(!byPassword);
-            }}
-          >
-            {byPassword
-              ? "Email me a login link instead"
-              : "Use a password instead"}
-          </button>
+        {mode === "login" && (
+          <div className="auth-options">
+            <a href="/forgot">Forgot password?</a>
+            {mail && (
+              <button
+                type="button"
+                onClick={() => {
+                  submit.reset();
+                  setByPassword(!byPassword);
+                }}
+              >
+                {byPassword
+                  ? "Email me a login link instead"
+                  : "Use a password instead"}
+              </button>
+            )}
+          </div>
         )}
       </form>
       {mode === "password" ? (
