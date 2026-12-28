@@ -10,7 +10,7 @@ Stylenome opens a site in Chromium, reads the computed style of its visible elem
 
 ## Start Stylenome
 
-You need Node.js 24 LTS and Bun 1.4.5. In a [clone of the repository](https://github.com/HetulMistry/Stylenome), run:
+On a public Stylenome site, [create an account](/signup) and go on to the next step. To run it on your own computer, you need Node.js 24 LTS and Bun 1.4.5. In a [clone of the repository](https://github.com/HetulMistry/Stylenome), run:
 
 ```sh
 bun install

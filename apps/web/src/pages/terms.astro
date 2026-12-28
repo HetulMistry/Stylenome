@@ -1,6 +1,7 @@
 ---
 import Reading from "../Reading.astro";
-import { repo } from "../../lib/site";
+import { hosted, repo } from "../../lib/site";
+const host = hosted && Astro.site?.host;
 ---
 
 <Reading
@@ -10,9 +11,29 @@ import { repo } from "../../lib/site";
   <article>
     <h1>Terms and conditions</h1>
     <p class="lede">
-      These terms cover your use of the Stylenome web interface. If someone
-      else runs your installation, check their rules before you start a scan.
+      {
+        host
+          ? `These terms cover your use of ${host}. By creating an account you accept them.`
+          : "These terms cover your use of the Stylenome web interface. If someone else runs your installation, check their rules before you start a scan."
+      }
     </p>
+
+    {
+      host && (
+        <Fragment>
+          <h2>The service</h2>
+          <p>
+            {host} is a free beta. Each account has limits on scans and saved
+            designs, and they can change. The service can be interrupted and
+            data can be lost, so export what you want to keep.
+          </p>
+          <p>
+            Accounts that break these terms, or that harm the service or other
+            people, can be limited or removed.
+          </p>
+        </Fragment>
+      )
+    }
 
     <h2>Scanning websites</h2>
     <p>
@@ -48,6 +69,6 @@ import { repo } from "../../lib/site";
       limits on liability. These terms leave your rights under that license intact.
     </p>
 
-    <p class="updated">Updated <time datetime="2026-12-23">December 23, 2026</time></p>
+    <p class="updated">Updated <time datetime="2026-12-28">December 28, 2026</time></p>
   </article>
 </Reading>

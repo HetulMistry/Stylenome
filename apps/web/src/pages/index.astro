@@ -14,7 +14,8 @@ import { buttonVariants } from "../../app/ui/button";
 import { ThemeToggle } from "../../app/ui/theme-toggle";
 import { Wordmark } from "../../app/wordmark";
 import { Workflows } from "../../app/workflows";
-import { repo } from "../../lib/site";
+import { maxSharedPages } from "@stylenome/api-client";
+import { hosted, repo } from "../../lib/site";
 import "../../app/landing.css";
 
 // Hydrated a screen ahead, so a part is ready before a visitor reaches it.
@@ -22,10 +23,14 @@ const ahead = { rootMargin: "800px" };
 
 // Every figure below comes from the README's documented limits.
 const glance = [
-  { value: "5,000", unit: "pages", label: "read in one scan, from the sitemap and the site's own links" },
+  hosted
+    ? { value: String(maxSharedPages), unit: "pages", label: "read in one scan here, and up to 5,000 on your own copy" }
+    : { value: "5,000", unit: "pages", label: "read in one scan, from the sitemap and the site's own links" },
   { value: "3", unit: "widths", label: "1440, 768 and 390 px, checked on the first four pages" },
-  { value: "0", unit: "telemetry", label: "no account with us, no required cloud API or commercial service" },
-  { value: "Apache 2.0", unit: "", label: "open source, self-hosted and yours to change" },
+  hosted
+    ? { value: "0", unit: "trackers", label: "no ads or analytics, and your scans stay private until you share them" }
+    : { value: "0", unit: "telemetry", label: "no account with us, no required cloud API or commercial service" },
+  { value: "Apache 2.0", unit: "", label: "open source, and yours to run or change" },
 ];
 
 const roles = [
@@ -95,12 +100,13 @@ const pledges = [
   {
     name: "AI when you want it",
     description:
-      "Run Ollama to keep inference on this computer, or turn AI off. The measurements stay the same.",
+      "On your own copy, run Ollama to keep inference on your computer, or turn AI off. The measurements stay the same.",
   },
   {
-    name: "Nothing phones home",
-    description:
-      "No telemetry, no sign-up with us and no mandatory cloud service.",
+    name: hosted ? "No trackers" : "Nothing phones home",
+    description: hosted
+      ? "No ads and no analytics. Run your own copy to keep everything on your computer."
+      : "No telemetry, no sign-up with us and no mandatory cloud service.",
   },
 ];
 
@@ -150,7 +156,7 @@ const blades = [
 
 const home = Astro.site?.href;
 const description =
-  "Extract colors, typography, spacing and motion from a website. Export design tokens and DESIGN.md or share them over MCP with free, self-hosted Stylenome.";
+  "Extract colors, typography, spacing and motion from a website. Export design tokens and DESIGN.md or share them over MCP with Stylenome, free and open source.";
 ---
 
 <Layout
@@ -211,19 +217,33 @@ const description =
         </h1>
         <p>
           Turn a page’s colors and typography into reusable design tokens.
-          Trace each value back to its CSS. Free, open source, and
-          self-hosted.
+          Trace each value back to its CSS.{" "}
+          {hosted ? "Free and open source." : "Free, open source, and self-hosted."}
         </p>
         <div class="actions">
-          <a href="#sample" class={buttonVariants()}>
+          {
+            hosted && (
+              <a href="/signup" class={buttonVariants()}>
+                Create free account
+              </a>
+            )
+          }
+          <a
+            href="#sample"
+            class={buttonVariants({ variant: hosted ? "outline" : "default" })}
+          >
             View sample report <ArrowDown />
           </a>
-          <a
-            href="#self-host"
-            class={buttonVariants({ variant: "outline" })}
-          >
-            <SquareTerminal /> Self-host
-          </a>
+          {
+            !hosted && (
+              <a
+                href="#self-host"
+                class={buttonVariants({ variant: "outline" })}
+              >
+                <SquareTerminal /> Self-host
+              </a>
+            )
+          }
         </div>
       </div>
     </ProductDemo>
@@ -486,8 +506,11 @@ const description =
           <li>plan_screen</li>
         </ul>
         <p class="agents-note">
-          The link points at your machine, so only programs on this computer,
-          like Claude Code or Cursor, can reach it.
+          {
+            hosted
+              ? "The link works in any tool that speaks MCP, like Claude Code or Cursor, until you revoke it."
+              : "The link points at your machine, so only programs on this computer, like Claude Code or Cursor, can reach it."
+          }
         </p>
       </div>
       <AgentTerminal client:visible={ahead} />
@@ -560,7 +583,13 @@ const description =
         }
       </button>
       <h2 id="closing-title">Read any website like source code</h2>
-      <p>Free, open source and running on your own machine in minutes.</p>
+      <p>
+        {
+          hosted
+            ? "Free and open source. Start here, or run it on your own machine."
+            : "Free, open source and running on your own machine in minutes."
+        }
+      </p>
       <div class="actions">
         <a href="/scan" class={buttonVariants()}>
           Scan a website

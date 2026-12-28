@@ -1,35 +1,54 @@
 ---
 import Reading from "../Reading.astro";
+import { hosted, repo } from "../../lib/site";
+const host = hosted && Astro.site?.host;
 ---
 
 <Reading
   title="Privacy policy - Stylenome"
-  description="How Stylenome stores accounts and scans, what share links reveal and when data can leave your installation."
+  description="How Stylenome stores accounts and scans, what share links reveal and when data can leave the server."
 >
   <article>
     <h1>Privacy policy</h1>
     <p class="lede">
-      Stylenome is self-hosted. Whoever runs your installation controls its
-      storage, backups and connected services. The app has no built-in
-      advertising or analytics trackers.
+      {
+        host ? (
+          <Fragment>
+            This policy covers {host}, which is run by the maintainer of the{" "}
+            <a href={repo}>open-source Stylenome project</a>. The site has no
+            advertising or analytics trackers. If you run your own copy, you
+            control its storage, backups and connected services.
+          </Fragment>
+        ) : (
+          "Stylenome is self-hosted. Whoever runs your installation controls its storage, backups and connected services. The app has no built-in advertising or analytics trackers."
+        )
+      }
     </p>
 
     <h2>Accounts and browser storage</h2>
     <p>
-      Local accounts store an email address and a salted password hash.
-      A session cookie keeps you signed in for up to seven days. Logging out
+      An account stores your name, your email address and a salted password
+      hash. A session cookie keeps you signed in for up to seven days. Logging out
       revokes that session. Your browser also remembers preferences such as
       your theme and sidebar layout in local storage.
     </p>
     <p>
-      Email is off by default. If your installation uses it, login, sign-up and
-      password emails are delivered by Resend, which receives your address, the
+      {
+        host
+          ? "Login, sign-up and password emails"
+          : "Email is off by default. If your installation uses it, login, sign-up and password emails"
+      }
+      are delivered by Resend, which receives your address, the
       link and the code. <a href="https://resend.com/legal/privacy-policy">Resend’s privacy policy</a>
       applies.
     </p>
     <p>
-      Google and GitHub logins are off by default too. If the login page shows
-      them, Clerk confirms your address and keeps your name, address and login
+      {
+        host
+          ? "If you continue with Google or GitHub,"
+          : "Google and GitHub logins are off by default too. If the login page shows them,"
+      }
+      Clerk confirms your address and keeps your name, address and login
       times. <a href="https://clerk.com/legal/privacy">Clerk’s privacy policy</a>
       applies.
     </p>
@@ -38,7 +57,9 @@ import Reading from "../Reading.astro";
     <p>
       A live scan sends requests to the target site, which can log the
       scanner’s IP address and the requested URLs. Saved results can include
-      page text, screenshots, design tokens and source evidence.
+      page text, screenshots, design tokens and source evidence. Other accounts
+      cannot open them until you share a link. Whoever runs the server can reach
+      what is stored on it, to keep it working and secure.
     </p>
     <p>
       Bookmarking saves the address without visiting it. The full URL can
@@ -48,20 +69,22 @@ import Reading from "../Reading.astro";
 
     <h2>Share links and coding assistants</h2>
     <p>
-      Anyone who has a share link and can reach your installation can read
+      Anyone who has a share link and can reach the server can read
       that design and its screenshots, including later rescans. Choose
       <strong>Revoke links</strong> on the design page to stop future access
       through those links. Recipients may keep copies they already downloaded.
       A coding assistant can also pass the data to its model provider.
-      Your installation counts how often each shared design is read, by day
+      Stylenome counts how often each shared design is read, by day
       and tool name. It does not record who read it or what they asked.
     </p>
 
-    <h2>Optional AI and external sites</h2>
+    <h2>{host ? "AI and external sites" : "Optional AI and external sites"}</h2>
     <p>
-      AI is off by default. When enabled, the configured provider may receive
-      prompts, design summaries, page text and screenshots. Ask the operator
-      which provider is configured before scanning sensitive material.
+      {
+        host
+          ? "An AI model can write a brief of a scanned design and suggest mixes. Its provider then receives design measurements, page text and screenshots of the scanned site. It does not receive your name, email address or password. Don’t scan material that must not leave this site."
+          : "AI is off by default. When enabled, the configured provider may receive prompts, design summaries, page text and screenshots. Ask the operator which provider is configured before scanning sensitive material."
+      }
     </p>
     <p>
       Following the repository link takes you to GitHub, where
@@ -71,13 +94,28 @@ import Reading from "../Reading.astro";
 
     <h2>Retention and deletion</h2>
     <p>
-      Saved designs, accounts and bookmarks persist across restarts. You can
+      Your account and what you save stay until you delete them. You can
       remove bookmarks from the dashboard and clear browser preferences in
       your browser’s site settings. <strong>Delete account</strong> in the
-      active sessions dialog removes your account with its designs, bookmarks
-      and share links. For access, corrections or questions about server logs
-      and backups, contact the person who runs your installation. If you host
-      it yourself, you manage those records.
+      active sessions dialog removes your account with its designs, page scans,
+      bookmarks and share links. Backups keep copies until they expire.
+    </p>
+    <p>
+      Server logs record the IP address and the address of each request, to keep
+      the service running and to stop abuse. Older entries are overwritten.
+    </p>
+    <p>
+      {
+        host ? (
+          <Fragment>
+            For access, corrections or questions about your data, reach the
+            maintainer through <a href={repo + "/issues/new/choose"}>GitHub</a>.
+            Issues are public, so leave personal details out.
+          </Fragment>
+        ) : (
+          "For access, corrections or questions about server logs and backups, contact the person who runs your installation. If you host it yourself, you manage those records."
+        )
+      }
     </p>
     <p class="updated">Updated <time datetime="2026-12-28">December 28, 2026</time></p>
   </article>

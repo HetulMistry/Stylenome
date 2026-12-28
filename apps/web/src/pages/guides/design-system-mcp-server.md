@@ -10,19 +10,19 @@ A screenshot tells an agent what a page looks like. It does not give the exact c
 
 ## Share a design
 
-First [scan a website](/guides/extract-design-tokens/) in local mode. Then open the design and choose **Create share link**. The page shows a link for the agent and a ready command for Claude Code.
+First [scan a website](/guides/extract-design-tokens/). Then open the design and choose **Create share link**. The page shows a link for the agent and a ready command for Claude Code.
 
 ## Connect the agent
 
 Copy the MCP link into this command, or use the one on the design page:
 
 ```sh
-claude mcp add --transport http stylenome http://127.0.0.1:4000/api/v1/share/<token>/mcp
+claude mcp add --transport http stylenome <MCP link>
 ```
 
 The **Agents** page has the same setup for Cursor, VS Code and Codex, and shows how often each design was read.
 
-Other clients on the same computer that support Streamable HTTP can use the same link. A hosted assistant cannot open it, because the API listens on `127.0.0.1` only. Attach the downloaded `DESIGN.md` there instead.
+Other clients that support Streamable HTTP can use the same link. When Stylenome runs on your own computer, only programs there can open it, because the API listens on `127.0.0.1`. A hosted assistant cannot. Attach the downloaded `DESIGN.md` there instead.
 
 ## What the agent can ask for
 

@@ -1,4 +1,6 @@
 export const repo = "https://github.com/HetulMistry/Stylenome";
+/** Anyone can sign up here. Other copies are private to whoever runs them. */
+export const hosted = import.meta.env.PUBLIC_STYLENOME_OPEN_SIGNUP === "1";
 
 export interface GuideInfo {
   title: string;
