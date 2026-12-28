@@ -20,6 +20,7 @@ it("refuses tunnels to private addresses and non-web ports", async () => {
       "127.0.0.1:443",
       "169.254.169.254:443",
       "[::1]:443",
+      "[64:ff9b::7f00:1]:443",
       "8.8.8.8:22",
     ])
       expect(await connectStatus(proxy.url, target)).toBe(403);
