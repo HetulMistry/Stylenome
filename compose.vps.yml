@@ -12,6 +12,9 @@ services:
   gateway:
     image: nginxinc/nginx-unprivileged:stable-alpine
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [front]
@@ -21,6 +24,7 @@ services:
     environment:
       # Never matches a request. compose.domain.yml sets the real one.
       STYLENOME_DOMAIN: _
+      STYLENOME_OPEN_SIGNUP: ${STYLENOME_OPEN_SIGNUP:-}
     volumes:
       - ./infrastructure/nginx/stylenome.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:

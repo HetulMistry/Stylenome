@@ -5,6 +5,10 @@ x-service: &service
   cap_drop: [ALL]
   restart: unless-stopped
   stop_grace_period: 60s
+  # Docker keeps every line by default, which fills the disk of a busy server.
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
 
 x-database-env: &database-env
   DATABASE_URL: postgresql://stylenome:${POSTGRES_PASSWORD:-stylenome-local}@postgres:5432/stylenome
@@ -95,6 +99,7 @@ services:
       STYLENOME_AI_BASE_URL: ${STYLENOME_AI_BASE_URL:-}
       STYLENOME_OMNIROUTE_URL: http://omniroute:20128/v1
       STYLENOME_WEB_ORIGIN: ${STYLENOME_WEB_ORIGIN:-http://127.0.0.1:3000}
+      STYLENOME_OPEN_SIGNUP: ${STYLENOME_OPEN_SIGNUP:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       CLERK_PUBLISHABLE_KEY: ${CLERK_PUBLISHABLE_KEY:-}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
@@ -247,6 +252,7 @@ services:
       args:
         PUBLIC_STYLENOME_API_URL: ${PUBLIC_STYLENOME_API_URL:-${NEXT_PUBLIC_STYLENOME_API_URL:-http://127.0.0.1:4000}}
         PUBLIC_STYLENOME_SITE_URL: ${PUBLIC_STYLENOME_SITE_URL:-}
+        PUBLIC_STYLENOME_OPEN_SIGNUP: ${STYLENOME_OPEN_SIGNUP:-}
     ports:
       - "127.0.0.1:3000:3000"
     networks: [front]

@@ -98,8 +98,10 @@ jobs:
           LOGIN: ${{ secrets.VPS_USER }}
           KEY: ${{ secrets.VPS_SSH_KEY }}
           KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+          SIGNUP: ${{ vars.STYLENOME_OPEN_SIGNUP }}
         run: |
           set -euo pipefail
+          [[ "$SIGNUP" =~ ^[01]?$ ]]
           [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && "$LOGIN" =~ ^[a-z_][a-z0-9_-]*$ ]]
           umask 077
           dir="$(mktemp -d)"
@@ -110,4 +112,4 @@ jobs:
           release="stylenome/releases/$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git archive --format=tar HEAD | ssh -T -i "$dir/key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/hosts" "$LOGIN@$HOST" \
-            "set -eu; umask 022; mkdir -p stylenome/releases; mkdir '$release'; tar -xf - -C '$release'; bash '$release/infrastructure/deploy/release.sh'"
+            "set -eu; umask 022; mkdir -p stylenome/releases; mkdir '$release'; tar -xf - -C '$release'; ${SIGNUP:+STYLENOME_OPEN_SIGNUP=$SIGNUP }bash '$release/infrastructure/deploy/release.sh'"
