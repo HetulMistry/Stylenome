@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Shuffle } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
+import { repo } from "../../lib/site";
 import { explain, sessionKey, useSession } from "../account";
 import { Button } from "../ui/button";
 
@@ -132,12 +133,12 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
     onSettled: () => client.invalidateQueries({ queryKey: sessionKey }),
   });
 
-  const byMail = mode === "forgot" || mode === "password";
-  const elsewhere = byMail
-    ? session.data && !mail && "/login"
-    : user
-      ? "/app"
-      : creating && full && "/login";
+  const elsewhere =
+    mode === "password"
+      ? session.data && !mail && "/login"
+      : user && mode !== "forgot"
+        ? "/app"
+        : creating && full && "/login";
   useEffect(() => {
     if (elsewhere) window.location.replace(elsewhere);
   }, [elsewhere]);
@@ -145,7 +146,25 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
   if (session.isPending || elsewhere)
     return <p role="status">Checking your session</p>;
 
-  // The server never gets past the line above, so the link is readable here.
+  if (mode === "forgot" && session.data && !mail)
+    return (
+      <div className="auth-layout">
+        <div className="auth">
+          <h1>{title}</h1>
+          <p className="auth-intro">
+            This server does not send email, so it cannot reset a password.
+            Whoever runs it can{" "}
+            <a href={`${repo}/blob/main/docs/email.md`}>turn email on</a>.
+          </p>
+          <p className="auth-intro">
+            <a href="/login">Back to login</a>
+          </p>
+        </div>
+        <TypeProof />
+      </div>
+    );
+
+  // The server never gets past the lines above, so the link is readable here.
   const link = new URLSearchParams(location.hash.slice(1));
   const incomplete = mode === "password" && !link.get("token");
   const sent = submit.isSuccess && (mode === "forgot" || (creating && mail));
@@ -253,11 +272,9 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
               {choosing ? (
                 <p id="password-hint">At least 12 characters</p>
               ) : (
-                mail && (
-                  <a href="/forgot" className="forgot-link">
-                    Forgot password?
-                  </a>
-                )
+                <a href="/forgot" className="forgot-link">
+                  Forgot password?
+                </a>
               )}
             </>
           )}

@@ -150,13 +150,19 @@ test("screens a server cannot serve lead back to the login page", async ({
   page,
 }) => {
   await server(page, { full: true });
-  for (const path of ["/signup", "/forgot", link]) {
+  for (const path of ["/signup", link]) {
     await page.goto(path);
     await expect(page, path).toHaveURL("/login");
   }
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Forgot" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create" })).toHaveCount(0);
+  // Without email there is no reset, so the page says what helps instead.
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot\/?$/);
+  await expect(page.getByRole("main")).toContainText(
+    "This server does not send email",
+  );
+  await expect(page.getByRole("button", { name: "Send link" })).toHaveCount(0);
 });
 
 test("a logged-in owner can change the password from the sessions dialog", async ({
