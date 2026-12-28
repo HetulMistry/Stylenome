@@ -78,6 +78,8 @@ export interface SessionState {
   email: string | null;
   name: string | null;
   devLogin: { email: string; password: string } | null;
+  /** This new account has neither finished nor skipped the introduction. */
+  onboarding?: boolean;
 }
 
 export const bookmarkInput = z.strictObject({
