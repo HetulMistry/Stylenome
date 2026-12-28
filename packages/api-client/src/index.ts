@@ -265,10 +265,22 @@ export function createApiClient(
       call<DesignSystem>(`/scans/${id}/artifacts/json`),
     artifactUrl,
     session: () => call<SessionState>("/auth/session"),
-    register: (name: string, email: string, password: string) =>
-      post("/auth/register", { name, email, password }),
+    /** Without a password, the server emails a link that logs in. */
+    register: (name: string, email: string, password?: string) =>
+      post<{ emailed?: boolean }>("/auth/register", { name, email, password }),
     login: (email: string, password: string) =>
       post("/auth/login", { email, password }),
+    loginByClerk: (token: string, signup: boolean) =>
+      post("/auth/clerk", { token, signup }),
+    /** Emails a one-time link and code to an address that has an account. */
+    emailLogin: (email: string) => post("/auth/link", { email }),
+    loginByEmail: (
+      email: string,
+      proof: { token: string } | { code: string },
+    ) => post("/auth/login", { email, ...proof }),
+    forgotPassword: (email: string) => post("/auth/forgot", { email }),
+    setPassword: (email: string, token: string, password: string) =>
+      post("/auth/password", { email, token, password }),
     logout: () => call("/auth/logout", { method: "POST" }),
     sessions: () => call<ActiveSession[]>("/auth/sessions"),
     revokeSession: (id: string) =>
@@ -276,6 +288,8 @@ export function createApiClient(
         method: "POST",
       }),
     logoutAll: () => call("/auth/logout-all", { method: "POST" }),
+    deleteAccount: (proof: { password: string } | { code: string }) =>
+      post("/auth/delete", proof),
     bookmarks: () => call<Bookmark[]>("/bookmarks"),
     bookmark: (url: string) => post<Bookmark>("/bookmarks", { url }),
     deleteBookmark: (id: string) =>

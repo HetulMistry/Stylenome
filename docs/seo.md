@@ -12,7 +12,7 @@ PUBLIC_STYLENOME_SITE_URL=https://stylenome.example bun run build
 
 Compose passes the same variable from `.env` to the web image. Rebuild after changing it.
 
-This opens the landing page and the guides to search engines. Login, signup, scan, dashboard and the 404 page keep `noindex`. Do not block them in `robots.txt`, because a crawler has to read a page to see that tag.
+This opens the landing page and the guides to search engines. Login, signup, password, scan, dashboard and the 404 page keep `noindex`. Do not block them in `robots.txt`, because a crawler has to read a page to see that tag.
 
 The landing page, guides, `robots.txt`, `sitemap.xml` and `404.html` are complete files in `apps/web/dist/client`. A static host can serve that folder without the API or the worker. Links to the scan page, the dashboard and accounts do not lead to working screens there. Keep the app itself private, as [the deployment guide](deployment/pipeline.md) describes.
 

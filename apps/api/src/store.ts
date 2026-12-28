@@ -22,7 +22,9 @@ export interface SessionFile {
 /** Where accounts and sessions are kept. Callers validate what they read. */
 export interface AccountStore {
   accounts(): Promise<unknown>;
-  addAccount(account: Account, all: Account[]): Promise<void>;
+  /** Adds the account, or replaces the one with the same id. */
+  saveAccount(account: Account, all: Account[]): Promise<void>;
+  deleteAccount(id: string, rest: Account[]): Promise<void>;
   sessions(): Promise<unknown>;
   saveSessions(data: SessionFile): Promise<void>;
 }
@@ -71,8 +73,15 @@ export class FileAccounts implements AccountStore {
     return accounts;
   }
 
-  addAccount(_account: Account, all: Account[]) {
+  saveAccount(_account: Account, all: Account[]) {
     return this.save(all);
+  }
+
+  async deleteAccount(_id: string, rest: Account[]) {
+    if (rest.length) return this.save(rest);
+    // An empty list reads as damage, and the older file would bring one back.
+    for (const name of ["accounts.json", "account.json"])
+      await rm(join(this.root, name), { force: true });
   }
 
   async sessions() {

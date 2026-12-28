@@ -9,7 +9,7 @@ const issuer = "stylenome-api";
 const audience = "stylenome-web";
 const lifetime = 7 * 86400;
 const cookieName = "stylenome_session";
-const digest = (token: string) =>
+export const digest = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 const schema = z.object({
   version: z.literal(1),
@@ -76,7 +76,8 @@ export class Sessions {
     return `${cookieName}=${value}; Path=/api; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${this.secure ? "; Secure" : ""}`;
   }
 
-  async issue(user: string) {
+  /** Keeps nine earlier sessions of the user, or none of them with `only`. */
+  async issue(user: string, only = false) {
     const issued = now();
     const expires = issued + lifetime;
     const token = await new SignJWT({})
@@ -90,7 +91,7 @@ export class Sessions {
       .sign(this.key);
     await this.update((active) => [
       ...active.filter((e) => e.user !== user),
-      ...active.filter((e) => e.user === user).slice(-9),
+      ...(only ? [] : active.filter((e) => e.user === user).slice(-9)),
       { hash: digest(token), user, expires },
     ]);
     return this.cookie(token, lifetime);

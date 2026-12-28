@@ -30,6 +30,7 @@ dna.brand = {
 let answer = "";
 let modelCalls = 0;
 let root: string;
+let accounts: LocalAccounts;
 let library: Library;
 let app: Awaited<ReturnType<typeof createApp>>;
 
@@ -45,10 +46,8 @@ const openLibrary = () =>
     onError: () => undefined,
   });
 
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "stylenome-library-"));
-  library = await openLibrary();
-  app = await createApp({
+const openApp = () =>
+  createApp({
     db: new MemoryStore(
       async () => {
         throw new Error("unused");
@@ -71,9 +70,15 @@ beforeAll(async () => {
       },
     },
     origin,
-    auth: { account: await LocalAccounts.open(root) },
+    auth: { account: accounts },
     library,
   });
+
+beforeAll(async () => {
+  root = await mkdtemp(join(tmpdir(), "stylenome-library-"));
+  library = await openLibrary();
+  accounts = await LocalAccounts.open(root);
+  app = await openApp();
 });
 afterAll(async () => {
   await app.close();
@@ -436,6 +441,59 @@ it("keeps each account's designs private until their owner shares them", async (
   expect((await call(new URL(renewed.link).pathname.slice(7))).statusCode).toBe(
     404,
   );
+});
+
+it("deletes an account with all it saved and nothing of anyone else", async () => {
+  // A fresh app, because one answers only 120 requests a minute.
+  await app.close();
+  app = await openApp();
+  const open = async (email: string) =>
+    (await accounts.register({
+      email,
+      name: email,
+      password: "test-password",
+    }))!.split(";")[0]!;
+  const leaving = await open("leaving@example.com");
+  const staying = await open("staying@example.com");
+  const scan = async (cookie: string) =>
+    (
+      await call("/library/scans", cookie, { url: "https://93.184.215.14/" })
+    ).json().id;
+  const [gone, kept] = [await scan(leaving), await scan(staying)];
+  await library.idle();
+  await call("/bookmarks", leaving, { url: "https://example.com/saved" });
+  const share = (await call(`/library/${gone}/share`, leaving, {})).json();
+  const shared = new URL(share.link).pathname.replace("/api/v1", "");
+  expect((await call(shared)).statusCode).toBe(200);
+
+  const proof = { password: "test-password" };
+  expect((await call("/auth/delete", "", proof)).statusCode).toBe(401);
+  expect(
+    (await call("/auth/delete", leaving, { password: "wrong-password" }))
+      .statusCode,
+  ).toBe(401);
+  expect(
+    (await call("/auth/delete", leaving, proof, "https://other.test"))
+      .statusCode,
+  ).toBe(403);
+  expect((await call(shared)).statusCode).toBe(200);
+
+  const { id: user } = await accounts.require(leaving);
+  expect(await library.bookmarks(user)).toHaveLength(1);
+  const deleted = await call("/auth/delete", leaving, proof);
+  expect(deleted.statusCode).toBe(200);
+  expect(deleted.headers["set-cookie"]).toContain("Max-Age=0");
+  expect((await call("/library", leaving)).statusCode).toBe(401);
+  expect((await call(shared)).statusCode).toBe(404);
+  expect(await readdir(join(root, "library"))).not.toContain(gone);
+  expect(await library.bookmarks(user)).toHaveLength(0);
+  expect((await call("/library", staying)).json()).toMatchObject([
+    { id: kept },
+  ]);
+  // The address is free again, and starts from nothing.
+  const again = await open("leaving@example.com");
+  for (const path of ["/library", "/bookmarks"])
+    expect((await call(path, again)).json()).toEqual([]);
 });
 
 it("keeps one account's single-page scans from another", async () => {

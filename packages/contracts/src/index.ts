@@ -61,8 +61,35 @@ export const accountInput = z.strictObject({
   email: z.email().max(254).toLowerCase(),
   password: z.string().min(8).max(200),
 });
+export const emailInput = accountInput.pick({ email: true });
+const linkToken = z.string().regex(/^[\w-]{43}$/);
+const loginCode = z.string().regex(/^\d{8}$/);
+/** A password, or one of the two proofs in a login email: its link or its code. */
+export const loginInput = z.union([
+  accountInput,
+  emailInput.extend({ token: linkToken }),
+  emailInput.extend({ code: loginCode }),
+]);
+/** A session token from Clerk. Only the sign-up page may create an account. */
+export const clerkInput = z.strictObject({
+  token: z.string().min(1).max(4096),
+  signup: z.boolean().default(false),
+});
+/** What confirms a deletion: the password again, or a code emailed for it. */
+export const deletionInput = z.union([
+  accountInput.pick({ password: true }),
+  z.strictObject({ code: loginCode }),
+]);
+/** Login keeps accepting the shorter passwords of earlier versions. */
+const newPassword = z.string().min(12).max(200);
 export const signupInput = accountInput.extend({
   name: z.string().trim().min(1).max(80),
+  /** Left out when the server emails a link, which logs in without one. */
+  password: newPassword.optional(),
+});
+export const passwordInput = accountInput.extend({
+  password: newPassword,
+  token: linkToken,
 });
 export const sessionParams = z.object({
   id: z.string().regex(/^[a-f0-9]{64}$/),
@@ -78,6 +105,12 @@ export interface SessionState {
   email: string | null;
   name: string | null;
   devLogin: { email: string; password: string } | null;
+  /** The server emails links for login, sign-up and forgotten passwords. */
+  mail?: boolean;
+  /** Clerk's public key, when Google and GitHub logins are on. */
+  clerk?: string;
+  /** The server takes no more accounts. */
+  full?: boolean;
 }
 
 export const bookmarkInput = z.strictObject({
