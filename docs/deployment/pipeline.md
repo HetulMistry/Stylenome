@@ -74,7 +74,7 @@ Follow the [VPS setup](vps-private.md) through Docker installation. Install Git 
 
 ```bash
 set -euo pipefail
-tag=v1.0.0-beta.1
+tag=v1.0.0-beta.2
 git fetch origin "refs/tags/$tag:refs/tags/$tag"
 git show --no-patch "$tag"
 release="$HOME/stylenome/releases/$tag"
