@@ -20,6 +20,8 @@ bun run db:migrate
 bun run dev:local
 ```
 
+After that, `bun run dev:local` starts the containers itself when either URL uses their ports on this computer.
+
 ## Import
 
 The first start copies existing accounts, bookmarks and designs from `STORAGE_ROOT`. The files stay unchanged and are not read again, so later changes exist only in the databases. Sessions are not copied: everyone logs in again. A damaged design is reported in the log and skipped. If a database fails during the import, nothing is recorded and the next start tries again.

@@ -7,6 +7,7 @@ import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
 import { openQueue } from "@stylenome/queue";
 import { createApp } from "./app.js";
+import { openClerk } from "./clerk.js";
 import { openCounts } from "./counts.js";
 import {
   DatabaseAccounts,
@@ -15,6 +16,7 @@ import {
   openRecords,
 } from "./database-store.js";
 import { Library } from "./library.js";
+import { openMail } from "./mail.js";
 import { openScans } from "./scans.js";
 import { publicTarget } from "./target.js";
 
@@ -49,6 +51,12 @@ const account = await LocalAccounts.open(new DatabaseAccounts(records), {
   singleOperator: true,
   fixtureOnly: !content,
   attempts: counts.attempts,
+  mail: openMail(config.RESEND_API_KEY, config.STYLENOME_WEB_ORIGIN, logger),
+  clerk: openClerk(
+    config.CLERK_PUBLISHABLE_KEY,
+    config.CLERK_SECRET_KEY,
+    config.STYLENOME_WEB_ORIGIN,
+  ),
 });
 const publicUrl =
   process.env.STYLENOME_PUBLIC_URL || config.STYLENOME_WEB_ORIGIN;

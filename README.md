@@ -70,7 +70,7 @@ bun run dev:local
 4. Open the finished design to inspect the evidence, download a brand kit or export a design file.
 
 > [!TIP]
-> Just want to inspect one page? Open [Scan a website](http://127.0.0.1:3000/scan) for colors, typography, a screenshot and JSON or CSS exports. For a fully offline example, run the [CLI fixture scan](#cli).
+> Just want to inspect one page? Sign in and open [Scan a website](http://127.0.0.1:3000/scan) for colors, typography, a screenshot and JSON or CSS exports. For a fully offline example, run the [CLI fixture scan](#cli).
 
 **Coming back?** Run `bun run dev:local` and [log in](http://127.0.0.1:3000/login). Stop `bun run dev` first. It uses the same ports and a separate operator account directory.
 
@@ -80,6 +80,8 @@ Local mode keeps transient projects and scan jobs in memory. Accounts, saved das
 <summary><strong>Development settings, account files and session security</strong></summary>
 
 Select the shield beside **Log out** in the dashboard to open **Active sessions**. Check the sign-in and expiry times, end another session, or choose **Log out everywhere**. This includes your current browser. To stop access through a shared design link, revoke that link separately. See the [session API](docs/api/foundation.md#accounts).
+
+Accounts work without email. To log in with a one-time link instead of a password, [connect Resend](docs/email.md). To add Google and GitHub buttons, [connect Clerk](docs/social-login.md). **Delete account** in the same dialog removes an account with everything it saved.
 
 The development server redirects `localhost:3000` to `127.0.0.1:3000` for cookie and origin checks.
 
@@ -424,7 +426,7 @@ The server stack has one operator account and requires a login for every scan. K
 docker compose up -d --build
 ```
 
-Migrations run before the API starts. PostgreSQL, MongoDB and artifacts use separate persistent volumes. Redis holds only short-lived counts. The web and API ports bind to loopback. See the [deployment guide](docs/deployment/local-compose.md) for Chromium sandbox requirements and [deployment and rollback](docs/deployment/pipeline.md) for the private VPS, Nginx gateway and Rust/Wasm build. To share one VPS between projects with HTTPS, see [Caddy](docs/deployment/caddy.md).
+Migrations run before the API starts. PostgreSQL, MongoDB and artifacts use separate persistent volumes. Redis holds only short-lived counts. The web and API ports bind to loopback. See the [deployment guide](docs/deployment/local-compose.md) for Chromium sandbox requirements and [deployment and rollback](docs/deployment/pipeline.md) for the private VPS, Nginx gateway and Rust/Wasm build. To share one VPS between projects with HTTPS, see [Caddy](docs/deployment/caddy.md). To reset a forgotten operator password, turn on [email](docs/email.md).
 
 ### Containers and images
 
@@ -463,7 +465,7 @@ bun run db:migrate
 bun run dev
 ```
 
-Development Compose publishes PostgreSQL on `127.0.0.1:55433`, MongoDB on `57017` and Redis on `56379`, all on loopback, to avoid conflicts with local installations. MongoDB is used only by local mode with [database storage](docs/adr/0016-databases.md). If you already have an .env file using the previous Compose port, change the port in DATABASE_URL from 5432 to 55433 and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
+Development Compose publishes PostgreSQL on `127.0.0.1:15433`, MongoDB on `17017` and Redis on `16379`, all on loopback, to avoid conflicts with local installations. MongoDB is used only by local mode with [database storage](docs/adr/0016-databases.md). These ports stay below 49152 because Windows reserves changing blocks of ports above it. If your .env file uses earlier Compose ports, copy the ports from .env.example and rerun the infrastructure and migration commands above. Setup preserves existing .env files.
 
 Without Compose, skip `bun run infra:up` and set `DATABASE_URL` in `.env` to your local database before migrating.
 

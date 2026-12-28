@@ -13,6 +13,11 @@ const environment = z.object({
     .optional(),
   /** Set when every request comes through the bundled Nginx gateway. */
   STYLENOME_TRUST_PROXY: z.enum(["", "0", "1"]).optional(),
+  /** Turns on email through Resend. Without it, nothing leaves the server. */
+  RESEND_API_KEY: z.string().optional(),
+  /** Both turn on Google and GitHub logins through Clerk. */
+  CLERK_PUBLISHABLE_KEY: z.string().optional(),
+  CLERK_SECRET_KEY: z.string().optional(),
   STORAGE_ROOT: z.string().min(1).default("./data"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).optional(),

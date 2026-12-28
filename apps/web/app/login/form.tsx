@@ -2,16 +2,37 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff, Shuffle } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "../../lib/api";
+import { repo } from "../../lib/site";
 import { explain, sessionKey, useSession } from "../account";
 import { Button } from "../ui/button";
+import { comeBack, leaveFor, providers, type Provider } from "./clerk";
 
-interface Credentials {
-  name: string;
+type Way = "link" | "password" | Provider;
+interface Fields {
+  name?: string;
   email: string;
-  password: string;
+  password?: string;
 }
+
+/** The way this browser logged in last. Storage can be blocked. */
+function lastWay() {
+  try {
+    return localStorage.getItem("stylenome.login");
+  } catch {
+    return null;
+  }
+}
+function remember(way: Way) {
+  try {
+    localStorage.setItem("stylenome.login", way);
+  } catch {
+    // Only a label depends on it.
+  }
+}
+const LastUsed = ({ way }: { way: Way }) =>
+  lastWay() === way && <span className="last-used">Last used</span>;
 
 const proofs = [
   [
@@ -79,136 +100,469 @@ function TypeProof() {
   );
 }
 
-export function AccountForm({ mode }: { mode: "login" | "signup" }) {
-  const client = useQueryClient();
-  const session = useSession();
-  const loggedIn = Boolean(session.data?.email);
-  const creating = mode === "signup";
-  const [visible, setVisible] = useState(false);
-  const submit = useMutation({
-    mutationFn: ({ name, email, password }: Credentials) =>
-      creating
-        ? api.register(name, email, password)
-        : api.login(email, password),
-    onSettled: () => client.invalidateQueries({ queryKey: sessionKey }),
-  });
+function ProviderMark({ provider }: { provider: Provider }) {
+  return provider === "google" ? (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+      <path
+        fill="#4285f4"
+        d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"
+      />
+      <path
+        fill="#34a853"
+        d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#fbbc05"
+        d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z"
+      />
+      <path
+        fill="#ea4335"
+        d="M12 4.8c1.8 0 3.3.6 4.6 1.8L20 3.2A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"
+      />
+    </svg>
+  ) : (
+    <svg
+      viewBox="0 0 16 16"
+      width="18"
+      height="18"
+      fill="currentColor"
+      aria-hidden
+    >
+      <path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z" />
+    </svg>
+  );
+}
 
-  useEffect(() => {
-    if (loggedIn)
-      window.location.replace(session.data?.onboarding ? "/welcome" : "/app");
-  }, [loggedIn]);
+export type AccountMode = "login" | "signup" | "forgot" | "password";
 
-  // A form that logged someone in stays, still busy, until the next page.
-  const waiting = submit.isPending || submit.isSuccess;
-  if (session.isPending || (loggedIn && !submit.isSuccess))
-    return <p role="status">Checking your session</p>;
+const copy = {
+  login: {
+    title: "Log in",
+    intro: "Pick up where you left off in your design library.",
+    action: "Log in",
+    busy: "Logging in…",
+  },
+  signup: {
+    title: "Create your account",
+    intro: "Start with a scan and build your design library.",
+    action: "Create account",
+    busy: "Creating account…",
+  },
+  forgot: {
+    title: "Reset your password",
+    intro: "We will email you a link to choose a new one.",
+    action: "Send link",
+    busy: "Sending link…",
+  },
+  password: {
+    title: "Choose a password",
+    intro: "Saving it logs you out everywhere else.",
+    action: "Save password",
+    busy: "Saving password…",
+  },
+};
+const policies = (
+  <>
+    <a href="/terms/" target="_blank" rel="noopener">
+      Terms and conditions
+    </a>{" "}
+    and{" "}
+    <a href="/privacy/" target="_blank" rel="noopener">
+      Privacy policy
+    </a>
+  </>
+);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (waiting) return;
-    const data = new FormData(event.currentTarget);
-    submit.mutate({
-      name: String(data.get("name") ?? ""),
-      email: String(data.get("email")),
-      password: String(data.get("password")),
-    });
-  }
+/** What an emailed link carries. Only the browser gets to see it. */
+const inLink = () => new URLSearchParams(location.hash.slice(1));
+const focus = (element: HTMLElement | null) => element?.focus();
 
-  const error = submit.error ?? session.error;
+function Screen({
+  title,
+  intro,
+  announce,
+  children,
+}: {
+  title: string;
+  intro: string;
+  /** This screen took the place of a form, and its focus with it. */
+  announce?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <div className="auth-layout">
       <div className="auth">
-        <h1>{creating ? "Create your account" : "Log in"}</h1>
-        <p className="auth-intro">
-          {creating
-            ? "Start with a scan and build your design library."
-            : "Pick up where you left off in your design library."}
-        </p>
-        <form onSubmit={onSubmit} className="scan-form login-form">
-          {creating && (
-            <>
-              <label htmlFor="name">Name</label>
-              <input
-                id="name"
-                name="name"
-                autoComplete="name"
-                maxLength={80}
-                required
-              />
-            </>
-          )}
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-          />
-          <label htmlFor="password">Password</label>
-          <div className="password-field">
-            <input
-              id="password"
-              name="password"
-              type={visible ? "text" : "password"}
-              autoComplete={creating ? "new-password" : "current-password"}
-              aria-describedby={creating ? "password-hint" : undefined}
-              minLength={8}
-              maxLength={200}
-              required
-            />
-            <button
-              type="button"
-              aria-label={visible ? "Hide password" : "Show password"}
-              onClick={() => setVisible(!visible)}
-            >
-              {visible ? <EyeOff /> : <Eye />}
-            </button>
-          </div>
-          {creating && (
-            <>
-              <p id="password-hint">At least 8 characters</p>
-              <div className="policy-acceptance">
-                <input
-                  id="accept-policies"
-                  type="checkbox"
-                  aria-labelledby="policy-label"
-                  required
-                />
-                <span id="policy-label">
-                  <label htmlFor="accept-policies">I accept the</label>{" "}
-                  <a href="/terms/" target="_blank" rel="noopener">
-                    Terms and conditions
-                  </a>{" "}
-                  and{" "}
-                  <a href="/privacy/" target="_blank" rel="noopener">
-                    Privacy policy
-                  </a>
-                </span>
-              </div>
-            </>
-          )}
-          <Button type="submit" disabled={waiting} aria-busy={waiting}>
-            {waiting
-              ? creating
-                ? "Creating account…"
-                : "Logging in…"
-              : creating
-                ? "Create account"
-                : "Log in"}
-          </Button>
-          <p role="alert" data-failed={Boolean(error)}>
-            {error && explain(error)}
-          </p>
-        </form>
-        <p className="auth-switch">
-          {creating ? "Already have an account? " : "New to Stylenome? "}
-          <a href={creating ? "/login" : "/signup"}>
-            {creating ? "Log in" : "Create an account"}
-          </a>
-        </p>
+        <h1 {...(announce ? { ref: focus, tabIndex: -1 } : {})}>{title}</h1>
+        <p className="auth-intro">{intro}</p>
+        {children}
       </div>
       <TypeProof />
     </div>
+  );
+}
+
+function Submit({
+  pending,
+  busy,
+  error,
+  children,
+}: {
+  pending: boolean;
+  busy: string;
+  error: Error | null;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <Button type="submit" disabled={pending} aria-busy={pending}>
+        {pending ? busy : children}
+      </Button>
+      <p role="alert" data-failed={Boolean(error)}>
+        {error && explain(error)}
+      </p>
+    </>
+  );
+}
+
+export function AccountForm({ mode }: { mode: AccountMode }) {
+  const client = useQueryClient();
+  const session = useSession();
+  const { email: user, mail, full, clerk } = session.data ?? {};
+  const { title, intro, action, busy } = copy[mode];
+  const creating = mode === "signup";
+  const [visible, setVisible] = useState(false);
+  const [byPassword, setByPassword] = useState(() => lastWay() === "password");
+  // With email on, only someone who asks for it logs in with a password.
+  const byLink =
+    Boolean(mail) && (creating || (mode === "login" && !byPassword));
+  const onSettled = () => client.invalidateQueries({ queryKey: sessionKey });
+
+  const submit = useMutation({
+    mutationFn: async ({ name = "", email, password = "" }: Fields) => {
+      if (mode === "forgot") await api.forgotPassword(email);
+      else if (mode === "password")
+        await api.setPassword(email, inLink().get("token") ?? "", password);
+      else if (creating)
+        await api.register(name, email, mail ? undefined : password);
+      else if (byLink) await api.emailLogin(email);
+      else await api.login(email, password);
+    },
+    onSuccess: () => {
+      if (mode === "password") window.location.replace("/app");
+      else if (mode === "login" && !byLink) remember("password");
+    },
+    onSettled,
+  });
+  const enter = useMutation({
+    mutationFn: ({
+      email,
+      proof,
+    }: {
+      email: string;
+      proof: Parameters<typeof api.loginByEmail>[1];
+    }) => api.loginByEmail(email, proof),
+    onSuccess: () => remember("link"),
+    onSettled,
+  });
+  const leave = useMutation({
+    mutationFn: ({ provider, key }: { provider: Provider; key: string }) =>
+      leaveFor(provider, key, creating ? "/signup" : "/login"),
+  });
+  const back = useMutation({
+    mutationFn: ({ key }: { provider: Provider; key: string }) =>
+      comeBack(key, creating),
+    onSuccess: (_, { provider }) => remember(provider),
+    // Without its query, a reload does not try the same answer again.
+    onError: () => history.replaceState(null, "", location.pathname),
+    onSettled,
+  });
+
+  const byMail = mode === "forgot" || mode === "password";
+  const elsewhere =
+    mode === "password"
+      ? session.data && !mail && "/login"
+      : user && mode !== "forgot"
+        ? session.data?.onboarding
+          ? "/welcome"
+          : "/app"
+        : creating && full && "/login";
+  // A form that logged someone in stays, still busy, until the next page.
+  const entered = Boolean(elsewhere) && (submit.isSuccess || enter.isSuccess);
+  useEffect(() => {
+    if (elsewhere) window.location.replace(elsewhere);
+  }, [elsewhere]);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const provider = (["google", "github"] as const).find((p) => query.has(p));
+    if (clerk && provider && !user) back.mutate({ provider, key: clerk });
+  }, [clerk]);
+  useEffect(() => {
+    // Pasting an emailed link into this tab changes no more than the fragment.
+    const reload = () => location.reload();
+    window.addEventListener("hashchange", reload);
+    return () => window.removeEventListener("hashchange", reload);
+  }, []);
+
+  if (session.isPending || (elsewhere && !entered))
+    return <p role="status">Checking your session</p>;
+  if (mode === "forgot" && session.data && !mail)
+    return (
+      <Screen
+        title={title}
+        intro="This server does not send email, so it cannot reset a password."
+      >
+        <p className="auth-intro">
+          Whoever runs it can{" "}
+          <a href={`${repo}/blob/main/docs/email.md`}>turn email on</a>.
+        </p>
+        <p className="auth-intro">
+          <a href="/login">Back to login</a>
+        </p>
+      </Screen>
+    );
+  if (back.isPending || back.isSuccess)
+    return (
+      <p role="status">
+        Finishing your login with {providers[back.variables.provider]}
+      </p>
+    );
+
+  // The server never gets past the lines above, so the link is readable here.
+  const link = inLink();
+  const token = link.get("token");
+  const address = link.get("email") ?? "";
+  if (mode === "password" && !token)
+    return (
+      <Screen
+        title="This link is incomplete"
+        intro="Open the link in your email again, or request a new one."
+      >
+        <p className="auth-intro">
+          <a href="/forgot">Request a new link</a>
+        </p>
+      </Screen>
+    );
+  if (mode === "login" && token)
+    return (
+      <Screen title="Log in" intro={`Continue as ${address}.`}>
+        {/* A click, because mail scanners open links and would use them up. */}
+        <form
+          className="scan-form login-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            enter.mutate({ email: address, proof: { token } });
+          }}
+        >
+          <Submit
+            pending={enter.isPending || entered}
+            busy="Logging in…"
+            error={enter.error}
+          >
+            Log in
+          </Submit>
+        </form>
+        <p className="auth-switch">
+          Not you, or an old link? <a href="/login">Start again</a>
+        </p>
+      </Screen>
+    );
+  if (submit.isSuccess && (byLink || mode === "forgot")) {
+    const { email } = submit.variables;
+    return (
+      <Screen
+        announce
+        title="Check your inbox"
+        intro={
+          creating
+            ? `We sent a link and a code to ${email}. Both work for an hour.`
+            : byLink
+              ? `If ${email} has an account, a login link and a code are on the way. Both work for an hour.`
+              : `If ${email} has an account, a link to choose a new password is on the way. It works for an hour.`
+        }
+      >
+        {byLink && (
+          <form
+            className="scan-form login-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const typed = new FormData(event.currentTarget).get("code");
+              const code = String(typed).replace(/\s/g, "");
+              enter.mutate({ email, proof: { code } });
+            }}
+          >
+            <label htmlFor="code">Or enter the code from the email</label>
+            <input
+              id="code"
+              name="code"
+              className="login-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="\s*\d{4}\s?\d{4}\s*"
+              title="The 8 digits from the email"
+              placeholder="1234 5678"
+              required
+            />
+            <Submit
+              pending={enter.isPending || entered}
+              busy="Logging in…"
+              error={enter.error}
+            >
+              Log in
+            </Submit>
+          </form>
+        )}
+        <p className="auth-switch">
+          Nothing there? Look in your spam folder, or{" "}
+          <a href={`/${mode}`}>send another</a>
+        </p>
+      </Screen>
+    );
+  }
+
+  const error = submit.error ?? leave.error ?? back.error ?? session.error;
+  const choosing = mode === "password" || (creating && !mail);
+  return (
+    <Screen
+      title={title}
+      intro={
+        creating && mail
+          ? "We will email you a link to confirm your address."
+          : intro
+      }
+    >
+      {clerk && !byMail && (
+        <div className="auth-providers">
+          {(["google", "github"] as const).map((provider) => (
+            <Button
+              key={provider}
+              variant="outline"
+              disabled={leave.isPending}
+              onClick={() => leave.mutate({ provider, key: clerk })}
+            >
+              <ProviderMark provider={provider} />
+              Continue with {providers[provider]}
+              <LastUsed way={provider} />
+            </Button>
+          ))}
+          {creating && (
+            <p className="policy-acceptance">
+              By continuing with Google or GitHub, you accept the {policies}
+            </p>
+          )}
+          <p className="auth-divider">or</p>
+        </div>
+      )}
+      <form
+        className="scan-form login-form"
+        onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          const fields = Object.fromEntries(new FormData(event.currentTarget));
+          if (!submit.isPending) submit.mutate(fields as unknown as Fields);
+        }}
+      >
+        {creating && (
+          <>
+            <label htmlFor="name">Name</label>
+            <input
+              id="name"
+              name="name"
+              autoComplete="name"
+              maxLength={80}
+              required
+            />
+          </>
+        )}
+        <label htmlFor="email">Email</label>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="username"
+          defaultValue={(mode === "password" ? address : user) ?? ""}
+          readOnly={mode === "password"}
+          required
+        />
+        {(choosing || (mode === "login" && !byLink)) && (
+          <>
+            <label htmlFor="password">Password</label>
+            <div className="password-field">
+              <input
+                id="password"
+                name="password"
+                type={visible ? "text" : "password"}
+                autoComplete={choosing ? "new-password" : "current-password"}
+                aria-describedby={choosing ? "password-hint" : undefined}
+                minLength={choosing ? 12 : 8}
+                maxLength={200}
+                required
+              />
+              <button
+                type="button"
+                aria-label={visible ? "Hide password" : "Show password"}
+                onClick={() => setVisible(!visible)}
+              >
+                {visible ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+            {choosing && <p id="password-hint">At least 12 characters</p>}
+          </>
+        )}
+        {creating && (
+          <div className="policy-acceptance">
+            <input
+              id="accept-policies"
+              type="checkbox"
+              aria-labelledby="policy-label"
+              required
+            />
+            <span id="policy-label">
+              <label htmlFor="accept-policies">I accept the</label> {policies}
+            </span>
+          </div>
+        )}
+        <Submit
+          pending={submit.isPending || entered}
+          busy={byLink ? "Sending link…" : busy}
+          error={error}
+        >
+          {mode === "login" && byLink ? "Email me a login link" : action}
+          {mode === "login" && <LastUsed way={byLink ? "link" : "password"} />}
+        </Submit>
+        {mode === "login" && (
+          <div className="auth-options">
+            <a href="/forgot">Forgot password?</a>
+            {mail && (
+              <button
+                type="button"
+                onClick={() => {
+                  submit.reset();
+                  setByPassword(!byPassword);
+                }}
+              >
+                {byPassword
+                  ? "Email me a login link instead"
+                  : "Use a password instead"}
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+      {mode === "password" ? (
+        <p className="auth-switch">
+          Link not working? <a href="/forgot">Request a new one</a>
+        </p>
+      ) : mode === "login" ? (
+        !full && (
+          <p className="auth-switch">
+            New to Stylenome? <a href="/signup">Create an account</a>
+          </p>
+        )
+      ) : (
+        <p className="auth-switch">
+          {creating ? "Already have an account? " : "Remembered it? "}
+          <a href="/login">Log in</a>
+        </p>
+      )}
+    </Screen>
   );
 }

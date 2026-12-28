@@ -37,7 +37,7 @@ for (const [path, email, budgetKb] of [
   ["/", null, 110],
   ["/login", null, 108],
   ["/welcome", "fixture@example.test", 107],
-  ["/scan", null, 109],
+  ["/scan", "fixture@example.test", 109],
   ["/dashboard", "fixture@example.test", 115],
 ] as const)
   test(`first load of ${path} stays within its script budget`, async ({

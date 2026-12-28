@@ -26,6 +26,10 @@ export class DatabaseAccounts implements AccountStore {
     return this.records.saveAccount(account);
   }
 
+  deleteAccount(id: string) {
+    return this.records.deleteAccount(id);
+  }
+
   async sessions() {
     return { version: 1, ...(await this.records.sessions()) };
   }

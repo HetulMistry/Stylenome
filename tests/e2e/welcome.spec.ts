@@ -129,6 +129,23 @@ test("logging in offers the introduction only while it is unfinished", async ({
   await expect(page).toHaveURL("/app");
 });
 
+test("an emailed link leads a new account to the introduction", async ({
+  page,
+}) => {
+  let ready = false;
+  await serve(page, { mail: true }, (path) => {
+    if (path === "/auth/login") ready = true;
+    return path === "/auth/session" && !ready
+      ? { json: { ...visitor, mail: true } }
+      : undefined;
+  });
+  await page.goto(
+    `/login#${new URLSearchParams({ email, token: "t".repeat(43) })}`,
+  );
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL("/welcome");
+});
+
 test("Back, Forward and a reload keep the step and what was typed", async ({
   page,
 }) => {

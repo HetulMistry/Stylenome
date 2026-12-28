@@ -21,7 +21,7 @@ import {
   type FormEvent,
 } from "react";
 import { api, siteAddress } from "../../lib/api";
-import { explain } from "../account";
+import { explain, useRequiredSession } from "../account";
 import { Button, buttonVariants } from "../ui/button";
 import { lazyPart } from "../ui/lazy";
 import { Select } from "../ui/select";
@@ -34,7 +34,6 @@ import { indexInks } from "./inks";
 import { totals } from "./insights";
 import { Pairs } from "./pairs";
 import { useSelection } from "./mashup-selection";
-import { useRequiredSession } from "./session";
 import {
   date,
   DeleteButton,

@@ -110,7 +110,13 @@ test("offers manual copying when clipboard access is denied", async ({
     Object.defineProperty(navigator, "clipboard", { value: undefined });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Copy value" }).click();
+  const copy = page.getByRole("button", { name: "Copy value" });
+  await copy.scrollIntoViewIfNeeded();
+  // A click before hydration is lost.
+  await expect(
+    page.locator("astro-island").filter({ has: copy }),
+  ).not.toHaveAttribute("ssr");
+  await copy.click();
   await expect(page.getByRole("status")).toContainText("Select the value");
   await expect(
     page.locator("#sample").getByText(/button \{ background-color: #294dc4/),

@@ -106,6 +106,58 @@ it("resets only the offline installation after restoring old sessions", async ()
   expect(await other.accounts.find(otherCookie)).toBeDefined();
 });
 
+it("replaces a password and ends its sessions in the database", async () => {
+  const db = new Database(needed("DATABASE_URL"));
+  closing.push(() => db.close());
+  const records = await openRecords(
+    db,
+    `password-${randomUUID()}`,
+    { accounts: join(root, "password") },
+    () => {},
+  );
+  const links: string[] = [];
+  const open = () =>
+    LocalAccounts.open(new DatabaseAccounts(records), {
+      mail: async (_to, _name, path) => void links.push(path),
+    });
+  const accounts = await open();
+  const follow = (password: string) => {
+    const link = new URLSearchParams(links.at(-1)!.split("#")[1]);
+    return accounts.setPassword({
+      email: link.get("email")!,
+      token: link.get("token")!,
+      password,
+    });
+  };
+  await accounts.register({ email: login.email, name: "Owner" });
+  const cookie = await follow(login.password);
+  const owner = await accounts.find(cookie);
+  accounts.emailLink("password-reset", login.email);
+  const password = "another long password";
+  await follow(password);
+
+  const reopened = await open();
+  expect(await reopened.find(cookie)).toBeUndefined();
+  await expect(reopened.login(login)).rejects.toMatchObject({
+    code: "INVALID_LOGIN",
+  });
+  const fresh = await reopened.login({ ...login, password });
+  expect(await reopened.find(fresh)).toMatchObject({
+    id: owner!.id,
+    email: login.email,
+    name: "Owner",
+  });
+
+  const saved = { id: randomUUID(), url: "https://example.com/" };
+  await records.saveBookmarks(owner!.id, [
+    { ...saved, createdAt: new Date().toISOString() },
+  ]);
+  await reopened.remove(fresh, { password }, async () => {});
+  expect(await records.accounts()).toHaveLength(0);
+  expect((await records.sessions()).sessions).toHaveLength(0);
+  expect(await records.bookmarks(owner!.id)).toHaveLength(0);
+});
+
 it("offers the introduction to new accounts in the database only once", async () => {
   const files = join(root, "onboarding");
   // One earlier account without the field, imported from a file.

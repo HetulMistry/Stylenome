@@ -20,6 +20,8 @@ test("direct links serve the correct screen before hydration", async ({
     ],
     ["/login", "Log in - Stylenome"],
     ["/signup", "Sign up - Stylenome"],
+    ["/forgot", "Reset your password - Stylenome"],
+    ["/password", "Choose a password - Stylenome"],
     ["/welcome", "Get started - Stylenome"],
     ["/scan?id=fixture", "Scan a website - Stylenome"],
     ["/app", "Dashboard - Stylenome"],
@@ -54,6 +56,8 @@ test("only public content can opt into indexing", async ({ request }) => {
   const privatePaths = [
     "/login",
     "/signup",
+    "/forgot",
+    "/password",
     "/welcome",
     "/scan",
     "/app",

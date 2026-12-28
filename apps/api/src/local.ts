@@ -5,6 +5,7 @@ import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
 import { LocalStorage } from "@stylenome/storage";
 import { createApp } from "./app.js";
+import { openClerk } from "./clerk.js";
 import { LocalAccounts } from "./auth.js";
 import { openCounts } from "./counts.js";
 import {
@@ -14,6 +15,7 @@ import {
   openRecords,
 } from "./database-store.js";
 import { Library } from "./library.js";
+import { openMail } from "./mail.js";
 import { MemoryStore } from "./memory.js";
 import { openScans } from "./scans.js";
 import { publicTarget } from "./target.js";
@@ -68,6 +70,12 @@ const account = await LocalAccounts.open(
   {
     secure: new URL(publicUrl).protocol === "https:",
     attempts: counts.attempts,
+    mail: openMail(config.RESEND_API_KEY, config.STYLENOME_WEB_ORIGIN, logger),
+    clerk: openClerk(
+      config.CLERK_PUBLISHABLE_KEY,
+      config.CLERK_SECRET_KEY,
+      config.STYLENOME_WEB_ORIGIN,
+    ),
   },
 );
 // A known test login for development. Never seeded in production.

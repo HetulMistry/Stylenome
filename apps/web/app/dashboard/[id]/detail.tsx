@@ -12,9 +12,8 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { api } from "../../../lib/api";
-import { explain } from "../../account";
+import { explain, useRequiredSession } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
-import { useRequiredSession } from "../session";
 import { ColorSwatch } from "../color-swatch";
 import { DesignFace } from "../design-face";
 import { date, DeleteButton, Helix, running, useRescan } from "../shared";

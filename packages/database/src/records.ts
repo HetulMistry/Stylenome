@@ -74,11 +74,23 @@ export class Records {
   }
 
   async saveAccount(account: AccountRow) {
-    const { onboarding = false } = account;
+    const { salt, hash, onboarding = false } = account;
     await this.orm
       .insert(accounts)
       .values({ ...account, installation: this.installation })
-      .onConflictDoUpdate({ target: accounts.id, set: { onboarding } });
+      .onConflictDoUpdate({
+        target: accounts.id,
+        set: { salt, hash, onboarding },
+      });
+  }
+
+  /** Its sessions, bookmarks and design records go with it. */
+  async deleteAccount(id: string) {
+    await this.orm
+      .delete(accounts)
+      .where(
+        and(eq(accounts.id, id), eq(accounts.installation, this.installation)),
+      );
   }
 
   private users() {

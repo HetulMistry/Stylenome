@@ -1,3 +1,4 @@
+import { randomUUID, scryptSync } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import * as storage from "@stylenome/storage";
 import { tmpdir } from "node:os";
@@ -6,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
 import { devLogin, LocalAccounts } from "../../apps/api/src/auth.js";
 import { MemoryStore } from "../../apps/api/src/memory.js";
+import { Sessions } from "../../apps/api/src/sessions.js";
 import type { ActiveSession } from "@stylenome/contracts";
 
 const origin = "http://127.0.0.1:3000";
@@ -163,6 +165,55 @@ it("signs up separate accounts, then logs in and out", async () => {
   expect((await get("/auth/session", cookie)).json().email).toBeNull();
 });
 
+it("accepts the hashes of earlier versions and spends more work on new ones", async () => {
+  const salt = "0123456789abcdef0123456789abcdef";
+  const earlier = { email: "earlier@example.com", password: "8-chars!" };
+  await writeFile(
+    join(root, "accounts.json"),
+    JSON.stringify([
+      {
+        id: randomUUID(),
+        name: "Earlier",
+        email: earlier.email,
+        salt,
+        hash: scryptSync(earlier.password, salt, 64).toString("hex"),
+      },
+    ]),
+  );
+  await app.close();
+  app = await open();
+  expect((await post("login", earlier)).statusCode).toBe(200);
+  await post("register", credentials);
+  const [old, added] = JSON.parse(
+    await readFile(join(root, "accounts.json"), "utf8"),
+  );
+  expect(old.salt).toBe(salt);
+  expect(added.hash).toBe(
+    scryptSync(credentials.password, added.salt, 64, { p: 5 }).toString("hex"),
+  );
+});
+
+it("forgets the last account for good, also when an earlier version left it", async () => {
+  const salt = "0123456789abcdef0123456789abcdef";
+  const only = { email: "only@example.com", password: "test-password" };
+  const hash = scryptSync(only.password, salt, 64).toString("hex");
+  await writeFile(
+    join(root, "account.json"),
+    JSON.stringify({ email: only.email, salt, hash }),
+  );
+  await app.close();
+  app = await open(false, true);
+  const cookie = cookieOf(await post("login", only));
+  const proof = { password: only.password };
+  expect((await post("delete", proof, { origin, cookie })).statusCode).toBe(
+    200,
+  );
+  await app.close();
+  app = await open(false, true);
+  expect((await post("login", only)).statusCode).toBe(401);
+  expect((await post("register", credentials)).statusCode).toBe(201);
+});
+
 it("offers the introduction to a new account until it is finished or skipped", async () => {
   const offered = async (cookie: string) =>
     (await get("/auth/session", cookie)).json().onboarding;
@@ -201,6 +252,51 @@ it("offers the introduction to a new account until it is finished or skipped", a
   app = await open();
   expect(await offered(owner)).toBeUndefined();
   expect(await offered(other)).toBeUndefined();
+});
+
+it("does not offer the introduction again after a password reset", async () => {
+  await post("onboarded", undefined, {
+    cookie: cookieOf(await post("register", credentials)),
+    origin,
+  });
+  await app.close();
+  const paths: string[] = [];
+  app = await createApp({
+    db: new MemoryStore(
+      async () => undefined as never,
+      () => undefined,
+    ),
+    enqueue: async () => null,
+    origin,
+    auth: {
+      account: await LocalAccounts.open(root, {
+        mail: async (_to, _kind, path) => void paths.push(path),
+      }),
+    },
+  });
+  await post("forgot", { email: credentials.email });
+  const link = new URLSearchParams(paths[0]!.split("#")[1]);
+  const changed = await post("password", {
+    ...Object.fromEntries(link),
+    password: "a much newer password",
+  });
+  expect(
+    (await get("/auth/session", cookieOf(changed))).json(),
+  ).not.toHaveProperty("onboarding");
+});
+
+it("accepts a login that overlaps with finishing the introduction", async () => {
+  const account = await LocalAccounts.open(root);
+  const cookie = await account.register(credentials);
+  const issue = Sessions.prototype.issue;
+  vi.spyOn(Sessions.prototype, "issue").mockImplementationOnce(async function (
+    this: Sessions,
+    user,
+  ) {
+    await account.finishOnboarding(cookie);
+    return issue.call(this, user);
+  });
+  await expect(account.login(login)).resolves.toContain("stylenome_session=");
 });
 
 it("rejects wrong credentials, foreign origins and anonymous listings", async () => {

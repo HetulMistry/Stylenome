@@ -548,6 +548,63 @@ h1 {
   margin-bottom: 0;
 }
 
+.auth-providers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.auth-providers + .login-form {
+  margin-top: 0;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 12px;
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.last-used {
+  padding-inline: 6px;
+  border: 1px solid;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.auth-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 20px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.auth-options > * {
+  padding-block: 8px;
+}
+
+.login-form .login-code {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+
 .login-form .password-field input {
   margin: 0;
   padding-right: 48px;
@@ -1487,6 +1544,7 @@ footer .wordmark svg {
 }
 
 .auth h1 {
+  outline: none;
   font-size: clamp(30px, 3vw, 38px);
   letter-spacing: -0.045em;
 }
@@ -1528,7 +1586,8 @@ footer .wordmark svg {
   color: var(--color-muted);
 }
 
-.auth-switch a {
+:is(.auth-switch, .auth-intro) a,
+.auth-options > * {
   color: var(--color-accent);
   font-weight: 500;
 }
@@ -2627,7 +2686,8 @@ button.danger {
   max-width: 320px;
 }
 
-.auth-switch a:hover {
+:is(.auth-switch, .auth-intro) a:hover,
+.auth-options > :hover {
   text-decoration: underline;
   text-underline-offset: 4px;
   color: var(--color-accent);
@@ -3860,6 +3920,21 @@ input[type="range"] {
 }
 .session-dialog button:disabled {
   opacity: 0.6;
+}
+.session-dialog .delete-account {
+  margin-top: 8px;
+  padding-block: 8px;
+  color: var(--color-danger);
+}
+.session-dialog .delete-account:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.session-dialog .login-form {
+  margin: 16px 0 0;
+}
+.session-dialog .login-form label {
+  margin-top: 16px;
 }
 
 .dashboard-sidebar .theme-panel {
