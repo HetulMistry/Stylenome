@@ -29,7 +29,7 @@ export type DatabasePort = Pick<
   Database,
   "ready" | "addProject" | "getProject" | "createScan" | "getScan"
 > & {
-  listProjects(page: PageQuery): PromiseLike<Project[]>;
+  listProjects(page: PageQuery, userId?: string): PromiseLike<Project[]>;
   listScans(projectId: string, page: PageQuery): PromiseLike<ScanRecord[]>;
 };
 type Project = Awaited<ReturnType<Database["addProject"]>>;
@@ -135,16 +135,20 @@ export async function createApp({
     }),
   );
 
-  // Local mode keeps projects in memory, so their owners live just as long. A
-  // project created without a login has none, and its random id opens it.
-  const accounts =
-    auth && !auth.account.singleOperator ? auth.account : undefined;
-  const owners = new Map<string, string>();
+  const describe = ({ id, name, url, createdAt }: Project) => ({
+    id,
+    name,
+    url,
+    createdAt,
+  });
+  /** Another account's project looks the same as a missing one. */
   const requireProject = async (id: string, request: FastifyRequest) => {
-    const owner = owners.get(id);
-    if (owner && (await accounts?.find(request.headers.cookie))?.id !== owner)
-      return undefined;
-    return db.getProject(id);
+    const project = await db.getProject(id);
+    // In local mode a project created without a login has no owner, and its
+    // random id opens it.
+    if (!project?.userId || !auth) return project;
+    const user = await auth.account.find(request.headers.cookie);
+    return user?.id === project.userId ? project : undefined;
   };
   const readScan = async (id: string, request: FastifyRequest) => {
     const scan = await db.getScan(id);
@@ -217,14 +221,14 @@ export async function createApp({
       const { name, url } = projectInput.parse(request.body);
       // Never silently turn a revoked account's request into an ownerless project.
       const owner = tokenFrom(request.headers.cookie)
-        ? await accounts?.require(request.headers.cookie)
+        ? await auth?.account.require(request.headers.cookie)
         : undefined;
       const project = await db.addProject({
         name,
         url: await resolveTarget(url),
+        userId: owner?.id ?? null,
       });
-      if (owner) owners.set(project.id, owner.id);
-      return reply.code(201).send(project);
+      return reply.code(201).send(describe(project));
     },
   );
   app.get(
@@ -232,16 +236,8 @@ export async function createApp({
     { schema: { summary: "List projects" } },
     async (request) => {
       const page = pageQuery.parse(request.query);
-      if (!accounts) return db.listProjects(page);
-      const user = await accounts.require(request.headers.cookie);
-      const own = [...owners].filter(([, owner]) => owner === user.id);
-      const projects = await Promise.all(
-        own
-          .reverse()
-          .slice(page.offset, page.offset + page.limit)
-          .map(([id]) => db.getProject(id)),
-      );
-      return projects.filter((project) => project !== undefined);
+      const user = await auth?.account.require(request.headers.cookie);
+      return (await db.listProjects(page, user?.id)).map(describe);
     },
   );
   app.get(
@@ -259,7 +255,7 @@ export async function createApp({
       );
       if (!project)
         throw new DomainError("NOT_FOUND", "Project not found.", 404);
-      return project;
+      return describe(project);
     },
   );
   app.post(
@@ -291,7 +287,7 @@ export async function createApp({
       },
     },
     async (request) => {
-      await accounts?.require(request.headers.cookie);
+      await auth?.account.require(request.headers.cookie);
       const id = projectId.parse(request.params).projectId;
       if (!(await requireProject(id, request)))
         throw new DomainError("NOT_FOUND", "Project not found.", 404);

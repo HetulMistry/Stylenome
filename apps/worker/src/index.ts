@@ -68,12 +68,18 @@ try {
         await job.fail(
           error instanceof DomainError
             ? error.message
-            : "The scan failed. Review worker logs for details.",
+            : "The scan failed. Try again in a few minutes.",
         );
         return;
       }
       signal.throwIfAborted();
-      await job.finish(outcome.system.snapshot, outcome.artifacts);
+      try {
+        await job.finish(outcome.system.snapshot, outcome.artifacts);
+      } catch (error) {
+        // Its account may be gone. Nothing would list these files, so none may stay.
+        for (const { key } of outcome.artifacts) await storage.delete(key);
+        throw error;
+      }
       logger.info({ scanId: id }, "Scan completed");
     });
   };
@@ -84,6 +90,13 @@ try {
       await job.fail("The scan stopped on every attempt.");
     });
   await queue.work(config.WORKER_CONCURRENCY, execute, abandon);
+  // Only the worker may write to the volume, so it erases for the API.
+  const erase = () =>
+    db
+      .eraseFiles((key) => storage.delete(key))
+      .catch((err: unknown) => logger.error({ err }, "Files not erased"));
+  void erase();
+  setInterval(() => void erase(), 5 * 60_000).unref();
   if (config.WORKER_HEALTH_PORT && !closing) {
     health.listen(config.WORKER_HEALTH_PORT, "127.0.0.1");
     await once(health, "listening");

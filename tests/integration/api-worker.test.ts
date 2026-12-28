@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,6 +7,11 @@ import { join, resolve } from "node:path";
 import { once } from "node:events";
 import { expect, it } from "vitest";
 import { createApp } from "../../apps/api/src/app.js";
+import { LocalAccounts } from "../../apps/api/src/auth.js";
+import {
+  DatabaseAccounts,
+  openRecords,
+} from "../../apps/api/src/database-store.js";
 import { fixtureUrl } from "@stylenome/contracts";
 import { Database } from "@stylenome/database";
 import { openQueue } from "@stylenome/queue";
@@ -137,3 +143,75 @@ it("closes a scan whose worker stopped on every attempt", async () => {
     await db.close();
   }
 }, 100_000);
+
+it("lists page scans by account and erases them with it", async () => {
+  const url = process.env.DATABASE_URL;
+  if (!url)
+    throw new Error("Set DATABASE_URL to a migrated integration database.");
+  const db = new Database(url);
+  const empty = await mkdtemp(join(tmpdir(), "stylenome-accounts-"));
+  try {
+    const records = await openRecords(
+      db,
+      `pages-${randomUUID()}`,
+      { accounts: empty },
+      () => {},
+    );
+    const accounts = await LocalAccounts.open(new DatabaseAccounts(records));
+    const password = "a long password";
+    const join = async (name: string) => {
+      const email = `${name}@example.com`;
+      const cookie = await accounts.register({ name, email, password });
+      const { id: userId } = await accounts.require(cookie);
+      const project = await db.addProject({ name, url: fixtureUrl, userId });
+      const scan = await db.createScan(project.id, async () => "queued");
+      await db.processScan(scan.id, async ({ stage, finish }) => {
+        for (const step of ["rendering", "extracting", "analyzing"] as const)
+          await stage(step);
+        await finish(
+          {
+            id: randomUUID(),
+            sourceUrl: fixtureUrl,
+            capturedAt: new Date().toISOString(),
+            metadata: {},
+            observations: [],
+          } as never,
+          [
+            {
+              key: `${scan.id}.json`,
+              contentType: "application/json",
+              bytes: 1,
+              sha256: "0",
+            },
+          ],
+        );
+      });
+      return { cookie, userId, project: project.id, scan: scan.id };
+    };
+    const ada = await join("ada");
+    const bob = await join("bob");
+    const page = { limit: 10, offset: 0 };
+    expect(await db.listProjects(page, ada.userId)).toMatchObject([
+      { id: ada.project },
+    ]);
+
+    await accounts.remove(ada.cookie, { password }, async () => {});
+    expect(await db.getProject(ada.project)).toBeUndefined();
+    expect(await db.getScan(ada.scan)).toBeUndefined();
+    // A file that cannot be erased yet stays listed for the next round.
+    await expect(
+      db.eraseFiles(async () => {
+        throw new Error("busy");
+      }),
+    ).rejects.toThrow("busy");
+    const erased: string[] = [];
+    await db.eraseFiles(async (key) => void erased.push(key));
+    expect(erased).toEqual([`${ada.scan}.json`]);
+    await db.eraseFiles(async (key) => void erased.push(key));
+    expect(erased).toHaveLength(1);
+    expect((await db.getScan(bob.scan))?.artifacts).toHaveLength(1);
+  } finally {
+    await db.close();
+    await rm(empty, { recursive: true, force: true });
+  }
+});

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PageQuery } from "@stylenome/contracts";
 import type { scanPage } from "@stylenome/core";
 import { DomainError } from "@stylenome/errors";
 import type { DatabasePort } from "./app.js";
@@ -26,14 +27,17 @@ export class MemoryStore implements DatabasePort {
 
   async ready() {}
 
-  async addProject(data: { name: string; url: string }) {
+  async addProject(data: Omit<Project, "id" | "createdAt">) {
     const project = { id: randomUUID(), createdAt: new Date(), ...data };
     this.projects.set(project.id, project);
     return project;
   }
 
-  async listProjects({ limit, offset }: { limit: number; offset: number }) {
-    return [...this.projects.values()].reverse().slice(offset, offset + limit);
+  async listProjects({ limit, offset }: PageQuery, userId?: string) {
+    return [...this.projects.values()]
+      .filter((project) => !userId || project.userId === userId)
+      .reverse()
+      .slice(offset, offset + limit);
   }
 
   async getProject(id: string) {
@@ -58,10 +62,7 @@ export class MemoryStore implements DatabasePort {
     return { ...scan };
   }
 
-  async listScans(
-    projectId: string,
-    { limit, offset }: { limit: number; offset: number },
-  ) {
+  async listScans(projectId: string, { limit, offset }: PageQuery) {
     return [...this.scans.values()]
       .filter((scan) => scan.projectId === projectId)
       .reverse()
@@ -97,7 +98,7 @@ export class MemoryStore implements DatabasePort {
         failure:
           error instanceof DomainError
             ? error.message
-            : "The scan failed. The API log has the details.",
+            : "The scan failed. Try again in a few minutes.",
       });
     }
   }

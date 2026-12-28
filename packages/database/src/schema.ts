@@ -12,6 +12,7 @@ import {
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { scanStatuses } from "@stylenome/contracts";
 import type { Observation, Snapshot } from "@stylenome/design-schema";
 
@@ -19,19 +20,26 @@ export const scanStatus = pgEnum("scan_status", scanStatuses);
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
 
-export const projects = pgTable("projects", {
-  id: uuid().defaultRandom().primaryKey(),
-  name: text().notNull(),
-  url: text().notNull(),
-  createdAt: createdAt(),
-});
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    name: text().notNull(),
+    url: text().notNull(),
+    userId: uuid("user_id").references((): AnyPgColumn => accounts.id, {
+      onDelete: "cascade",
+    }),
+    createdAt: createdAt(),
+  },
+  (table) => [index("projects_user_idx").on(table.userId)],
+);
 export const scans = pgTable(
   "scans",
   {
     id: uuid().defaultRandom().primaryKey(),
     projectId: uuid("project_id")
       .notNull()
-      .references(() => projects.id),
+      .references(() => projects.id, { onDelete: "cascade" }),
     status: scanStatus().notNull(),
     failure: text(),
     createdAt: createdAt(),
@@ -49,7 +57,7 @@ export const scanEvents = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     scanId: uuid("scan_id")
       .notNull()
-      .references(() => scans.id),
+      .references(() => scans.id, { onDelete: "cascade" }),
     status: scanStatus().notNull(),
     createdAt: createdAt(),
   },
@@ -60,7 +68,7 @@ export const pages = pgTable("pages", {
   scanId: uuid("scan_id")
     .notNull()
     .unique()
-    .references(() => scans.id),
+    .references(() => scans.id, { onDelete: "cascade" }),
   url: text().notNull(),
   metadata: jsonb().$type<Snapshot["metadata"]>().notNull(),
   capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
@@ -71,7 +79,7 @@ export const observations = pgTable(
     id: uuid().defaultRandom().primaryKey(),
     pageId: uuid("page_id")
       .notNull()
-      .references(() => pages.id),
+      .references(() => pages.id, { onDelete: "cascade" }),
     evidence: jsonb().$type<Observation>().notNull(),
   },
   (table) => [index("observations_page_idx").on(table.pageId)],
@@ -80,9 +88,10 @@ export const artifacts = pgTable(
   "artifacts",
   {
     id: uuid().defaultRandom().primaryKey(),
-    scanId: uuid("scan_id")
-      .notNull()
-      .references(() => scans.id),
+    /** Null once its account is deleted, until the worker erases the file. */
+    scanId: uuid("scan_id").references(() => scans.id, {
+      onDelete: "set null",
+    }),
     key: text().notNull().unique(),
     contentType: text("content_type").notNull(),
     bytes: integer().notNull(),

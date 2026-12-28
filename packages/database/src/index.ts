@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { PoolClient } from "pg";
@@ -82,16 +82,18 @@ export class Database {
     });
   }
 
-  async addProject(data: { name: string; url: string }) {
+  async addProject(data: { name: string; url: string; userId: string | null }) {
     const [project] = await this.orm.insert(projects).values(data).returning();
     if (!project) throw new Error("Missing inserted project.");
     return project;
   }
 
-  listProjects({ limit, offset }: PageQuery) {
+  /** Those of one account, or all of them. */
+  listProjects({ limit, offset }: PageQuery, userId?: string) {
     return this.orm
       .select()
       .from(projects)
+      .where(userId ? eq(projects.userId, userId) : undefined)
       .orderBy(desc(projects.createdAt), desc(projects.id))
       .limit(limit)
       .offset(offset);
@@ -150,6 +152,18 @@ export class Database {
         .from(artifacts)
         .where(eq(artifacts.scanId, id)),
     };
+  }
+
+  /** Goes through the files of deleted accounts. `erase` removes one. */
+  async eraseFiles(erase: (key: string) => Promise<void>) {
+    const files = await this.orm
+      .select({ id: artifacts.id, key: artifacts.key })
+      .from(artifacts)
+      .where(isNull(artifacts.scanId));
+    for (const { id, key } of files) {
+      await erase(key);
+      await this.orm.delete(artifacts).where(eq(artifacts.id, id));
+    }
   }
 
   async processScan(
