@@ -108,9 +108,8 @@ const host = hosted && Astro.site?.host;
       {
         host ? (
           <Fragment>
-            For access, corrections or questions about your data, reach the
-            maintainer through <a href={repo + "/issues/new/choose"}>GitHub</a>.
-            Issues are public, so leave personal details out.
+            For access, corrections or questions about your data, write to{" "}
+            <a href={`mailto:contact@${host}`}>contact@{host}</a>.
           </Fragment>
         ) : (
           "For access, corrections or questions about server logs and backups, contact the person who runs your installation. If you host it yourself, you manage those records."
