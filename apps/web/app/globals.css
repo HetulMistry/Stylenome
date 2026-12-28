@@ -87,6 +87,7 @@ footer {
 .masthead {
   position: relative;
   justify-content: space-between;
+  gap: 12px;
 }
 
 .wordmark {
@@ -169,6 +170,7 @@ h1 {
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 32px;
 }
@@ -511,10 +513,6 @@ h1 {
   color: var(--color-muted);
   font-weight: 400;
   font-size: 13px;
-}
-
-.masthead:has(.account) {
-  gap: 12px;
 }
 
 .masthead .github {
