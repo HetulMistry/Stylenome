@@ -163,6 +163,46 @@ it("signs up separate accounts, then logs in and out", async () => {
   expect((await get("/auth/session", cookie)).json().email).toBeNull();
 });
 
+it("offers the introduction to a new account until it is finished or skipped", async () => {
+  const offered = async (cookie: string) =>
+    (await get("/auth/session", cookie)).json().onboarding;
+  const finish = (cookie: string, from = origin) =>
+    post("onboarded", undefined, { cookie, origin: from });
+  const accounts = join(root, "accounts.json");
+  const owner = cookieOf(await post("register", credentials));
+  const other = cookieOf(
+    await post("register", { ...credentials, email: "other@example.com" }),
+  );
+  expect(await offered("")).toBeUndefined();
+  expect(await offered(owner)).toBe(true);
+
+  expect((await finish("")).statusCode).toBe(401);
+  expect((await finish(owner, "https://other.test")).statusCode).toBe(403);
+  expect(await offered(owner)).toBe(true);
+  // A failed write must not end it either.
+  vi.spyOn(storage, "writeFileAtomic").mockRejectedValueOnce(
+    new Error("Unavailable"),
+  );
+  expect((await finish(owner)).statusCode).toBe(500);
+  expect(await offered(owner)).toBe(true);
+  for (let i = 0; i < 2; i++)
+    expect((await finish(owner)).statusCode).toBe(200);
+  expect(await offered(owner)).toBeUndefined();
+  expect(await offered(other)).toBe(true);
+
+  // Accounts of earlier versions have no such field and never see it.
+  await app.close();
+  const stored = JSON.parse(await readFile(accounts, "utf8")) as {
+    email: string;
+    onboarding?: boolean;
+  }[];
+  delete stored.find(({ email }) => email === "other@example.com")!.onboarding;
+  await writeFile(accounts, JSON.stringify(stored));
+  app = await open();
+  expect(await offered(owner)).toBeUndefined();
+  expect(await offered(other)).toBeUndefined();
+});
+
 it("rejects wrong credentials, foreign origins and anonymous listings", async () => {
   expect((await post("login", login)).statusCode).toBe(401);
   await post("register", credentials);

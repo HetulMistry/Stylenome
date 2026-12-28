@@ -77,6 +77,7 @@ export class LocalAccounts {
     const user = await this.find(cookie);
     return {
       ...(this.fixtureOnly ? { fixtureOnly: true } : {}),
+      ...(user?.onboarding ? { onboarding: true } : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
       devLogin: this.seeded ? devLogin : null,
@@ -133,12 +134,25 @@ export class LocalAccounts {
     return this.sessions.revokeFor((await this.require(cookie)).id, cookie, id);
   }
 
+  /** The introduction is offered once. Finishing and skipping both end it. */
+  async finishOnboarding(cookie: string | undefined) {
+    const { id } = await this.require(cookie);
+    await this.change(async () => {
+      const known = this.accounts.find((account) => account.id === id);
+      if (!known?.onboarding) return;
+      const account = { ...known, onboarding: false };
+      const next = this.accounts.map((a) => (a === known ? account : a));
+      await this.store.saveAccount(account, next);
+      this.accounts = next;
+    });
+  }
+
   private async add({ email, password, name }: z.infer<typeof signupInput>) {
     const salt = randomBytes(16).toString("hex");
     const hash = (await derive(password, salt, 64)).toString("hex");
-    const account = { id: randomUUID(), email, name, salt, hash };
-    // Serialize admission and persistence. Readers see only committed accounts.
-    const pending = this.writing.then(async () => {
+    const id = randomUUID();
+    const account = { id, email, name, salt, hash, onboarding: true };
+    await this.change(async () => {
       if (this.accounts.some((item) => item.email === email))
         throw new DomainError(
           "ACCOUNT_EXISTS",
@@ -152,12 +166,17 @@ export class LocalAccounts {
           409,
         );
       const next = [...this.accounts, account];
-      await this.store.addAccount(account, next);
+      await this.store.saveAccount(account, next);
       this.accounts = next;
     });
-    this.writing = pending.catch(() => {});
-    await pending;
     return account;
+  }
+
+  /** Serializes admission and persistence. Readers see committed accounts. */
+  private change(work: () => Promise<void>) {
+    const pending = this.writing.then(work);
+    this.writing = pending.catch(() => {});
+    return pending;
   }
 
   async find(cookie: string | undefined) {
@@ -229,6 +248,14 @@ export function authRoutes(
         reply
           .header("set-cookie", await account.logout(request.headers.cookie))
           .send({ ok: true }),
+    );
+    app.post(
+      "/auth/onboarded",
+      { schema: { summary: "Finish or skip the introduction" } },
+      async (request) => {
+        await account.finishOnboarding(request.headers.cookie);
+        return { ok: true };
+      },
     );
     app.get(
       "/auth/sessions",

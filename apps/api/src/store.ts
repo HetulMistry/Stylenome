@@ -11,6 +11,8 @@ export const accountSchema = z.object({
   name: z.string(),
   salt: z.string().min(1),
   hash: z.string().regex(/^[a-f0-9]{128}$/),
+  /** Set until a new account finishes or skips the introduction. */
+  onboarding: z.boolean().optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 export interface SessionFile {
@@ -22,7 +24,8 @@ export interface SessionFile {
 /** Where accounts and sessions are kept. Callers validate what they read. */
 export interface AccountStore {
   accounts(): Promise<unknown>;
-  addAccount(account: Account, all: Account[]): Promise<void>;
+  /** Adds the account, or replaces the one with the same id. */
+  saveAccount(account: Account, all: Account[]): Promise<void>;
   sessions(): Promise<unknown>;
   saveSessions(data: SessionFile): Promise<void>;
 }
@@ -71,7 +74,7 @@ export class FileAccounts implements AccountStore {
     return accounts;
   }
 
-  addAccount(_account: Account, all: Account[]) {
+  saveAccount(_account: Account, all: Account[]) {
     return this.save(all);
   }
 

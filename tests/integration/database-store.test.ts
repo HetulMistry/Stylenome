@@ -106,6 +106,39 @@ it("resets only the offline installation after restoring old sessions", async ()
   expect(await other.accounts.find(otherCookie)).toBeDefined();
 });
 
+it("offers the introduction to new accounts in the database only once", async () => {
+  const files = join(root, "onboarding");
+  // One earlier account without the field, imported from a file.
+  const imported = await LocalAccounts.open(files);
+  await imported.register({ ...login, name: "Earlier" });
+  const path = join(files, "accounts.json");
+  const [{ onboarding, ...earlier }] = JSON.parse(await readFile(path, "utf8"));
+  expect(onboarding).toBe(true);
+  await writeFile(path, JSON.stringify([earlier]));
+
+  const db = new Database(needed("DATABASE_URL"));
+  closing.push(() => db.close());
+  const records = await openRecords(
+    db,
+    `onboarding-${randomUUID()}`,
+    { accounts: files },
+    () => {},
+  );
+  const open = () => LocalAccounts.open(new DatabaseAccounts(records));
+  const accounts = await open();
+  const old = await accounts.login(login);
+  const cookie = await accounts.register({
+    ...login,
+    email: "new@example.com",
+    name: "New",
+  });
+  expect(await accounts.state(old)).not.toHaveProperty("onboarding");
+  expect(await accounts.state(cookie)).toHaveProperty("onboarding", true);
+  expect(await (await open()).state(cookie)).toHaveProperty("onboarding", true);
+  await accounts.finishOnboarding(cookie);
+  expect(await (await open()).state(cookie)).not.toHaveProperty("onboarding");
+});
+
 it("imports files once, then keeps everything in the databases", async () => {
   const installation = `test-${randomUUID()}`;
   const library = join(root, "library");
