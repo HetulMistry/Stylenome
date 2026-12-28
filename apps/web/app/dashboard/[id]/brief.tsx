@@ -6,7 +6,7 @@ import { PenLine, RefreshCw } from "lucide-react";
 import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { api } from "../../../lib/api";
-import { explain } from "../../account";
+import { explain, useSession } from "../../account";
 import { Button } from "../../ui/button";
 import { date, Helix } from "../shared";
 
@@ -60,6 +60,7 @@ export function DesignBrief({ id, brief }: { id: string; brief: Brief }) {
     mutationFn: () => api.writeBrief(id),
     onSettled: () => client.invalidateQueries({ queryKey: ["library", id] }),
   });
+  const shared = Boolean(useSession().data?.maxPages);
   const writing = brief.status === "writing" || write.isPending;
   const written = brief.sections.length > 0;
 
@@ -75,10 +76,9 @@ export function DesignBrief({ id, brief }: { id: string; brief: Brief }) {
       )}
       {!brief.available && brief.status === "none" && (
         <p>
-          Set STYLENOME_AI_PROVIDER in .env, for example to openrouter with a
-          free model, and restart the API. A model then writes the philosophy,
-          information architecture, layout and experience of each scanned
-          platform in depth
+          {shared
+            ? "No AI model is connected here, so this design has its measurements without a written brief"
+            : "Set STYLENOME_AI_PROVIDER in .env, for example to openrouter with a free model, and restart the API. A model then writes the philosophy, information architecture, layout and experience of each scanned platform in depth"}
         </p>
       )}
       {brief.status === "none" && brief.available && (

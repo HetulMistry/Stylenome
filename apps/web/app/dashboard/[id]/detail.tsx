@@ -16,7 +16,14 @@ import { explain, useRequiredSession } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
 import { ColorSwatch } from "../color-swatch";
 import { DesignFace } from "../design-face";
-import { date, DeleteButton, Helix, running, useRescan } from "../shared";
+import {
+  date,
+  DeleteButton,
+  Helix,
+  plural,
+  running,
+  useRescan,
+} from "../shared";
 import { Report } from "./report";
 
 function Indexing({
@@ -44,7 +51,7 @@ function Indexing({
         {heading}
       </h2>
       <p>
-        You can close this tab. Keep Stylenome running and return through{" "}
+        You can close this tab and come back through{" "}
         <a className="text-link" href="/dashboard?tab=history">
           Scan history
         </a>
@@ -69,7 +76,9 @@ function Indexing({
           ? "Connection interrupted. Retrying for updates…"
           : (progress?.step ??
             (item.status === "queued"
-              ? "Your scan will start when the current job finishes."
+              ? item.ahead
+                ? `${plural(item.ahead, "scan")} will start before yours.`
+                : "Your scan starts next."
               : "Opening the website…"))}
       </p>
       {Boolean(progress?.recent?.length) && (

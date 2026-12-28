@@ -141,9 +141,12 @@ export function DeleteButton({
   );
 }
 
-export function statusText({ status, progress, failure }: LibraryItem) {
+export function statusText({ status, progress, failure, ahead }: LibraryItem) {
   if (status === "failed") return failure ?? "Failed";
-  if (status === "queued") return "Waiting to start";
+  if (status === "queued")
+    return ahead
+      ? `Waiting behind ${plural(ahead, "scan")}`
+      : "Waiting to start";
   if (status === "completed") return failure ?? "Ready";
   if (!progress) return "Starting";
   return progress.scanned

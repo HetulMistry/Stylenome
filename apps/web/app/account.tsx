@@ -34,7 +34,9 @@ export function explain(error: Error) {
     return error.message;
   }
   if (error instanceof TypeError)
-    return "The Stylenome service is not running. Start it with bun run dev:local.";
+    return location.hostname === "127.0.0.1"
+      ? "The Stylenome service is not running. Start it with bun run dev:local."
+      : "Stylenome cannot be reached. Check your connection and try again.";
   return "Something in the request failed. Try again.";
 }
 

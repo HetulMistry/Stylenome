@@ -21,7 +21,7 @@ import {
   type FormEvent,
 } from "react";
 import { api, siteAddress } from "../../lib/api";
-import { explain, useRequiredSession } from "../account";
+import { explain, useRequiredSession, useSession } from "../account";
 import { Button, buttonVariants } from "../ui/button";
 import { lazyPart } from "../ui/lazy";
 import { Select } from "../ui/select";
@@ -221,8 +221,13 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
   const address = useRef<HTMLInputElement>(null);
   const [opened, setOpened] = useState(false);
   const [url, setUrl] = useState("");
-  const [pages, setPages] = useState(maxSitePages);
-  const [fullText, setFullText] = useState(true);
+  const most = useSession().data?.maxPages ?? maxSitePages;
+  const all = most >= maxSitePages;
+  const [chosen, setPages] = useState<number>();
+  const [text, setFullText] = useState<boolean>();
+  // Smaller to start with where others wait in the same line.
+  const pages = chosen ?? (all ? maxSitePages : 12);
+  const fullText = text ?? all;
   const [motion, setMotion] = useState(true);
   const client = useQueryClient();
   const scan = useMutation({
@@ -300,15 +305,17 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
               label="Pages to read"
               value={pages}
               onChange={setPages}
-              options={[maxSitePages, 1, 6, 12, 20, 30].map((count) => ({
-                value: count,
-                label:
-                  count === maxSitePages
-                    ? "All pages"
-                    : count === 1
-                      ? "1 page"
-                      : `Up to ${count} pages`,
-              }))}
+              options={[maxSitePages, 1, 6, 12, 20, 30]
+                .filter((count) => count <= most)
+                .map((count) => ({
+                  value: count,
+                  label:
+                    count === maxSitePages
+                      ? "All pages"
+                      : count === 1
+                        ? "1 page"
+                        : `Up to ${count} pages`,
+                }))}
             />
           </div>
           <label className="check">
