@@ -174,6 +174,10 @@ test("a logged-in owner can change the password from the sessions dialog", async
     path === "/auth/sessions" ? { json: [current] } : undefined,
   );
   await page.goto("/app");
+  // A click before hydration is lost.
+  await expect(
+    page.locator("astro-island:has(.session-trigger)"),
+  ).not.toHaveAttribute("ssr");
   await page.getByRole("button", { name: "Active sessions" }).click();
   await page.getByRole("link", { name: "Change password" }).click();
   await expect(page).toHaveURL(/\/forgot\/?$/);
