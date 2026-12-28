@@ -348,14 +348,22 @@ export class Library {
         options.onError(error, id);
       }
     }
-    library.clock = setInterval(
-      () => void library.runDue().catch((error) => options.onError(error, "")),
-      60_000,
-    ).unref();
     return library;
   }
 
   private clock: ReturnType<typeof setInterval> | undefined;
+  private countScan?: (userId: string) => Promise<void>;
+
+  startSchedules(countScan: (userId: string) => Promise<void>) {
+    this.stopSchedules();
+    this.countScan = countScan;
+    this.clock = setInterval(
+      () =>
+        void this.runDue().catch((error) => this.options.onError(error, "")),
+      60_000,
+    ).unref();
+  }
+
   /** No repeated scan starts after this. Those that run are not stopped. */
   stopSchedules() {
     clearInterval(this.clock);
@@ -406,6 +414,9 @@ export class Library {
       const missed = Math.floor((now - Date.parse(schedule.nextAt)) / step);
       const nextAt = Date.parse(schedule.nextAt) + (missed + 1) * step;
       try {
+        this.requireTurn(item.userId);
+        await this.countScan?.(item.userId);
+        if (item.schedule !== schedule || !this.entries.has(item.id)) continue;
         await this.rescan(item.userId, item.id, true);
         // Saved with the scan's own next save. Until then it is still due.
         if (item.schedule === schedule)
@@ -417,7 +428,9 @@ export class Library {
         // The account or the server is busy, so try again later.
         if (
           error instanceof DomainError &&
-          ["SCAN_LIMIT", "SERVER_BUSY"].includes(error.code)
+          ["SCAN_LIMIT", "SERVER_BUSY", "SERVER_FULL", "DAILY_LIMIT"].includes(
+            error.code,
+          )
         )
           continue;
         this.options.onError(error, item.id);

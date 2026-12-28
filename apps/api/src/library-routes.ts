@@ -111,6 +111,7 @@ export function libraryRoutes(
     }) => (await account.require(request.headers.cookie)).id;
 
     const countScan = daily(app, account, "website scans", 10);
+    library.startSchedules(countScan);
     const countAi = daily(app, account, "AI requests", 20);
 
     app.addHook("onRequest", sameOrigin(origin));

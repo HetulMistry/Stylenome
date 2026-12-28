@@ -39,10 +39,10 @@ export function daily(
   const count = app.createRateLimit({
     max,
     timeWindow: "1 day",
-    keyGenerator: async ({ headers }: FastifyRequest) =>
-      `${name}:${(await account.require(headers.cookie)).id}`,
+    keyGenerator: async ({ headers, id }: FastifyRequest) =>
+      `${name}:${headers ? (await account.require(headers.cookie)).id : id}`,
   });
-  return async (request: FastifyRequest) => {
+  return async (source: FastifyRequest | string) => {
     const { limits } = account;
     if (!limits) return;
     const { bavail, bsize } = await statfs(limits.disk);
@@ -53,7 +53,12 @@ export function daily(
         "Stylenome is out of space right now. Try again later.",
         503,
       );
-    const use = await count(request);
+    // Scheduled work has no HTTP request. The limiter reads the key and route group.
+    const use = await count(
+      typeof source === "string"
+        ? ({ id: source, routeOptions: {} } as FastifyRequest)
+        : source,
+    );
     if (use.isAllowed || !use.isExceeded) return;
     const hours = Math.ceil(use.ttlInSeconds / 3600);
     throw new DomainError(
