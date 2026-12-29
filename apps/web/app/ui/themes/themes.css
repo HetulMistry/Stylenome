@@ -199,6 +199,26 @@
     width: 32px;
   }
 }
+@media (pointer: coarse) {
+  .masthead .theme-palette {
+    width: 40px;
+  }
+  .theme-chip {
+    min-height: 44px;
+  }
+  .theme-panel summary {
+    padding-block: 12px;
+  }
+  .theme-dot {
+    width: 28px;
+    height: 28px;
+  }
+  /* Smaller text makes iOS zoom the page when the field gets focus. */
+  .theme-panel input:not([type="color"], [type="range"]),
+  .theme-panel textarea {
+    font-size: 16px;
+  }
+}
 /* The extra button leaves no room for the label beside the centered links. */
 @media (min-width: 761px) and (max-width: 1100px) {
   .masthead .github {

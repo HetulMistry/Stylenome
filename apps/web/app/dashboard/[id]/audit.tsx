@@ -8,9 +8,18 @@ type AuditData = NonNullable<LibraryDetail["audit"]>;
 type LayoutData = NonNullable<LibraryDetail["layout"]>;
 type Row = { key: string; name: React.ReactNode; cells: React.ReactNode[] };
 
-function Table({ head, rows }: { head: string[]; rows: Row[] }) {
+function Table({
+  head,
+  rows,
+  measures,
+}: {
+  head: string[];
+  rows: Row[];
+  /** Short values, which stay side by side on a phone. */
+  measures?: boolean;
+}) {
   return (
-    <table>
+    <table data-measures={measures || undefined}>
       <thead>
         <tr>
           {head.map((label) => (
@@ -56,6 +65,7 @@ export function Audit({ audit }: { audit: AuditData }) {
         too.
       </p>
       <Table
+        measures
         head={["Page", "Text below AA", "Focus shown", "Images without alt"]}
         rows={(all ? pages : pages.slice(0, few)).map((page) => ({
           key: page.path,
@@ -160,6 +170,7 @@ export function Relationships({ layout }: { layout: LayoutData }) {
       </p>
       {pairs.length > 0 && (
         <Table
+          measures
           head={["Blocks", "Space between", "How often"]}
           rows={pairs.map((pair) => ({
             key: `${pair.from} ${pair.to}`,
@@ -176,6 +187,7 @@ export function Relationships({ layout }: { layout: LayoutData }) {
       )}
       {grids.length > 0 && (
         <Table
+          measures
           head={["Grid", "Gap", "Seen"]}
           rows={grids.map((grid, i) => ({
             key: String(i),
