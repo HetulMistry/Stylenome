@@ -23,6 +23,7 @@ import {
 import { api, siteAddress } from "../../lib/api";
 import { explain, useRequiredSession, useSession } from "../account";
 import { Button, buttonVariants } from "../ui/button";
+import { Failure } from "../ui/failure";
 import { lazyPart } from "../ui/lazy";
 import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
@@ -103,7 +104,16 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   // Bookmarks only use the library to show what is scanned already.
   const error =
     session.error ?? (tab === "bookmarks" ? undefined : library.error);
-  if (error && !library.data) return <p role="alert">{explain(error)}</p>;
+  if (error && !library.data)
+    return (
+      <Failure title="Your designs did not load" text={explain(error)}>
+        <Button
+          onClick={() => void (session.error ? session : library).refetch()}
+        >
+          Try again
+        </Button>
+      </Failure>
+    );
   if (!email || (tab !== "bookmarks" && !library.data)) return loadingDesigns;
 
   const items = library.data ?? [];
