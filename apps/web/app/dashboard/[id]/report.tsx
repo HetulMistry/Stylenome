@@ -1,5 +1,5 @@
 import type { LibraryDetail } from "@stylenome/api-client";
-import { Download, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "../../ui/button";
 import { ColorSwatch } from "../color-swatch";
@@ -10,18 +10,18 @@ import { plural, Stats } from "../shared";
 import { Audit, Relationships } from "./audit";
 import { DesignBrief } from "./brief";
 import { Comparison } from "./compare";
-import { ComponentComparison, DesignExports } from "./exports";
+import { ComponentComparison, DesignExports, FileList } from "./exports";
 import { Schedule } from "./schedule";
 import { Sharing } from "./sharing";
 import { Themes } from "./themes";
 
 const files = [
-  "DESIGN.md",
-  "CLAUDE.md",
-  "AGENTS.md",
-  "GUIDELINES.md",
-  "DEVELOPER.md",
-];
+  ["DESIGN.md", "The full design, for any AI tool"],
+  ["CLAUDE.md", "The same design, for Claude Code"],
+  ["AGENTS.md", "The same design, for other coding agents"],
+  ["GUIDELINES.md", "The rules, for designers"],
+  ["DEVELOPER.md", "How to apply them, for developers"],
+] as const;
 
 /** Follows the reader: the link of the section on screen is marked. */
 function Sections({ links }: { links: (readonly [string, string])[] }) {
@@ -230,16 +230,13 @@ function Motion({
                 Open replay in new tab
               </a>
             )}
-            {files.map(({ name, url }) => (
-              <a
-                key={name}
-                href={`${url}?download`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <Download /> {name}
-              </a>
-            ))}
           </div>
+          <FileList
+            files={files.map(({ name, url }) => ({
+              name,
+              href: `${url}?download`,
+            }))}
+          />
           {open && (
             <iframe
               key={open.name}
@@ -476,7 +473,7 @@ function PagePatterns({ item }: { item: LibraryDetail }) {
       </ul>
       {pages.length > fewPages && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           aria-expanded={all}
           onClick={() => setAll(!all)}
@@ -578,25 +575,24 @@ export function Report({ item }: { item: LibraryDetail }) {
       <div className="report-pair">
         <section className="block use" aria-labelledby="use-title">
           <h2 id="use-title">Use this design</h2>
-          <div className="row">
-            {files.map((file) => (
-              <a
-                key={file}
-                href={`${link.replace(/DESIGN\.md$/, file)}?download`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <Download /> {file}
-              </a>
-            ))}
-            {item.content && (
-              <a
-                href={`${item.content}?download`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <Download /> All website text
-              </a>
-            )}
-          </div>
+          <FileList
+            files={[
+              ...files.map(([name, note]) => ({
+                name,
+                note,
+                href: `${link.replace(/DESIGN\.md$/, name)}?download`,
+              })),
+              ...(item.content
+                ? [
+                    {
+                      name: "All website text",
+                      note: "The words on every page read",
+                      href: `${item.content}?download`,
+                    },
+                  ]
+                : []),
+            ]}
+          />
           <Sharing item={item} />
         </section>
         <DesignExports item={item} />
