@@ -202,6 +202,21 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** A gateway answers for an API that is away, and not always in JSON. */
+async function failure(response: Response) {
+  const body = (await response.json().catch(() => null)) as ApiError | null;
+  return new ApiRequestError(
+    body?.message
+      ? body
+      : {
+          code: "UNAVAILABLE",
+          message: "Stylenome is not answering. Try again in a moment.",
+          requestId: "",
+        },
+    response.status,
+  );
+}
+
 export type DesignDownload =
   | "brand-kit.zip"
   | "figma-tokens.zip"
@@ -224,8 +239,7 @@ export function createApiClient(
       headers: { ...headers, ...(init?.headers as Record<string, string>) },
       credentials: "include",
     });
-    if (!response.ok)
-      throw new ApiRequestError(await response.json(), response.status);
+    if (!response.ok) throw await failure(response);
     return response.json();
   }
   /** Owner files come as API paths, so point them at this API. */
