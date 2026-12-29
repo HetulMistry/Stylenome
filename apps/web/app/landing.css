@@ -287,7 +287,8 @@
 
 .doc-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* The labels in the second column never wrap. */
+  grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr);
   gap: 24px;
 }
 
