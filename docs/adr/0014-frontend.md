@@ -23,6 +23,8 @@ Use these selectively. A single well-chosen response is enough. Avoid moving eve
 
 ### Controls
 
+Give each action the weight of its job. The main action of a section is filled (`default`). A real alternative, such as Rescan or Copy, is `outline`. Cancel, close, undo, reset, show more and other minor actions are `ghost`, which has no edge or shadow. Files to download are rows in a `FileList`, not a set of buttons.
+
 Controls are cut from the same stock as the swatches, in `apps/web/app/ui/controls.css`. A `Button`, a link styled as one and a closed dropdown are chips with a lit top and a 2px edge, and a press pushes them into the page. A toggle stays down while it is on, and so does a button whose panel is open or whose action is running. Text fields and unchecked boxes are wells. Actions without an outline, such as the icons in a history row, shrink and dim instead, and links only dim.
 
 The light and shade are white and black at low strength and the edge is mixed from the theme's own colors, so custom palettes need no extra tokens. Presses go down in 50ms, so a quick tap still shows, and come back up in 200ms. An invisible area covers the edge and the travel, because a control that moves away from the pointer loses the click. With reduced motion the shading changes and nothing moves.
