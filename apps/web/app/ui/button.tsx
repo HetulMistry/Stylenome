@@ -3,14 +3,13 @@ import type { ComponentProps } from "react";
 
 // Local shadcn/ui button variants, shared with native links and download actions.
 export const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border font-medium whitespace-nowrap transition-colors",
+  "raised inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border font-medium whitespace-nowrap",
   {
     variants: {
       variant: {
         default:
           "border-foreground bg-foreground text-background hover:bg-foreground/85",
-        outline:
-          "border-border bg-surface text-foreground shadow-xs hover:bg-subtle",
+        outline: "border-border bg-surface text-foreground hover:bg-subtle",
       },
       size: {
         default: "h-12 px-5 text-[15px]",
