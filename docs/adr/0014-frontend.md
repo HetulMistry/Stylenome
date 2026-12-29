@@ -58,6 +58,8 @@ Home is a dashboard. Its totals, suggestions, activity and charts are derived in
 
 A design report opens inside the dashboard shell but stays a document of its own, so the sidebar links load normally. Its cover holds the picture, palette and actions, and a sticky bar marks the section being read. Spacing, corners, shadows and breakpoints are drawn from the measured values. Component samples use the measured styles of each variant, and choosing a state applies the rule found for it. Those styles come from another website, so `apps/web/app/dashboard/[id]/sample-style.ts` admits only visual properties and refuses any value that could load an address.
 
+[One file](../../apps/web/app/50x.html) is the page for every server error. Caddy shows it while Nginx is away, Nginx while the web app is, and the web app itself when a page breaks. It loads nothing else, copies the color tokens and theme script, and tries again by itself. Its wheel is the 404 page's, out of ink, and refills one swatch at a time until the next try. A test compares the copies. Inside the app, `apps/web/app/ui/failure.tsx` takes the place of a screen that did not load, is not there or broke.
+
 ## Pinned review tools
 
 The tool bundles are stored under `apps/web/.agents/skills`. Codex sessions started in `apps/web` discover them there. Root sessions can read the instructions linked above directly. The project-specific rules in `AGENTS.md` take precedence over the upstream workflows.
