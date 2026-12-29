@@ -135,7 +135,7 @@ export function ThemePanel() {
         <header>
           <b>Themes</b>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             popoverTarget={panelId}
             popoverTargetAction="hide"
@@ -241,7 +241,7 @@ export function ThemePanel() {
             <Copy /> Copy JSON
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             disabled={!custom}
             onClick={() => applyTheme(null)}

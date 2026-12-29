@@ -3536,6 +3536,23 @@ input[type="range"] {
   padding-block: 16px;
 }
 
+.brief-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.block .brief-heading h2 {
+  margin-bottom: 0;
+}
+
+.brief-heading button {
+  margin-inline-end: -12px;
+}
+
 .brief summary {
   cursor: pointer;
   font-weight: 500;

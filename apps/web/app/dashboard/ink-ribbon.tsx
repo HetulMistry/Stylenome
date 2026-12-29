@@ -115,7 +115,7 @@ export function InkRibbon({
           </p>
         )}
         {picked && (
-          <Button size="sm" variant="outline" onClick={() => pick()}>
+          <Button size="sm" variant="ghost" onClick={() => pick()}>
             Show all
           </Button>
         )}
