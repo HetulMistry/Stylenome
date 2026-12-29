@@ -66,10 +66,7 @@ export class LocalAccounts {
   private readonly links = new Map<
     string,
     {
-      hash: string;
-      code: string;
-      tries: number;
-      name: string;
+      proof?: { hash: string; code: string; tries: number; name: string };
       until: number;
       sent: number;
     }
@@ -185,24 +182,32 @@ export class LocalAccounts {
 
   /** Sends in the background, so the answer is the same for every address. */
   emailLink(kind: "login" | "password-reset", email: string) {
+    if (!this.mail || email === devLogin.email) return;
     const account = this.accounts.find((item) => item.email === email);
-    if (this.mail && account && email !== devLogin.email)
-      // The sender logs its own failures.
-      this.sendLink(this.mail, kind, email, account.name).catch(() => {});
+    if (!account && (kind !== "login" || this.singleOperator || this.full))
+      return;
+    // Only the inbox owner learns whether to register. Mail logs its own failures.
+    this.sendLink(
+      this.mail,
+      account ? kind : "register",
+      email,
+      account?.name ?? "",
+    ).catch(() => {});
   }
 
   /** Uses up the email sent to an address, by its link or its code. */
   private redeem(email: string, proof: { token: string } | { code: string }) {
     const link = this.links.get(email);
-    if (link && link.until > Date.now()) {
+    if (link?.proof && link.until > Date.now()) {
       const right =
         "token" in proof
-          ? link.hash === digest(proof.token)
-          : ++link.tries <= maxTries && link.code === digest(proof.code);
+          ? link.proof.hash === digest(proof.token)
+          : ++link.proof.tries <= maxTries &&
+            link.proof.code === digest(proof.code);
       if (right) {
         // Before anything waits, so that parallel requests cannot share it.
         this.links.delete(email);
-        return link;
+        return link.proof;
       }
     }
     throw "token" in proof
@@ -353,31 +358,39 @@ export class LocalAccounts {
 
   private async sendLink(
     mail: SendMail,
-    kind: "login" | "sign-up" | "password-reset",
+    kind: "login" | "register" | "sign-up" | "password-reset",
     email: string,
     name: string,
   ) {
     const now = Date.now();
     for (const [key, { until }] of this.links)
       if (until <= now) this.links.delete(key);
-    const sent = this.links.get(email)?.sent ?? 0;
+    const previous = this.links.get(email);
+    // One reminder per hour, and never displace a pending sign-up.
+    if (kind === "register" && previous) return;
+    const sent = previous?.sent ?? 0;
     if (sent >= maxLinks)
       throw new DomainError(
         "TOO_MANY_LINKS",
         "This address already got three links. Use the newest one, or try again in an hour.",
         429,
       );
-    const token = randomBytes(32).toString("base64url");
+    const token =
+      kind === "register" ? undefined : randomBytes(32).toString("base64url");
     // For whoever reads the email on another device than the one logging in.
     const code =
-      kind === "password-reset"
+      kind === "password-reset" || !token
         ? undefined
         : String(randomInt(10 ** 8)).padStart(8, "0");
     const link = {
-      hash: digest(token),
-      code: code ? digest(code) : "",
-      tries: 0,
-      name,
+      ...(token && {
+        proof: {
+          hash: digest(token),
+          code: code ? digest(code) : "",
+          tries: 0,
+          name,
+        },
+      }),
       until: now + linkLifetime,
       sent: sent + 1,
     };
@@ -387,11 +400,16 @@ export class LocalAccounts {
       await mail(
         email,
         kind,
-        `/${kind === "password-reset" ? "password" : "login"}#${new URLSearchParams({ email, token })}`,
+        token
+          ? `/${kind === "password-reset" ? "password" : "login"}#${new URLSearchParams({ email, token })}`
+          : `/signup#${new URLSearchParams({ email })}`,
         code?.replace(/^\d{4}/, "$& "),
       );
     } catch (error) {
-      if (this.links.get(email) === link) this.links.delete(email);
+      if (this.links.get(email) === link) {
+        if (previous) this.links.set(email, previous);
+        else this.links.delete(email);
+      }
       throw error;
     }
   }

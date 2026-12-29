@@ -7,7 +7,8 @@ import { Resend } from "resend";
 /** Sends the published Resend template `stylenome-<name>` (see docs/email.md). */
 export type SendMail = (
   to: string,
-  name: "login" | "sign-up" | "password-reset" | "password-changed",
+  name:
+    "login" | "register" | "sign-up" | "password-reset" | "password-changed",
   path: string,
   code?: string,
 ) => Promise<void>;

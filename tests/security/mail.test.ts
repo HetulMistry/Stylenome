@@ -169,9 +169,17 @@ it("logs in with the code of an email and tells no one who has an account", asyn
   );
   expect(new Set(answers.map((r) => `${r.statusCode} ${r.body}`)).size).toBe(1);
   expect(answers[0]!.statusCode).toBe(202);
-  await arrived(1);
-  const { id, variables } = sent[0]!.template;
+  await arrived(2);
+  const login = sent.find(({ to }) => to === owner.email)!;
+  const { id, variables } = login.template;
   expect(id).toBe("stylenome-login");
+  expect(sent.find(({ to }) => to === "nobody@example.com")?.template).toEqual({
+    id: "stylenome-register",
+    variables: {
+      SITE: "design.example.com",
+      LINK: `${origin}/signup#email=nobody%40example.com`,
+    },
+  });
   expect(variables.CODE).toMatch(/^\d{4} \d{4}$/);
   const code = variables.CODE!.replace(" ", "");
   const answer = (email: string, value = code) =>
@@ -185,9 +193,29 @@ it("logs in with the code of an email and tells no one who has an account", asyn
   const again = await answer(owner.email);
   expect(again.statusCode).toBe(401);
   expect(again.json().message).toBe(unknown.json().message);
-  expect((await post("login", linkIn(sent[0]!))).statusCode).toBe(410);
+  expect((await post("login", linkIn(login))).statusCode).toBe(410);
   // The password still works next to it.
   expect((await post("login", oldLogin)).statusCode).toBe(200);
+});
+
+it("sends one reminder without granting access or replacing a pending sign-up", async () => {
+  await open();
+  const { email } = owner;
+  for (const address of [email.toUpperCase(), email, devLogin.email])
+    expect((await post("link", { email: address })).statusCode).toBe(202);
+  await arrived(1);
+  expect(sent[0]!.template.id).toBe("stylenome-register");
+  expect((await post("login", { email, code: "00000000" })).statusCode).toBe(
+    401,
+  );
+  expect((await post("register", owner)).statusCode).toBe(202);
+  expect(sent[1]!.template.id).toBe("stylenome-sign-up");
+  await post("link", { email });
+  refusals = [422];
+  expect((await post("register", owner)).statusCode).toBe(502);
+  const loggedIn = await post("login", linkIn(sent[1]!));
+  expect(await session(cookieOf(loggedIn))).toMatchObject(owner);
+  expect(sent).toHaveLength(3);
 });
 
 it("ends a code after five wrong tries and keeps its link", async () => {
@@ -348,6 +376,7 @@ it("retries a busy mail service with one key and reports a refusal", async () =>
 
 it("claims an operator server through a link and refuses everyone after", async () => {
   await open({ singleOperator: true });
+  await post("link", { email: "second@example.com" });
   await post("register", owner);
   expect((await post("login", linkIn(sent[0]!))).statusCode).toBe(200);
   for (const email of [owner.email, "second@example.com"])
