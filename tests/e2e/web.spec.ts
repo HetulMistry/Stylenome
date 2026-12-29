@@ -354,6 +354,10 @@ test("mobile menu closes on Escape and follows section links", async ({
   await page.goto("/");
   const main = page.getByRole("navigation", { name: "Main" });
   const menu = main.getByRole("button");
+  // A click before hydration is lost.
+  await expect(page.locator("astro-island:has(#menu)")).not.toHaveAttribute(
+    "ssr",
+  );
   await menu.click();
   await page.keyboard.press("Tab");
   const how = main.getByRole("link", { name: "How it works" });
