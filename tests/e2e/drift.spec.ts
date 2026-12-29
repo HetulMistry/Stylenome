@@ -129,6 +129,9 @@ for (const width of [1280, 375]) {
     );
     await page.getByRole("button", { name: "Create share link" }).click();
     await expect(link).toHaveValue(/\/share\/token\/DESIGN\.md$/);
+    await expect(page.getByLabel("Page link")).toHaveValue(
+      /\/share\/token\/preview\.html$/,
+    );
     await page.getByRole("button", { name: "Revoke links" }).click();
     await expect(link).toBeVisible();
     await page.getByRole("button", { name: "Confirm revoke" }).click();
