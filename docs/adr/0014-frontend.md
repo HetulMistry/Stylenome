@@ -21,6 +21,12 @@ The [landing page](../../apps/web/src/pages/index.astro) and [its styles](../../
 
 Use these selectively. A single well-chosen response is enough. Avoid moving every card, playing entrance animations on every visit or adding idle motion to fill empty space. Keep essential actions visible without requiring a hidden gesture.
 
+### Controls
+
+Controls are cut from the same stock as the swatches, in `apps/web/app/ui/controls.css`. A `Button`, a link styled as one and a closed dropdown are chips with a lit top and a 2px edge, and a press pushes them into the page. A toggle stays down while it is on, and so does a button whose panel is open or whose action is running. Text fields and unchecked boxes are wells. Actions without an outline, such as the icons in a history row, shrink and dim instead, and links only dim.
+
+The light and shade are white and black at low strength and the edge is mixed from the theme's own colors, so custom palettes need no extra tokens. Presses go down in 50ms, so a quick tap still shows, and come back up in 200ms. An invisible area covers the edge and the travel, because a control that moves away from the pointer loses the click. With reduced motion the shading changes and nothing moves.
+
 ### Implementation and verification
 
 - Prefer existing CSS, Web Animations and View Transitions. Animate transforms and opacity where practical. Keep text sharp, avoid layout shifts and let rapid input interrupt or reverse a transition from its current state.
