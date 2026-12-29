@@ -5,4 +5,8 @@ export const guides = Object.values(
   import.meta.glob<MarkdownInstance<GuideInfo>>("./pages/guides/*.md", {
     eager: true,
   }),
-).map(({ url, frontmatter }) => ({ path: `${url}/`, ...frontmatter }));
+).map(({ url, frontmatter, compiledContent }) => ({
+  path: `${url}/`,
+  ...frontmatter,
+  compiledContent,
+}));

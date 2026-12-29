@@ -168,6 +168,8 @@ test("an unknown address answers 404 with a way back", async ({ page }) => {
     const answer = await page.request.get((await link.getAttribute("href"))!);
     expect(answer.status()).toBe(200);
   }
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(page).toHaveURL("/missing");
 });
 
 test("the 404 page scans itself and keeps its extras reversible", async ({

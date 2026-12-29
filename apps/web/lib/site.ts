@@ -10,6 +10,12 @@ export interface GuideInfo {
   updated: string;
 }
 
+/** A guide as /guides.json hands it to the dashboard. */
+export interface Guide extends GuideInfo {
+  id: string;
+  html: string;
+}
+
 /** One address per page. Static hosts redirect to the trailing slash. */
 export const canonicalUrl = (path: string, site: URL) =>
   new URL(path.replace(/\/?$/, "/"), site).href;

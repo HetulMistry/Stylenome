@@ -29,6 +29,7 @@ import { useCardMenu } from "./card-menu";
 import { ColorSwatch } from "./color-swatch";
 import { Bookmarks } from "./bookmarks";
 import { DesignFace } from "./design-face";
+import { Guides } from "./guides";
 import { InkRibbon, type Preview } from "./ink-ribbon";
 import { indexInks } from "./inks";
 import { totals } from "./insights";
@@ -67,7 +68,8 @@ export type Tab =
   | "history"
   | "library"
   | "mashup"
-  | "agents";
+  | "agents"
+  | "guides";
 
 type DesignListProps = {
   items: LibraryItem[];
@@ -94,6 +96,20 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
     refetchInterval: ({ state }) => (state.data?.some(running) ? 1500 : false),
   });
 
+  // Guides hold no account data, so they open without waiting for any.
+  if (tab === "guides")
+    return (
+      <>
+        <div className="dashboard-heading workspace-heading">
+          <div>
+            <h1>{title}</h1>
+            <p>Get the design, text or motion of a website</p>
+          </div>
+          {email && !session.data?.fixtureOnly && <NewScan ref={scan} />}
+        </div>
+        <Guides />
+      </>
+    );
   if (email && session.data?.fixtureOnly)
     return (
       <Suspense fallback={loadingDesigns}>
