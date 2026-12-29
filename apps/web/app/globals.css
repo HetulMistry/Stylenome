@@ -6267,7 +6267,8 @@ ul.pairs li {
   }
 
   .block summary,
-  .component-list summary {
+  .component-list summary,
+  .recent-designs > div a {
     padding-block: 12px;
   }
 
