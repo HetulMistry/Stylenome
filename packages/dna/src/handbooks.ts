@@ -193,8 +193,7 @@ export function renderDeveloperDocs(dna: SiteDna) {
 \`\`\`css
 @import "./tokens.css";
 
-.button {
-  color: var(--color-accent-text);
+.button {${base.some(({ name }) => name === "color-accent-text") ? "\n  color: var(--color-accent-text);" : ""}
   background: var(--color-accent);
   border-radius: var(--radius-control);
 }
