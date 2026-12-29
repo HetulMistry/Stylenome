@@ -25,7 +25,9 @@ export default defineConfig({
   // themselves are rendered on request.
   output: "static",
   markdown: { syntaxHighlight: false },
-  adapter: node({ mode: "standalone" }),
+  // A page is sent once it is complete, so one that breaks can still answer 500.
+  // None of them waits for data, so streaming would not show anything sooner.
+  adapter: node({ mode: "standalone", experimentalDisableStreaming: true }),
   integrations: [react()],
   server: { host: "127.0.0.1", port: 3000 },
   devToolbar: { enabled: false },
