@@ -20,15 +20,26 @@ stack() {
   fi
   docker compose -p stylenome --env-file "$base/.env" "${files[@]}" "$@"
 }
+start() {
+  stack "$1" up -d --wait --wait-timeout 240 "${@:2}"
+}
+# Replaced all at once, the site is gone until every health check has passed.
+# One layer at a time, the gateway keeps answering and is replaced in a second.
+replace() {
+  stack "$release" build &&
+    start "$release" scanner &&
+    start "$release" api web &&
+    start "$release" --no-deps worker &&
+    start "$release" --no-deps gateway
+}
 activate() {
   # Rollback must probe the routes supported by the previous version.
   local checks="$1/infrastructure/deploy/check.sh"
   [[ -f "$checks" ]] || checks="$release/infrastructure/deploy/check.sh"
-  stack "$1" up -d --build --wait --wait-timeout 240 &&
-    bash "$checks"
+  start "$1" && bash "$checks"
 }
 stack "$release" config --quiet
-if activate "$release" &&
+if replace && activate "$release" &&
   ln -sfnT "$release" "$base/current.next" &&
   mv -Tf "$base/current.next" "$base/current"; then
   echo "Activated $release"
@@ -36,7 +47,8 @@ else
   stack "$release" ps || true
   if [[ -f "$previous/compose.vps.yml" && "$previous" != "$release" ]]; then
     echo 'Rebuilding previous application release. Database migrations are retained.' >&2
-    activate "$previous" || echo 'Rollback failed. Operator intervention required.' >&2
+    { stack "$previous" build && activate "$previous"; } ||
+      echo 'Rollback failed. Operator intervention required.' >&2
   fi
   exit 1
 fi
