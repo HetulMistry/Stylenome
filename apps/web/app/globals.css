@@ -196,7 +196,31 @@ h1 {
   mask-image: radial-gradient(ellipse, #000 40%, transparent 74%);
 }
 
-.spectrum > svg {
+/* Only the swatches take the pointer, so the gaps around them stay inert. */
+.ribbon {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  /* Drawn inside, clear of the headline. */
+  outline-offset: -8px;
+  pointer-events: none;
+}
+
+.slice {
+  pointer-events: auto;
+}
+
+.spectrum .swatch-tag {
+  left: clamp(52px, var(--x, 0px), 100% - 52px);
+  top: var(--y, 0);
+  translate: -50% calc(-100% - 16px);
+}
+
+.spectrum:has(.slice:hover) .swatch-tag {
+  opacity: 1;
+}
+
+.ribbon > svg {
   position: relative;
   width: 100%;
   overflow: visible;
@@ -1291,10 +1315,12 @@ footer .wordmark svg {
   .intro {
     animation: rise 420ms var(--ease-out);
   }
+  .slice {
+    transition: translate 320ms var(--ease-out);
+  }
 
   .swatch {
     animation: unfold 480ms var(--ease-out) backwards;
-    rotate: var(--turn, 0deg);
     transition: rotate 540ms var(--ease-out);
   }
 

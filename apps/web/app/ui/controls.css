@@ -159,7 +159,7 @@
   }
 
   /* Down at once and back up slowly, so a quick tap still shows. */
-  :where(button:not(.mix-action), .raised, .annotation):active:where(
+  :where(button:not(.mix-action, .ribbon), .raised, .annotation):active:where(
       :not(:disabled, [aria-disabled="true"])
     ) {
     scale: var(--press, 0.97);

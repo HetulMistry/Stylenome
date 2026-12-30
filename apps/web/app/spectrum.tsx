@@ -77,7 +77,11 @@ const ribbon = (
           round,
         );
         return (
-          <g key={i} transform={`matrix(${matrix.join(" ")})`}>
+          <g
+            key={i}
+            className="slice"
+            transform={`matrix(${matrix.join(" ")})`}
+          >
             <g
               className="twist"
               style={{ animationDelay: `${Math.round(t * 4200) - 4200}ms` }}
@@ -124,6 +128,8 @@ export function Spectrum({
 }) {
   const [paused, setPaused] = useState(false);
   const container = useRef<HTMLDivElement>(null);
+  const tag = useRef<HTMLElement>(null);
+  const at = useRef(slices / 2);
 
   useEffect(() => {
     const element = container.current!;
@@ -134,12 +140,62 @@ export function Spectrum({
     return () => observer.disconnect();
   }, []);
 
+  const still = () =>
+    paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Styles go on each piece. A variable on the container would restyle every
+  // node inside all the swatches each time the pointer moves.
+  function each(
+    piece: ".slice" | ".swatch",
+    change: (element: SVGElement, i: number) => void,
+  ) {
+    container.current!.querySelectorAll<SVGElement>(piece).forEach(change);
+  }
+
+  function turn(angle: string) {
+    each(".swatch", (swatch) => (swatch.style.rotate = angle));
+  }
+
+  // Slides the neighbors away from the swatch pointed at, so its face shows,
+  // or toward it with a negative gap.
+  function part(gap: number) {
+    each(".slice", (slice, i) => {
+      const off = i - at.current;
+      const near = Math.max(0, 1 - (off / 14) ** 2);
+      slice.style.translate = `${Math.sign(off) * near * gap || 0}px`;
+    });
+  }
+
   function steer(event: PointerEvent<HTMLDivElement>) {
-    if (paused || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
     const bounds = event.currentTarget.getBoundingClientRect();
-    const offset = (event.clientX - bounds.left) / bounds.width - 0.5;
-    event.currentTarget.style.setProperty("--turn", `${offset * 64}deg`);
+    const x = event.clientX - bounds.left;
+    if (!still()) turn(`${(x / bounds.width - 0.5) * 64}deg`);
+
+    const slice = (event.target as Element).closest(".slice");
+    if (!slice) return part(0);
+    at.current = Array.from(slice.parentElement!.children).indexOf(slice);
+    part(event.buttons ? -5 : 24);
+    const color = pigment(at.current / slices);
+    const label = tag.current!;
+    label.textContent = color;
+    label.style.setProperty("--c", color);
+    label.style.setProperty("--x", `${x}px`);
+    label.style.setProperty("--y", `${event.clientY - bounds.top}px`);
+  }
+
+  // One full turn runs out to both ends from the last swatch pointed at.
+  function pluck() {
+    if (still()) return;
+    each(".swatch", (swatch, i) =>
+      swatch.animate(
+        { transform: ["rotate(0deg)", "rotate(360deg)"] },
+        {
+          duration: 800,
+          delay: Math.abs(i - at.current) * 16,
+          easing: "cubic-bezier(0.5, 0, 0.2, 1)",
+        },
+      ),
+    );
   }
 
   return (
@@ -147,12 +203,22 @@ export function Spectrum({
       className="spectrum"
       ref={container}
       data-paused={paused}
+      onPointerDown={steer}
       onPointerMove={steer}
-      onPointerLeave={(event) => {
-        if (!paused) event.currentTarget.style.removeProperty("--turn");
+      onPointerUp={steer}
+      onPointerLeave={() => {
+        if (!paused) turn("");
+        part(0);
       }}
     >
-      {ribbon}
+      <button
+        type="button"
+        className="ribbon"
+        aria-label="Pluck the ribbon"
+        onClick={pluck}
+      >
+        {ribbon}
+      </button>
       <a
         href="#sample"
         className="annotation font-label"
@@ -197,12 +263,13 @@ export function Spectrum({
         }
         title={paused ? "Play animation" : "Pause animation"}
         onClick={() => {
-          if (paused) container.current?.style.removeProperty("--turn");
+          if (paused) turn("");
           setPaused(!paused);
         }}
       >
         {paused ? <Play /> : <Pause />}
       </Button>
+      <code ref={tag} className="swatch-tag" aria-hidden="true" />
     </div>
   );
 }
