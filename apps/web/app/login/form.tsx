@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError } from "@stylenome/api-client";
 import { Eye, EyeOff, Shuffle } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { regexes } from "zod/mini";
 import { api } from "../../lib/api";
 import { repo } from "../../lib/site";
 import { explain, sessionKey, useSession } from "../account";
@@ -175,6 +177,8 @@ const policies = (
 
 /** What an emailed link carries. Only the browser gets to see it. */
 const inLink = () => new URLSearchParams(location.hash.slice(1));
+const signupPath = (email?: string) =>
+  email ? `/signup#${new URLSearchParams({ email })}` : "/signup";
 const focus = (element: HTMLElement | null) => element?.focus();
 
 function Screen({
@@ -191,7 +195,7 @@ function Screen({
 }) {
   return (
     <div className="auth-layout">
-      <div className="auth">
+      <div className="auth wrap-anywhere">
         <h1 {...(announce ? { ref: focus, tabIndex: -1 } : {})}>{title}</h1>
         <p className="auth-intro">{intro}</p>
         {children}
@@ -203,18 +207,20 @@ function Screen({
 
 function Submit({
   pending,
+  disabled,
   busy,
   error,
   children,
 }: {
   pending: boolean;
+  disabled?: boolean;
   busy: string;
   error: Error | null;
   children: ReactNode;
 }) {
   return (
     <>
-      <Button type="submit" disabled={pending} aria-busy={pending}>
+      <Button type="submit" disabled={pending || disabled} aria-busy={pending}>
         {pending ? busy : children}
       </Button>
       <p role="alert" data-failed={Boolean(error)}>
@@ -230,21 +236,26 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
   const { email: user, mail, full, clerk } = session.data ?? {};
   const { title, intro, action, busy } = copy[mode];
   const creating = mode === "signup";
+  const [draft, setDraft] = useState<Fields>();
   const [visible, setVisible] = useState(false);
   const [byPassword, setByPassword] = useState(() => lastWay() === "password");
   // With email on, only someone who asks for it logs in with a password.
   const byLink =
     Boolean(mail) && (creating || (mode === "login" && !byPassword));
   const onSettled = () => client.invalidateQueries({ queryKey: sessionKey });
+  const requestEmail = async ({ name = "", email }: Fields) => {
+    if (mode === "forgot") await api.forgotPassword(email);
+    else if (creating) await api.register(name, email);
+    else await api.emailLogin(email);
+  };
+  const resend = useMutation({ mutationFn: requestEmail });
 
   const submit = useMutation({
     mutationFn: async ({ name = "", email, password = "" }: Fields) => {
-      if (mode === "forgot") await api.forgotPassword(email);
+      if (mode === "forgot" || byLink) await requestEmail({ name, email });
       else if (mode === "password")
         await api.setPassword(email, inLink().get("token") ?? "", password);
-      else if (creating)
-        await api.register(name, email, mail ? undefined : password);
-      else if (byLink) await api.emailLogin(email);
+      else if (creating) await api.register(name, email, password);
       else await api.login(email, password);
     },
     onSuccess: () => {
@@ -261,7 +272,10 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
       email: string;
       proof: Parameters<typeof api.loginByEmail>[1];
     }) => api.loginByEmail(email, proof),
-    onSuccess: () => remember("link"),
+    onSuccess: () => {
+      remember("link");
+      history.replaceState(null, "", location.pathname);
+    },
     onSettled,
   });
   const leave = useMutation({
@@ -272,9 +286,11 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
     mutationFn: ({ key }: { provider: Provider; key: string }) =>
       comeBack(key, creating),
     onSuccess: (_, { provider }) => remember(provider),
-    // Without its query, a reload does not try the same answer again.
-    onError: () => history.replaceState(null, "", location.pathname),
-    onSettled,
+    onSettled: () => {
+      // A refresh must not repeat the provider exchange.
+      history.replaceState(null, "", location.pathname);
+      return onSettled();
+    },
   });
 
   const byMail = mode === "forgot" || mode === "password";
@@ -286,13 +302,19 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
         (session.data?.onboarding ? "/welcome" : "/app");
   // A form that logged someone in stays, still busy, until the next page.
   const entered = Boolean(elsewhere) && (submit.isSuccess || enter.isSuccess);
+  const awaitingSession =
+    !user &&
+    (enter.isSuccess ||
+      back.isSuccess ||
+      (submit.isSuccess && !byMail && !byLink));
   useEffect(() => {
     if (elsewhere) window.location.replace(elsewhere);
   }, [elsewhere]);
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     const provider = (["google", "github"] as const).find((p) => query.has(p));
-    if (clerk && provider && !user) back.mutate({ provider, key: clerk });
+    if (clerk && provider && !user && !byMail)
+      back.mutate({ provider, key: clerk });
   }, [clerk]);
   useEffect(() => {
     // Pasting an emailed link into this tab changes no more than the fragment.
@@ -303,20 +325,29 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
 
   if (
     session.isPending ||
-    (!session.data && session.isFetching) ||
+    ((!session.data || awaitingSession) && session.isFetching) ||
     (elsewhere && !entered)
   )
     return <p role="status">Checking your session</p>;
-  if (!session.data && session.isError)
+  if ((!session.data && session.isError) || awaitingSession)
     return (
       <Screen
         announce
         title="We couldn’t check your session"
-        intro="Check your connection and try again."
+        intro={
+          session.isError
+            ? "Check your connection and try again."
+            : "Allow cookies for this site, then try again or start a new login."
+        }
       >
         <Button className="mt-7 w-full" onClick={() => void session.refetch()}>
           Try again
         </Button>
+        {awaitingSession && (
+          <p className="auth-switch mt-4">
+            <a href="/login">Start a new login</a>
+          </p>
+        )}
       </Screen>
     );
   if (mode === "forgot" && session.data && !mail)
@@ -363,14 +394,21 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
   const link = inLink();
   const token = link.get("token");
   const address = link.get("email") ?? "";
-  if (mode === "password" && !token)
+  const validEmail = address.length <= 254 && regexes.email.test(address);
+  if (
+    (mode === "password" ||
+      (mode === "login" && (link.has("token") || link.has("email")))) &&
+    (!validEmail || !token || !/^[\w-]{43}$/.test(token))
+  )
     return (
       <Screen
         title="This link is incomplete"
         intro="Open the link in your email again, or request a new one."
       >
         <p className="auth-intro">
-          <a href="/forgot">Request a new link</a>
+          <a href={mode === "password" ? "/forgot" : "/login"}>
+            Request a new link
+          </a>
         </p>
       </Screen>
     );
@@ -399,7 +437,8 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
       </Screen>
     );
   if (submit.isSuccess && (byLink || mode === "forgot")) {
-    const { email } = submit.variables;
+    const { name = "", email } = submit.variables;
+    const pending = resend.isPending || enter.isPending || entered;
     return (
       <Screen
         announce
@@ -408,15 +447,23 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           creating
             ? `We sent a link and a code to ${email}. Both work for an hour.`
             : byLink
-              ? `If ${email} has an account, a login link and a code are on the way. Both work for an hour.`
+              ? `If ${email} has an account, use the login link or code within an hour.`
               : `If ${email} has an account, a link to choose a new password is on the way. It works for an hour.`
         }
       >
+        {!creating && !full && !user && (
+          <p className="auth-intro">
+            Haven’t registered yet?{" "}
+            <a href={signupPath(email)}>Create account</a>
+          </p>
+        )}
         {byLink && (
           <form
             className="scan-form login-form"
             onSubmit={(event) => {
               event.preventDefault();
+              if (pending) return;
+              resend.reset();
               const typed = new FormData(event.currentTarget).get("code");
               const code = String(typed).replace(/\s/g, "");
               enter.mutate({ email, proof: { code } });
@@ -435,6 +482,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
               required
             />
             <Submit
+              disabled={resend.isPending}
               pending={enter.isPending || entered}
               busy="Logging in…"
               error={enter.error}
@@ -443,15 +491,47 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
             </Submit>
           </form>
         )}
-        <p className="auth-switch">
-          Nothing there? Look in your spam folder, or{" "}
-          <a href={`/${mode}`}>send another</a>
+        <div className="auth-options mt-4">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              enter.reset();
+              resend.mutate({ name, email });
+            }}
+          >
+            {resend.isPending ? "Sending…" : "Send another email"}
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              setDraft({ name, email });
+              submit.reset();
+              resend.reset();
+              enter.reset();
+            }}
+          >
+            Edit email
+          </button>
+        </div>
+        {resend.error && (
+          <p role="alert" className="text-danger">
+            {explain(resend.error)}
+          </p>
+        )}
+        <p role="status" className="auth-switch mt-3">
+          {resend.isSuccess
+            ? "Request received. Check your inbox and spam folder."
+            : "No email yet? Check your spam folder."}
         </p>
       </Screen>
     );
   }
 
   const error = submit.error ?? leave.error ?? back.error ?? session.error;
+  const reason =
+    error instanceof ApiRequestError ? error.response.code : undefined;
   const choosing = mode === "password" || (creating && !mail);
   return (
     <Screen
@@ -468,7 +548,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
             <Button
               key={provider}
               variant="outline"
-              disabled={leave.isPending}
+              disabled={leave.isPending || submit.isPending}
               onClick={() => leave.mutate({ provider, key: clerk })}
             >
               <ProviderMark provider={provider} />
@@ -489,7 +569,11 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
         onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault();
           const fields = Object.fromEntries(new FormData(event.currentTarget));
-          if (!submit.isPending) submit.mutate(fields as unknown as Fields);
+          if (!submit.isPending && !leave.isPending) {
+            back.reset();
+            leave.reset();
+            submit.mutate(fields as unknown as Fields);
+          }
         }}
       >
         {creating && (
@@ -499,6 +583,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
               id="name"
               name="name"
               autoComplete="name"
+              defaultValue={draft?.name}
               maxLength={80}
               required
             />
@@ -510,7 +595,14 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           name="email"
           type="email"
           autoComplete="username"
-          defaultValue={(mode === "password" ? address : user) ?? ""}
+          ref={draft ? focus : undefined}
+          defaultValue={
+            draft?.email ??
+            (mode === "password" || (creating && validEmail)
+              ? address
+              : (user ?? ""))
+          }
+          maxLength={254}
           readOnly={mode === "password"}
           required
         />
@@ -553,6 +645,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           </div>
         )}
         <Submit
+          disabled={leave.isPending}
           pending={submit.isPending || entered}
           busy={byLink ? "Sending link…" : busy}
           error={error}
@@ -560,22 +653,24 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           {mode === "login" && byLink ? "Email me a login link" : action}
           {mode === "login" && <LastUsed way={byLink ? "link" : "password"} />}
         </Submit>
-        {mode === "login" && (
+        {mode === "login" && mail && (
           <div className="auth-options">
             <a href="/forgot">Forgot password?</a>
-            {mail && (
-              <button
-                type="button"
-                onClick={() => {
-                  submit.reset();
-                  setByPassword(!byPassword);
-                }}
-              >
-                {byPassword
-                  ? "Email me a login link instead"
-                  : "Use a password instead"}
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={submit.isPending || leave.isPending}
+              onClick={() => {
+                submit.reset();
+                back.reset();
+                leave.reset();
+                setVisible(false);
+                setByPassword(!byPassword);
+              }}
+            >
+              {byPassword
+                ? "Email me a login link instead"
+                : "Use a password instead"}
+            </button>
           </div>
         )}
       </form>
@@ -583,15 +678,25 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
         <p className="auth-switch">
           Link not working? <a href="/forgot">Request a new one</a>
         </p>
+      ) : mode === "login" && full ? (
+        <p className="auth-switch">New accounts are closed on this server.</p>
       ) : mode === "login" ? (
         <>
-          <p className="auth-divider">New to Stylenome?</p>
+          <p className="auth-divider">
+            {reason === "NO_ACCOUNT"
+              ? "Register to continue"
+              : reason === "INVALID_LOGIN"
+                ? "Haven’t registered this email yet?"
+                : "New to Stylenome?"}
+          </p>
           <a
             className={buttonVariants({
               variant: "outline",
               className: "w-full",
             })}
-            href="/signup"
+            href={signupPath(
+              reason === "INVALID_LOGIN" ? submit.variables?.email : undefined,
+            )}
           >
             Create account
           </a>

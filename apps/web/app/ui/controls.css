@@ -1,0 +1,188 @@
+/*
+ * Controls are cut from the same stock as the swatches. A button is a chip with
+ * a lit top and a cut edge, and a press pushes it into the page. A choice that
+ * is picked stays down, and a field is a well. Light and shade are white and
+ * black at low strength, so they hold on every theme.
+ */
+:root {
+  --cast: #0000001f;
+  --shade: #00000029;
+}
+
+:root[data-theme="dark"] {
+  --cast: #00000066;
+  --shade: #00000080;
+}
+
+.raised,
+.select__control {
+  --edge: color-mix(in srgb, var(--color-border), var(--color-foreground) 14%);
+  --lit: #ffffff12;
+  --travel: 2px;
+  --press: 1;
+  box-shadow:
+    inset 0 1px 0 var(--lit),
+    0 var(--travel) 0 var(--edge),
+    0 3px 5px var(--cast);
+}
+
+.raised.bg-foreground {
+  --edge: color-mix(in srgb, var(--color-foreground), #000 38%);
+  --lit: #ffffff33;
+}
+
+.raised.danger {
+  --edge: color-mix(in srgb, var(--color-danger), #000 12%);
+}
+
+/* Covers the border, edge and travel, so no click is lost while it moves. */
+:where(.raised) {
+  position: relative;
+}
+
+.raised::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1px - var(--travel)) -1px;
+}
+
+/* Down while pressed, picked, open or at work, and flush when it can't be used. */
+.raised:is(
+  :active,
+  :disabled,
+  [aria-disabled="true"],
+  [aria-busy="true"],
+  [aria-pressed="true"],
+  [aria-expanded="true"],
+  :has(+ :popover-open)
+),
+.select__control:is(:active, .select__control--menu-is-open) {
+  box-shadow:
+    inset 0 1px 3px var(--shade),
+    0 0 0 var(--edge),
+    0 0 0 var(--cast);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(var(--travel));
+  }
+}
+
+/* One that is already down gives a little more before it comes up. */
+.raised:active:is([aria-pressed="true"], [aria-expanded="true"]) {
+  box-shadow: inset 0 2px 5px var(--shade);
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(calc(var(--travel) + 1px));
+  }
+}
+
+/* Quiet actions have no edge to press into, so they shrink and dim instead. */
+:is(.dashboard-sidebar, .cards, .history) .raised,
+.bookmark-list .raised[title],
+.mix-selection .raised.bg-surface,
+:is(.menu-toggle, .rail-toggle, .mobile-nav-toggle, .theme-dot, .theme-delete),
+.password-field button {
+  --travel: 0px;
+  --press: 0.92;
+
+  &:active {
+    opacity: 0.7;
+  }
+}
+
+:where(a:not(.raised, .cards a), summary):active {
+  opacity: 0.7;
+}
+
+:is(.segments button, .theme-chip, .typography button, .type-list button):is(
+  :active,
+  [aria-pressed="true"]
+),
+.dashboard-sidebar nav a:is(:active, [aria-current]),
+.agent-designs label:is(:active, :has(:checked)),
+.context-menu [role="menuitem"]:active {
+  box-shadow:
+    inset 0 0 0 1px var(--color-border),
+    inset 0 2px 3px var(--shade);
+}
+
+:where(
+  input:not(
+    .select__input,
+    [type="checkbox"],
+    [type="radio"],
+    [type="range"],
+    [type="color"]
+  ),
+  textarea
+),
+.scan-studio .scan-form > div,
+.scan input[type="checkbox"] {
+  box-shadow: inset 0 1px 3px var(--shade);
+}
+
+.scan input[type="checkbox"]:checked {
+  box-shadow:
+    inset 0 1px 0 #ffffff33,
+    0 1px 2px var(--cast);
+}
+
+.cover-chips .color-swatch {
+  box-shadow:
+    inset 0 1px 0 #ffffff40,
+    0 2px 4px -2px #0006;
+}
+
+/* A lifted chip or card settles back onto the page. */
+:is(.swatches, .palette-chips, .cover-chips, .role-swatches, .history-colors)
+  .color-swatch:active {
+  translate: none;
+  box-shadow: inset 0 2px 5px var(--shade);
+  transition-duration: 50ms;
+}
+
+.cards a:active {
+  box-shadow: 0 1px 2px var(--cast);
+  transition-duration: 50ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The sample button in a mashup keeps the motion of its own design. */
+  :where(button:not(.mix-action)),
+  .raised,
+  .select__control,
+  .annotation {
+    transition-property:
+      color, background-color, border-color, box-shadow, transform, scale;
+    transition-duration: 200ms;
+    transition-timing-function: var(--ease-out);
+  }
+
+  /* Down at once and back up slowly, so a quick tap still shows. */
+  :where(button:not(.mix-action, .ribbon), .raised, .annotation):active:where(
+      :not(:disabled, [aria-disabled="true"])
+    ) {
+    scale: var(--press, 0.97);
+    transition-duration: 50ms;
+
+    /* Holds the pointer where the control was, so its edges still count. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -8px min(-8px, -2%);
+    }
+  }
+
+  .swatches .color-swatch:active {
+    scale: 0.97;
+  }
+
+  .scan input[type="checkbox"] {
+    transition-property: background-color, border-color, box-shadow, scale;
+    transition-duration: 120ms;
+
+    &:active {
+      scale: 0.86;
+    }
+  }
+}

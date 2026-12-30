@@ -1,16 +1,134 @@
-import { contrast } from "./analyze.js";
+import { accentText, composite } from "@stylenome/intelligence";
+import { chroma, contrast } from "./analyze.js";
 import { cssTokens } from "./tokens.js";
 import { componentCss } from "./render.js";
-import type { SiteDna } from "./model.js";
+import type { DnaColor, SiteDna } from "./model.js";
 
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 const clamp = (value: number, low: number, high: number) =>
   Math.min(high, Math.max(low, value));
 
+const palette = (colors: DnaColor[]) =>
+  Object.fromEntries(
+    colors
+      .filter(({ role }) => role !== "other")
+      .map(({ role, hex }) => [role, hex]),
+  );
+/** Mixes a color toward another until it stands out enough. */
+function toward(hex: string, goal: string, against: string, ratio: number) {
+  let next = hex;
+  for (let alpha = 0.1; alpha < 1 && contrast(next, against) < ratio;)
+    next = composite({ hex: goal, alpha: (alpha += 0.1) }, hex);
+  return contrast(next, against) < ratio ? goal : next;
+}
+
+/** The hex value of a plain color or of a color token. */
+const solid = (value = "", roles: Record<string, string>) =>
+  /^#[\da-f]{6}$/.test(value)
+    ? value
+    : roles[/^var\(--color-([\w-]+)\)$/.exec(value)?.[1] ?? ""];
+/** Letters painted with a gradient report the hidden color underneath, or none. */
+function withVisibleLabels(dna: SiteDna): SiteDna {
+  const roles = palette(dna.color.colors);
+  const components = dna.components.components.map((group) => ({
+    ...group,
+    variants: group.variants.map((variant) => {
+      const fill = solid(variant.style.background, roles);
+      const ink = variant.style.color
+        ? solid(variant.style.color, roles)
+        : fill;
+      return fill && ink && contrast(ink, fill) < 2
+        ? { ...variant, style: { ...variant.style, color: accentText(fill) } }
+        : variant;
+    }),
+  }));
+  return { ...dna, components: { ...dna.components, components } };
+}
+
+/**
+ * The theme a design does not open in. Measured dark colors come first. What is
+ * missing is worked out by trading the text and background colors.
+ */
+function otherTheme({ color, components }: SiteDna) {
+  const base = palette(color.colors);
+  const { background: paper = "#ffffff" } = base;
+  const dark = accentText(paper) === "#111111";
+  // A dark design has no measured light colors.
+  const known = dark && color.dark ? palette(color.dark) : {};
+  const [black, white] = dark ? ["#000000", "#ffffff"] : ["#ffffff", "#000000"];
+  const ground =
+    known.background ??
+    toward(base.text ?? accentText(paper), black!, white!, dark ? 15 : 18.5);
+  const text = toward(known.text ?? paper, accentText(ground), ground, 7);
+  const mix = (alpha: number) => composite({ hex: text, alpha }, ground);
+  const accent =
+    known.accent ??
+    (!base.accent || contrast(base.accent, ground) >= 3
+      ? base.accent
+      : chroma(base.accent) < 0.15
+        ? text
+        : toward(base.accent, text, ground, 4.5));
+  const colors: Record<string, string> = {
+    ...known,
+    background: ground,
+    text,
+    surface:
+      known.surface && contrast(known.surface, text) >= 4.5
+        ? known.surface
+        : mix(0.1),
+    muted: known.muted ?? mix(0.7),
+    border: known.border ?? mix(0.2),
+    ...(accent && {
+      accent,
+      "accent-text":
+        known["accent-text"] ??
+        (accent === base.accent &&
+        base["accent-text"] &&
+        contrast(base["accent-text"], accent) >= 2
+          ? base["accent-text"]
+          : accentText(accent)),
+    }),
+  };
+  // A recipe can hold a color that only suits the theme it was measured in. All
+  // are written again, because a later variant overrides the first.
+  const recipes = components.components.flatMap(({ kind, variants }) =>
+    variants.flatMap(({ style }, index) => {
+      let { background: fill, color: ink } = style;
+      const roles = { ...base, ...colors };
+      const back = solid(fill, roles);
+      const front = solid(ink, roles);
+      if (!back && !front) return [];
+      if (contrast(front ?? text, back ?? ground) < 4.5) {
+        const lead = kind === "button" && accent && fill?.includes("accent");
+        if (back) fill = `var(--color-${lead ? "accent" : "surface"})`;
+        ink = `var(--color-${back && lead ? "accent-text" : "text"})`;
+      }
+      return `.${kind}${index ? `--${index + 1}` : ""} { ${fill ? `background: ${fill}; ` : ""}${ink ? `color: ${ink}; ` : ""}}`;
+    }),
+  );
+  return {
+    dark,
+    measured: Boolean(known.background),
+    colors,
+    recipes,
+  };
+}
+
 /** Runs in the preview. It must not use anything outside its own body. */
-function behave(options: { pointer: boolean; scene: boolean; spin: boolean }) {
+function behave(options: {
+  pointer: boolean;
+  scene: boolean;
+  spin: boolean;
+  other: string;
+}) {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
+  // The app around the frame switches the theme here, so the page keeps its place.
+  addEventListener("message", ({ data }) => {
+    if (data === "light" || data === "dark")
+      document.querySelector<HTMLStyleElement>("#other-theme")!.media =
+        data === options.other ? "all" : "not all";
+  });
   const seen = new IntersectionObserver(
     (entries) => {
       for (const { isIntersecting, target } of entries)
@@ -32,6 +150,7 @@ function behave(options: { pointer: boolean; scene: boolean; spin: boolean }) {
   document.querySelectorAll("a").forEach((link) =>
     link.addEventListener("click", (event) => {
       event.preventDefault();
+      link.closest(".menu")?.removeAttribute("open");
       document
         .querySelector(link.getAttribute("href")!)
         ?.scrollIntoView({ behavior: still.matches ? "auto" : "smooth" });
@@ -89,7 +208,8 @@ function behave(options: { pointer: boolean; scene: boolean; spin: boolean }) {
     if (!still.matches) requestAnimationFrame(draw);
   };
   addEventListener("resize", draw);
-  if (still.matches) addEventListener("scroll", draw);
+  if (still.matches)
+    for (const type of ["scroll", "message"]) addEventListener(type, draw);
   draw();
 }
 
@@ -108,9 +228,10 @@ const items = [
  * judge the design file before giving it to an agent.
  */
 export function renderPreview(
-  dna: SiteDna,
+  source: SiteDna,
   { theme }: { theme?: "light" | "dark" | undefined } = {},
 ) {
+  const dna = withVisibleLabels(source);
   const { experience, spacing, typography, shape, motion } = dna;
   const kinds = new Map(
     dna.components.components.map((entry) => [entry.kind, entry] as const),
@@ -239,6 +360,7 @@ export function renderPreview(
   // One of each kind is enough. A form and cards are always there to try.
   const order = [...new Set(["hero", ...measured, "feature grid", "form"])];
   const nav = dna.spacing.header;
+  const links = `<a href="#more">${words("Features")}</a><a href="#form">${words("Plan")}</a>`;
   const body = order
     .map(
       (name, index) =>
@@ -246,34 +368,48 @@ export function renderPreview(
     )
     .join("\n");
 
-  // Component recipes are measured in the light theme, and a dark palette can
-  // lack a surface that its own text is readable on.
-  const inDark = (role: string) =>
-    dna.color.dark?.find((entry) => entry.role === role)?.hex;
-  const surface = inDark("surface");
-  const night = inDark("text");
-  const dim =
-    "color-mix(in srgb, var(--color-text) 10%, var(--color-background))";
-  const darkFixes = dna.color.dark
-    ? `
-@media (prefers-color-scheme: dark) {
-  :root {${night ? "" : " --color-text: #f2f2f2;"}${surface && contrast(surface, night ?? "#f2f2f2") >= 4.5 ? "" : ` --color-surface: ${dim};`} }
-  .badge { color: var(--color-text); background: ${dim}; }
-}`
-    : "";
-  const css = `${cssTokens(dna)}
-${dna.components.components.map(componentCss).join("\n")}${darkFixes}`.replace(
-    /</g,
-    "",
+  const other = otherTheme(dna);
+  const named = other.dark ? "dark" : "light";
+  const css = [
+    cssTokens({ ...dna, color: { ...dna.color, dark: null } }),
+    ...dna.components.components.map(componentCss),
+  ]
+    .join("\n")
+    .replace(/</g, "");
+  const otherCss = `:root { color-scheme: ${named}; ${Object.entries(
+    other.colors,
+  )
+    .map(([role, hex]) => `--color-${role}: ${hex};`)
+    .join(" ")} }
+${other.recipes.join("\n")}
+${other.dark ? ".button:hover { filter: brightness(1.12); }" : ""}`;
+  const media = theme
+    ? theme === named
+      ? "all"
+      : "not all"
+    : other.measured
+      ? "(prefers-color-scheme: dark)"
+      : "not all";
+
+  // Each narrower screen that was measured sets its own edges, headline and menu.
+  const [wide, ...narrower] = [...dna.responsive.viewports].sort(
+    (a, b) => b.width - a.width,
   );
-  // The dark tokens sit in a media query, which a chosen theme has to override.
-  const themed =
-    theme && dna.color.dark
-      ? css.replaceAll(
-          "@media (prefers-color-scheme: dark)",
-          theme === "dark" ? "@media all" : "@media not all",
-        )
-      : css;
+  const menu = `header > nav { display: none; } .menu { display: block; }`;
+  const oneColumn = `.split, .grid { grid-template-columns: minmax(0, 1fr); } .turned > :last-child { order: 0; }`;
+  const screens = narrower.map((view, index) => {
+    const above = (narrower[index - 1] ?? wide!).width;
+    const until =
+      dna.responsive.breakpoints
+        .filter((at) => at > view.width && at < above)
+        .sort((a, b) => b - a)[0] ?? Math.round((view.width + above) / 2);
+    return `@media (max-width: ${until}px) {
+  :root { --edge: ${clamp(view.sidePadding ?? 20, 12, 64)}px; }
+  ${view.headingSize ? `h1 { font-size: ${clamp(view.headingSize, 24, Math.max(24, largest.size))}px; }` : ""}
+  ${view.menuButton || !view.navLinks ? menu : "header > nav { display: flex; } .menu { display: none; }"}
+  ${view.maxColumns < 2 ? oneColumn : ""}
+}`;
+  });
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -282,21 +418,26 @@ ${dna.components.components.map(componentCss).join("\n")}${darkFixes}`.replace(
 <meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Design preview</title>
 <style>
-${themed}
+${css}
 * { box-sizing: border-box; }
+:root { color-scheme: ${other.dark ? "light" : "dark"}; --edge: ${clamp(wide?.sidePadding ?? 24, 16, 48)}px; }
 html { background: var(--color-background, #fff); color: var(--color-text, #111); }
 body { margin: 0; font-family: var(--font-body, system-ui), system-ui, sans-serif; font-size: ${clamp(step("body")?.size ?? 16, 13, 20)}px; line-height: ${step("body")?.lineHeight ?? 1.55}; overflow-x: clip; }
 h1, h2, h3, p, blockquote { margin: 0; text-wrap: pretty; }
-h1, h2, h3, .quote { font-family: var(--font-heading, var(--font-body, system-ui)), system-ui, sans-serif; text-transform: ${casing}; }
+h1, h2, h3, .quote { font-family: var(--font-heading, var(--font-body, system-ui)), system-ui, sans-serif; text-transform: ${casing}; overflow-wrap: break-word; }
 ${type("h1", largest, small)}
 ${type("h2", second)}
 h3 { font-size: ${clamp(step("h3")?.size ?? 19, 15, 26)}px; font-weight: ${step("h3")?.weight ?? 600}; }
 .lead { max-width: 58ch; color: var(--color-muted, inherit); }
-header, section, .foot { width: min(${clamp(spacing.containerWidth ?? 1200, 640, 1440)}px, 100% - ${clamp((dna.responsive.viewports[0]?.sidePadding ?? 24) * 2, 32, 96)}px); margin-inline: auto; }
+header, section, .foot { width: min(${clamp(spacing.containerWidth ?? 1200, 640, 1440)}px, 100% - 2 * var(--edge)); margin-inline: auto; }
 .bar { position: ${nav && /fixed|sticky/.test(nav.position) ? "sticky" : "static"}; top: 0; z-index: 2; background: ${shape.backdropBlur ? "color-mix(in srgb, var(--color-background, #fff) 80%, transparent)" : "var(--color-background, #fff)"}; ${shape.backdropBlur ? "backdrop-filter: blur(12px);" : ""} ${shape.depth.includes("borders") ? "border-bottom: 1px solid var(--color-border, #8884);" : ""} }
 header { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-height: ${clamp(nav?.height ?? 64, 48, 96)}px; }
-header nav { display: flex; gap: 24px; }
+header > nav { display: flex; gap: 24px; }
 header nav a { color: inherit; text-decoration: none; }
+.menu { display: none; position: relative; margin-left: auto; }
+.menu summary { padding: 10px 4px; }
+.menu nav { position: absolute; right: 0; top: 100%; display: grid; min-width: 180px; padding: 8px; background: var(--color-background, #fff); border: 1px solid var(--color-border, #8884); border-radius: min(var(--radius-card, 0px), 16px); }
+.menu nav a { padding: 12px; }
 section { padding-block: ${clamp(spacing.sectionPadding || 72, 40, 104)}px; display: grid; gap: ${clamp(spacing.gap * 2, 20, 56)}px; }
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(24px, 5vw, 72px); align-items: center; }
 .split > div:first-child, .head, .stack, .center { display: grid; gap: ${clamp(spacing.gap, 12, 28)}px; justify-items: start; }
@@ -315,7 +456,7 @@ section { padding-block: ${clamp(spacing.sectionPadding || 72, 40, 104)}px; disp
 a.button, button.button { display: inline-flex; align-items: center; justify-content: center; width: auto; min-height: 40px; text-decoration: none; cursor: pointer; font-family: inherit; transition: all var(--duration, 150ms) var(--easing, ease); }
 .button.plain { background: var(--color-accent, #111); color: var(--color-accent-text, var(--color-background, #fff)); border: 0; border-radius: var(--radius-control, 8px); padding: 10px 20px; }
 .button.quiet { background: transparent; color: inherit; border: 1px solid var(--color-border, #888); border-radius: var(--radius-control, 8px); padding: 10px 20px; }
-.button:hover { filter: brightness(${dna.color.dark && theme === "dark" ? 1.12 : 0.94}); }
+.button:hover { filter: brightness(${other.dark ? 0.94 : 1.12}); }
 .button:active { transform: scale(0.98); }
 :focus-visible { outline: 2px solid var(--color-accent, currentColor); outline-offset: 3px; }
 article.card, form.card { display: grid; gap: 10px; align-content: start; width: auto; height: auto; min-height: 0; padding: max(20px, var(--space-gap, 20px)); transition: transform var(--duration, 200ms) var(--easing, ease), box-shadow var(--duration, 200ms) var(--easing, ease), opacity ${slow}ms ${easing}; }
@@ -329,7 +470,7 @@ input:not(.input) { padding: 8px 12px; background: var(--color-background, #fff)
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--color-border, #8884); }
 .scroll { overflow-x: auto; }
-details { border-bottom: 1px solid var(--color-border, #8884); padding-block: 14px; }
+section details { border-bottom: 1px solid var(--color-border, #8884); padding-block: 14px; }
 summary { cursor: pointer; font-weight: 600; }
 .quote { font-size: clamp(22px, 3vw, 36px); line-height: 1.3; max-width: 28ch; }
 blockquote { display: grid; gap: 16px; }
@@ -352,17 +493,21 @@ ${
   ${counts?.pointer ? `.tilt.in, .tilt:not(.reveal) { transform: perspective(900px) rotateX(calc(var(--y, 0) * -5deg)) rotateY(calc(var(--x, 0) * 5deg)); }` : ""}
 }`
 }
-@media (max-width: 720px) { .split { grid-template-columns: minmax(0, 1fr); } .turned > :last-child { order: 0; } header nav { display: none; } }
+${wide?.menuButton && !wide.navLinks ? menu : ""}
+@media (max-width: 720px) { ${narrower.length ? "" : menu} }
+${screens.join("\n")}
+@media (max-width: 720px) { ${oneColumn} a.button, button.button { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+<style id="other-theme" media="${media}">${otherCss.replace(/</g, "")}</style>
 </head>
 <body>
-<div class="bar"><header><strong>Wayfare</strong><nav aria-label="Sample"><a href="#more">${words("Features")}</a><a href="#form">${words("Plan")}</a></nav><a class="${buttons[0]}" href="#form">${words("Start")}</a></header></div>
+<div class="bar"><header><strong>Wayfare</strong><nav aria-label="Sample">${links}</nav><details class="menu"><summary>${words("Menu")}</summary><nav aria-label="Sample menu">${links}</nav></details><a class="${buttons[0]}" href="#form">${words("Start")}</a></header></div>
 <main>
 ${body}
 </main>
 <div class="foot"><span>Wayfare is a made-up product.</span><span>Tokens, components and movement come from the design.</span></div>
-<script>(${behave.toString()})(${JSON.stringify({ pointer: Boolean(counts?.pointer) && !still, scene, spin: !still })});</script>
+<script>(${behave.toString()})(${JSON.stringify({ pointer: Boolean(counts?.pointer) && !still, scene, spin: !still, other: named })});</script>
 </body>
 </html>
 `;

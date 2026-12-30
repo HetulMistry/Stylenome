@@ -69,6 +69,7 @@ jobs:
           bash infrastructure/deploy/check.sh
           node tests/deployment/fixture-scan.mjs
           bash tests/deployment/gateway-logs.sh
+          bash tests/deployment/gateway-errors.sh
       - name: Rehearse encrypted backup and isolated recovery
         run: |
           sudo apt-get update -qq

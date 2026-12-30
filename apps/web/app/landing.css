@@ -2,6 +2,106 @@
    presets and custom palettes restyle them too. Only the fan, the chips and
    the terminal keep their own colors, because they show real values. */
 
+:root {
+  --swatch-1: #2964ff;
+  --swatch-2: #5942ff;
+  --swatch-3: #913aff;
+  --swatch-4: #d833cf;
+  --swatch-5: #ff386d;
+  --swatch-6: #ff6034;
+  --swatch-7: #ffad28;
+}
+
+/* Names what the pointer is on, along the strand and the hero ribbon. */
+.swatch-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-soft-text);
+  font: 500 12px/16px var(--font-mono);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Until the script has something to name. */
+.swatch-tag:empty {
+  display: none;
+}
+
+.swatch-tag::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--c);
+}
+
+/* The scrollbar is the page's own strand, which Strand.astro draws and moves.
+   Touch, narrow and script-free pages keep the browser's scrollbar. */
+.strand {
+  display: none;
+}
+
+@property --grip {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@media screen and (min-width: 761px) and (hover: hover) and (pointer: fine) and (scripting: enabled) and (forced-colors: none) {
+  :root {
+    scrollbar-width: none;
+  }
+
+  /* As wide as the scrollbar on other pages, so the layout stays put. */
+  body {
+    padding-right: 12px;
+  }
+
+  .to-top {
+    right: 44px;
+  }
+
+  .strand {
+    position: fixed;
+    z-index: 20;
+    inset: 0 0 0 auto;
+    display: block;
+    width: 36px;
+    color: var(--color-border);
+    filter: var(--palette, none);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .strand:active {
+    --grip: 1;
+    cursor: grabbing;
+  }
+
+  .strand canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .strand .swatch-tag {
+    top: clamp(20px, var(--y, 0px), 100% - 20px);
+    right: 100%;
+    translate: 0 -50%;
+  }
+
+  .strand:hover .swatch-tag {
+    opacity: 1;
+  }
+}
+
 .glance code,
 .cell code,
 .pass-readout,
@@ -65,9 +165,7 @@
 
 .band-head {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: end;
-  gap: 48px;
+  gap: 16px;
   margin-bottom: 48px;
 }
 
@@ -214,6 +312,7 @@
 
 .doc-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid var(--color-line);
@@ -286,7 +385,8 @@
 
 .doc-columns {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* The labels in the second column never wrap. */
+  grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr);
   gap: 24px;
 }
 
@@ -562,6 +662,7 @@
 
 .mixdemo {
   display: grid;
+  container-type: inline-size;
   border: 1px solid var(--color-line);
   border-radius: 10px;
 }
@@ -609,6 +710,19 @@
   font-size: 12px;
 }
 
+@container (max-width: 300px) {
+  .mixdemo-row {
+    grid-template-columns: auto 1fr;
+    justify-items: end;
+    gap: 4px 12px;
+    padding-block: 12px;
+  }
+
+  .mixdemo-row > code {
+    grid-row: span 2;
+  }
+}
+
 .kit {
   display: grid;
   gap: 4px;
@@ -649,11 +763,7 @@
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: var(--color-subtle);
-  overflow-x: auto;
-}
-
-.install code {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .tools {
@@ -697,10 +807,10 @@
 
 .terminal-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid var(--term-line);
-  overflow-x: auto;
 }
 
 .terminal-tabs button {
@@ -762,21 +872,21 @@
 }
 
 .passes {
-  --pass-gap: 16px;
+  --pass-gap: 32px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--pass-gap);
 }
 
-/* Connect the first and last centers across three of the four columns. */
+/* Run past the last step so the rail spans the full section width. */
 .passes::before,
 .passes::after {
   content: "";
   position: absolute;
   top: 20px;
   left: 20px;
-  width: calc((100% + var(--pass-gap)) * 3 / 4);
+  right: 0;
   height: 1px;
   background: var(--color-border);
 }
@@ -1113,6 +1223,10 @@
 }
 
 @media (max-width: 760px) {
+  .workflow-panel :is(.text-link, .command-copy) {
+    min-height: 44px;
+  }
+
   .workflow-details {
     flex-direction: column;
     align-items: start;
@@ -1130,15 +1244,19 @@
 
   .glance dl > div:nth-child(even) {
     padding-left: 16px;
+    padding-right: 0;
   }
 
   .band {
-    padding-top: 96px;
+    padding-top: 72px;
+  }
+
+  .band h2,
+  .closing h2 {
+    font-size: clamp(28px, 8vw, 36px);
   }
 
   .band-head {
-    grid-template-columns: 1fr;
-    gap: 16px;
     margin-bottom: 32px;
   }
 
@@ -1162,6 +1280,10 @@
     padding: 20px;
   }
 
+  .doc-tabs span {
+    padding-inline: 4px;
+  }
+
   .doc-body {
     padding: 16px;
   }
@@ -1180,7 +1302,7 @@
   }
 
   .fact-value {
-    font-size: 30px;
+    font-size: clamp(24px, 7.5vw, 30px);
   }
 
   .doc-columns {
@@ -1194,11 +1316,6 @@
 
   .recipe-preview {
     justify-items: start;
-  }
-
-  .install code {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .passes,
@@ -1219,12 +1336,22 @@
     border-top: 1px solid var(--color-line);
   }
 
+  .terminal-tabs button {
+    flex: auto;
+    height: 44px;
+    padding-inline: 8px;
+  }
+
+  .terminal pre {
+    padding: 16px;
+  }
+
   .terminal-body {
     min-height: 352px;
   }
 
   .closing {
-    margin-top: 96px;
+    margin-top: 72px;
     padding: 192px 20px 64px;
   }
 
@@ -1281,6 +1408,14 @@
   .cell::before,
   .closing::before {
     transition: opacity 240ms var(--ease-out);
+  }
+
+  .strand {
+    transition: --grip 380ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  .swatch-tag {
+    transition: opacity 140ms var(--ease-out);
   }
 
   .doc-roles .chip,
@@ -1370,7 +1505,7 @@
         animation-name: fill;
         animation-timeline: --passes;
         animation-range: cover var(--start) cover
-          calc(var(--start) + 3 * var(--step));
+          calc(var(--start) + 4 * var(--step));
       }
 
       .pass-node {

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "../../../lib/api";
 import { explain } from "../../account";
 import { Button } from "../../ui/button";
-import { buildPrompt, date, mcpCommand } from "../shared";
+import { buildPrompt, date, mcpCommand, pageLink } from "../shared";
 
 function CopyButton({ label, text }: { label: string; text: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
@@ -55,8 +55,8 @@ export function Sharing({ item }: { item: LibraryDetail }) {
     return (
       <>
         <p>
-          Only you can open this design and its screenshots. A coding tool needs
-          a share link to read them
+          Only you can open this design and its screenshots. A share link shows
+          the design to anyone you send it to, and lets a coding tool read it
         </p>
         {error && <p role="alert">{explain(error)}</p>}
         <div className="row">
@@ -80,11 +80,21 @@ export function Sharing({ item }: { item: LibraryDetail }) {
       <div className="row">
         <input
           readOnly
+          aria-label="Page link"
+          value={pageLink(share.link)}
+          onFocus={(event) => event.target.select()}
+        />
+        <CopyButton label="Copy page link" text={pageLink(share.link)} />
+      </div>
+      <p>The page link opens a sample page in this design, for people</p>
+      <div className="row">
+        <input
+          readOnly
           aria-label="Design file link"
           value={share.link}
           onFocus={(event) => event.target.select()}
         />
-        <CopyButton label="Copy link" text={share.link} />
+        <CopyButton label="Copy file link" text={share.link} />
         <CopyButton label="Copy prompt" text={buildPrompt(share.link)} />
       </div>
       <div className="row">
@@ -117,7 +127,7 @@ export function Sharing({ item }: { item: LibraryDetail }) {
           rescan. Shared {date.format(new Date(share.createdAt))}
         </p>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           className={confirming ? "danger" : undefined}
           aria-disabled={pending}

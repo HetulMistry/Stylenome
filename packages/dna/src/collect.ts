@@ -481,6 +481,23 @@ export function collectPage(options: number | { limit: number }) {
       ) !== null ||
       element.closest("header")?.closest("main,article,section") === null;
     const { layers, image } = under(element);
+    // The label of a control often sits in elements inside it.
+    const labels =
+      /^(button|tab)$/.test(kind) && !text
+        ? Array.from(element.querySelectorAll("*")).filter(
+            (child) =>
+              !(child as SVGElement).ownerSVGElement &&
+              Array.from(child.childNodes).some(
+                (node) =>
+                  node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+              ) &&
+              shown(child),
+          )
+        : [];
+    // A label on a fill of its own says nothing about text on the control.
+    const label = labels.find(
+      (child) => under(child).layers.join() === layers.join(),
+    );
 
     elements.push({
       ...(kind && candidates.length && remaining-- > 0
@@ -503,7 +520,12 @@ export function collectPage(options: number | { limit: number }) {
           ? false
           : true,
       chrome,
-      color: style.color,
+      // Letters filled with a gradient hide their `color`, so none is recorded.
+      color: label
+        ? getComputedStyle(label).webkitTextFillColor
+        : labels.length
+          ? ""
+          : style.webkitTextFillColor,
       background: filled || tag === "body" ? style.backgroundColor : "",
       layers,
       overImage: image,

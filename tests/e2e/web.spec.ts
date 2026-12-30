@@ -30,6 +30,7 @@ test("the spectrum can pause, resume and switch to reduced motion", async ({
   await expect(page.locator(".size-label")).toHaveCSS("opacity", "1");
   await page.getByRole("button", { name: "#18243A" }).click();
   await expect(page.locator(".source code")).toContainText("#18243a");
+  await page.getByRole("button", { name: "Pluck the ribbon" }).press("Enter");
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -281,7 +282,9 @@ test("sign in, explore the first scan and revisit extracted colors", async ({
   await expect(page.getByRole("link", { name: "Palettes" })).toHaveCount(0);
 });
 
-test("the header and feature grid fit narrow screens", async ({ page }) => {
+test("the header fits narrow screens and spaces its links evenly on wide ones", async ({
+  page,
+}) => {
   await page.route("**/auth/session", (route) =>
     route.fulfill({
       headers: {
@@ -302,6 +305,15 @@ test("the header and feature grid fit narrow screens", async ({ page }) => {
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
   }
+
+  await page.setViewportSize({ width: 1440, height: 812 });
+  const [before, after] = await page.evaluate(() => {
+    const [logo, links, buttons] = [".wordmark", "nav", ".github"].map((part) =>
+      document.querySelector(`header ${part}`)!.getBoundingClientRect(),
+    );
+    return [links!.left - logo!.right, buttons!.left - links!.right];
+  });
+  expect(before).toBeCloseTo(after!, 0);
 });
 
 test("the trace runs behind the numbers and lights each pass in order", async ({
@@ -346,6 +358,67 @@ test("the trace runs behind the numbers and lights each pass in order", async ({
     );
 });
 
+test("the strand scrolls the page and names its sections", async ({ page }) => {
+  await page.goto("/");
+  const strand = page.locator(".strand");
+  const tag = strand.locator(".swatch-tag");
+  const { width, height } = page.viewportSize()!;
+  const x = width - 18;
+
+  // Held by its lit part, the page keeps pace with the pointer.
+  await page.mouse.move(x, 10);
+  await expect(tag).toHaveText(".hero");
+  await page.mouse.down();
+  await page.mouse.move(x - 200, 10 + height / 4, { steps: 4 });
+  await page.mouse.up();
+  const lag = await page.evaluate(
+    () => scrollY - document.documentElement.scrollHeight / 4,
+  );
+  expect(Math.abs(lag)).toBeLessThan(2);
+
+  // Pressed elsewhere, it brings that part of the page into view.
+  const section = page.locator("#how-it-works");
+  await expect(section).not.toBeInViewport();
+  let y = 0;
+  do {
+    y += 6;
+    await page.mouse.move(x, y);
+  } while (y < height && (await tag.textContent()) !== "#how-it-works");
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(section).toBeInViewport();
+
+  await page.getByRole("button", { name: "Change palette" }).click();
+  await expect(strand).toHaveCSS("filter", "hue-rotate(155deg)");
+
+  // A narrow window keeps the browser's scrollbar.
+  await page.setViewportSize({ width: 700, height });
+  await expect(strand).toBeHidden();
+});
+
+test("the hero ribbon names a swatch and ripples from it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator("astro-island:has(.spectrum)")).not.toHaveAttribute(
+    "ssr",
+  );
+  await page.locator(".spectrum").hover();
+  const tag = page.locator(".spectrum .swatch-tag");
+  await expect(tag).toHaveText(/^#[0-9A-F]{6}$/);
+  await expect(tag).toHaveCSS("opacity", "1");
+
+  const ripples = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(({ constructor }) => constructor === Animation).length,
+    );
+  expect(await ripples()).toBe(0);
+  await page.getByRole("button", { name: "Pluck the ribbon" }).press("Enter");
+  expect(await ripples()).toBe(await page.locator(".swatch").count());
+});
+
 test("mobile menu closes on Escape and follows section links", async ({
   page,
 }) => {
@@ -354,6 +427,10 @@ test("mobile menu closes on Escape and follows section links", async ({
   await page.goto("/");
   const main = page.getByRole("navigation", { name: "Main" });
   const menu = main.getByRole("button");
+  // A click before hydration is lost.
+  await expect(page.locator("astro-island:has(#menu)")).not.toHaveAttribute(
+    "ssr",
+  );
   await menu.click();
   await page.keyboard.press("Tab");
   const how = main.getByRole("link", { name: "How it works" });

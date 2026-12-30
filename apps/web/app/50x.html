@@ -1,0 +1,435 @@
+<!doctype html>
+<!--
+  The page for every server error. Caddy shows it while Nginx is away, Nginx
+  while the web app is, and the web app when one of its own pages breaks.
+  Nothing else can be loaded then, so everything it needs is in this file.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Stylenome is not answering</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23171719'/%3E%3Cpath fill='%23fff' d='M5 15 16 4h15L20 15zm0 8 6-6h20l-6 6zm0 9 7-7h15l-7 7z'/%3E%3C/svg%3E"
+    />
+    <noscript><meta http-equiv="refresh" content="8" /></noscript>
+    <!-- A copy of app/ui/theme-script.ts, which a test compares. -->
+    <!-- prettier-ignore -->
+    <script>(function(){var t,c,d=document.documentElement;try{t=localStorage.getItem("stylenome-theme");c=JSON.parse(localStorage.getItem("stylenome-custom-theme"))}catch(e){}if(c&&c.vars&&(c.base==="light"||c.base==="dark")){t=c.base;for(var k in c.vars)if(/^--[a-z-]+$/.test(k)&&/^#[0-9a-f]{6,8}$/i.test(c.vars[k]))d.style.setProperty(k,c.vars[k]);d.dataset.custom=""}if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.dataset.theme=t})()</script>
+    <style>
+      /* The tokens of globals.css, light and dark. */
+      :root {
+        color-scheme: light dark;
+        --color-foreground: light-dark(#161618, #ececf0);
+        --color-border: light-dark(#dedee3, #34343b);
+        --color-muted: light-dark(#61616b, #a3a3ad);
+        --color-background: light-dark(#fdfdfd, #121215);
+        --color-surface: light-dark(#ffffff, #1a1a1e);
+        --color-subtle: light-dark(#f4f4f6, #242429);
+        --color-line: light-dark(#e8e8ec, #29292f);
+        --color-soft-text: light-dark(#494951, #c3c3cc);
+        --color-accent: light-dark(#253fbd, #9db0ff);
+        --font-sans: "Geist Variable", Geist, system-ui, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+
+      body {
+        background: var(--color-background);
+        color: var(--color-foreground);
+        font: 16px/1.5 var(--font-sans);
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--color-accent);
+        outline-offset: 4px;
+      }
+
+      header {
+        border-bottom: 1px solid var(--color-line);
+      }
+
+      .wrap {
+        width: min(1184px, 88%);
+        margin-inline: auto;
+      }
+
+      .masthead {
+        display: flex;
+        align-items: center;
+        height: 84px;
+      }
+
+      .wordmark {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: inherit;
+        font-size: 24px;
+        font-weight: 600;
+        letter-spacing: -0.055em;
+        text-decoration: none;
+      }
+
+      main {
+        padding-block: 48px;
+      }
+
+      .head {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 24px 48px;
+        margin-bottom: 32px;
+      }
+
+      h1 {
+        margin-top: 8px;
+        font-size: clamp(34px, 4vw, 48px);
+        font-weight: 500;
+        line-height: 1.1;
+        letter-spacing: -0.04em;
+        text-wrap: balance;
+      }
+
+      .lede {
+        max-width: 32em;
+        margin-top: 12px;
+        color: var(--color-soft-text);
+        font-size: 17px;
+        line-height: 1.65;
+        text-wrap: pretty;
+      }
+
+      .lede a {
+        color: var(--color-accent);
+        text-underline-offset: 3px;
+      }
+
+      .button {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        height: 48px;
+        padding: 0 20px;
+        border: 1px solid var(--color-foreground);
+        border-radius: 8px;
+        background: var(--color-foreground);
+        color: var(--color-background);
+        font-size: 15px;
+        font-weight: 500;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .button:hover {
+        background: color-mix(
+          in srgb,
+          var(--color-foreground) 85%,
+          transparent
+        );
+      }
+
+      .artboard {
+        border: 1px solid var(--color-border);
+        border-radius: 16px;
+        background: var(--color-surface);
+        color: var(--color-muted);
+        font: 13px/20px var(--font-mono);
+        overflow: hidden;
+      }
+
+      .artboard p {
+        padding: 12px 20px;
+      }
+
+      .request {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        white-space: nowrap;
+      }
+
+      .path {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .art {
+        position: relative;
+        aspect-ratio: 1140 / 480;
+        border-block: 1px solid var(--color-line);
+        background: radial-gradient(
+            color-mix(in srgb, var(--color-foreground) 16%, transparent) 0.85px,
+            transparent 0.95px
+          )
+          0 0 / 16px 16px;
+      }
+
+      .art svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+
+      .digit {
+        fill: none;
+        stroke: var(--color-foreground);
+        stroke-width: 64;
+        stroke-linejoin: bevel;
+      }
+
+      .wheel {
+        position: absolute;
+        top: 50%;
+        left: 51.32%;
+        width: 35.09%;
+        aspect-ratio: 1;
+        translate: -50% -50%;
+      }
+
+      .wheel svg {
+        rotate: var(--turn, 0deg);
+      }
+
+      /* Out of ink. The gray climbs to the far side and back, without a seam. */
+      .wheel use {
+        --dry: calc(207 - 21 * max(var(--i) - 7, 7 - var(--i)));
+        fill: rgb(var(--dry) var(--dry) var(--dry));
+        stroke: #ffffff40;
+        stroke-width: 1.5;
+        transform: rotate(calc(var(--i) * 25.714deg));
+      }
+
+      /* The wheel is the clock. The last swatch has its ink at the next try. */
+      .filling use {
+        animation: ink 320ms both;
+        animation-delay: calc(var(--i) * var(--wait, 4s) / 14);
+      }
+
+      .ring {
+        fill: none;
+        stroke: #ffffffb3;
+        stroke-width: 3;
+      }
+
+      @keyframes ink {
+        to {
+          fill: var(--ink);
+        }
+      }
+
+      @media (max-width: 760px) {
+        .wrap {
+          width: min(100% - 40px, 560px);
+        }
+
+        .masthead {
+          height: 68px;
+        }
+
+        .wordmark {
+          gap: 6px;
+          font-size: 21px;
+        }
+
+        .wordmark svg {
+          width: 28px;
+        }
+
+        main {
+          padding-block: 32px;
+        }
+
+        .head {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .artboard p {
+          padding-inline: 16px;
+        }
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .button {
+          transition: background-color 150ms;
+        }
+
+        .wheel svg {
+          transition: rotate 640ms cubic-bezier(0.3, 1.5, 0.5, 1);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap masthead">
+        <a class="wordmark" href="/">
+          <svg
+            viewBox="0 0 36 36"
+            fill="currentColor"
+            width="34"
+            height="34"
+            aria-hidden="true"
+          >
+            <path d="M1 15 14 2h20L21 15z" />
+            <path d="m1 25 8-8h26l-8 8z" />
+            <path d="m2 34 7-7h19l-7 7z" />
+          </svg>
+          Stylenome
+        </a>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="head">
+        <div>
+          <h1>Stylenome is not answering</h1>
+          <p class="lede">
+            The server is restarting or has a problem. This page tries again by
+            itself and opens as soon as the site is back.
+          </p>
+        </div>
+        <a class="button" href="">Try again</a>
+      </div>
+      <section class="artboard" aria-label="Server error">
+        <p class="note" role="status">Refilling the ink for the next try</p>
+        <div class="art">
+          <svg viewBox="-70 -20 1140 480" aria-hidden="true">
+            <path
+              class="digit"
+              d="M278 72H112L98 226C120 202 150 190 184 190C240 190 278 226 278 278C278 332 236 368 178 368C130 368 94 346 74 306"
+            />
+            <path class="digit last" d="M768 172L942 380M942 172L768 380" />
+          </svg>
+          <div class="wheel filling" aria-hidden="true">
+            <svg viewBox="-200 -200 400 400">
+              <defs>
+                <rect
+                  id="swatch"
+                  x="-38"
+                  y="-192"
+                  width="76"
+                  height="112"
+                  rx="12"
+                />
+              </defs>
+              <use href="#swatch" style="--i: 0; --ink: #2964ff" />
+              <use href="#swatch" style="--i: 1; --ink: #5942ff" />
+              <use href="#swatch" style="--i: 2; --ink: #913aff" />
+              <use href="#swatch" style="--i: 3; --ink: #d833cf" />
+              <use href="#swatch" style="--i: 4; --ink: #ff386d" />
+              <use href="#swatch" style="--i: 5; --ink: #ff6034" />
+              <use href="#swatch" style="--i: 6; --ink: #ffad28" />
+              <use href="#swatch" style="--i: 7; --ink: #e3c92b" />
+              <use href="#swatch" style="--i: 8; --ink: #a5c93a" />
+              <use href="#swatch" style="--i: 9; --ink: #55b95a" />
+              <use href="#swatch" style="--i: 10; --ink: #1fae86" />
+              <use href="#swatch" style="--i: 11; --ink: #12a5ad" />
+              <use href="#swatch" style="--i: 12; --ink: #1596d1" />
+              <use href="#swatch" style="--i: 13; --ink: #1f7df0" />
+              <circle class="ring" r="98" />
+            </svg>
+          </div>
+        </div>
+        <p class="request">
+          <span class="path">Server error</span>
+          <span class="when">50x</span>
+        </p>
+      </section>
+    </main>
+    <script>
+      const find = (selector) => document.querySelector(selector);
+      const wheel = find(".wheel");
+      const note = find(".note");
+      const lastDigits = {
+        500: "M855 72C911 72 955 118 955 220S911 368 855 368S755 322 755 220S799 72 855 72Z",
+        502: "M758 152C758 104 798 72 852 72C908 72 946 104 946 152C946 190 926 216 888 250L756 368H964",
+        503: "M762 72H942L844 186C906 182 956 218 956 276C956 330 914 368 854 368C806 368 768 346 750 306",
+        504: "M972 302H738L896 40V400",
+      };
+
+      // The browser knows which answer brought this page.
+      const status =
+        performance.getEntriesByType("navigation")[0]?.responseStatus;
+      const known = lastDigits[status];
+      if (known) find(".last").setAttribute("d", known);
+      find(".path").textContent = location.pathname;
+      const time = new Date().toISOString().slice(11, 19);
+      find(".when").textContent = `${known ? status : "50x"} at ${time} UTC`;
+
+      // A page that broke breaks again, so only a missing server is asked again.
+      const broken = status === 500;
+      if (broken) {
+        document.title = "This page broke on our side";
+        find("h1").textContent = document.title;
+        find(".lede").textContent =
+          "Trying again may help. If the error stays, start from the ";
+        find(".lede").insertAdjacentHTML(
+          "beforeend",
+          '<a href="/">home page</a>.',
+        );
+        note.textContent = "The server ran out of ink on this page";
+        wheel.classList.remove("filling");
+      }
+
+      let wait = 4;
+      let turns = 0;
+      let timer;
+      let asking = false;
+
+      function refill(result) {
+        wheel.classList.remove("filling");
+        // Reading the layout in between starts the animation over.
+        wheel.getBoundingClientRect();
+        wheel.style.setProperty("--wait", `${wait}s`);
+        wheel.classList.add("filling");
+        note.textContent = `${result}. Next try in ${wait} seconds`;
+        timer = setTimeout(ask, wait * 1000);
+      }
+
+      async function ask() {
+        if (asking) return;
+        asking = true;
+        clearTimeout(timer);
+        wheel.style.setProperty("--turn", `${(++turns * 360) / 14}deg`);
+        const answer = await fetch(location.href, {
+          method: "HEAD",
+          cache: "no-store",
+          redirect: "manual",
+        }).catch(() => undefined);
+        if (answer && answer.status < 500) return location.reload();
+        asking = false;
+        if (broken) {
+          note.textContent = "The same error came back";
+          return;
+        }
+        wait = Math.min(wait * 2, 30);
+        refill("Still no answer");
+      }
+
+      find(".button").addEventListener("click", (event) => {
+        event.preventDefault();
+        ask();
+      });
+      if (!broken) refill("Refilling the ink");
+    </script>
+  </body>
+</html>

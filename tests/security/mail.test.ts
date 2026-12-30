@@ -169,9 +169,17 @@ it("logs in with the code of an email and tells no one who has an account", asyn
   );
   expect(new Set(answers.map((r) => `${r.statusCode} ${r.body}`)).size).toBe(1);
   expect(answers[0]!.statusCode).toBe(202);
-  await arrived(1);
-  const { id, variables } = sent[0]!.template;
+  await arrived(2);
+  const login = sent.find(({ to }) => to === owner.email)!;
+  const { id, variables } = login.template;
   expect(id).toBe("stylenome-login");
+  expect(sent.find(({ to }) => to === "nobody@example.com")?.template).toEqual({
+    id: "stylenome-register",
+    variables: {
+      SITE: "design.example.com",
+      LINK: `${origin}/signup#email=nobody%40example.com`,
+    },
+  });
   expect(variables.CODE).toMatch(/^\d{4} \d{4}$/);
   const code = variables.CODE!.replace(" ", "");
   const answer = (email: string, value = code) =>
@@ -185,9 +193,29 @@ it("logs in with the code of an email and tells no one who has an account", asyn
   const again = await answer(owner.email);
   expect(again.statusCode).toBe(401);
   expect(again.json().message).toBe(unknown.json().message);
-  expect((await post("login", linkIn(sent[0]!))).statusCode).toBe(410);
+  expect((await post("login", linkIn(login))).statusCode).toBe(410);
   // The password still works next to it.
   expect((await post("login", oldLogin)).statusCode).toBe(200);
+});
+
+it("sends one reminder without granting access or replacing a pending sign-up", async () => {
+  await open();
+  const { email } = owner;
+  for (const address of [email.toUpperCase(), email, devLogin.email])
+    expect((await post("link", { email: address })).statusCode).toBe(202);
+  await arrived(1);
+  expect(sent[0]!.template.id).toBe("stylenome-register");
+  expect((await post("login", { email, code: "00000000" })).statusCode).toBe(
+    401,
+  );
+  expect((await post("register", owner)).statusCode).toBe(202);
+  expect(sent[1]!.template.id).toBe("stylenome-sign-up");
+  await post("link", { email });
+  refusals = [422];
+  expect((await post("register", owner)).statusCode).toBe(502);
+  const loggedIn = await post("login", linkIn(sent[1]!));
+  expect(await session(cookieOf(loggedIn))).toMatchObject(owner);
+  expect(sent).toHaveLength(3);
 });
 
 it("ends a code after five wrong tries and keeps its link", async () => {
@@ -283,9 +311,6 @@ it("replaces older links, limits them to three and ends them after an hour", asy
     await arrived(count);
   }
   expect((await post("forgot", { email: owner.email })).statusCode).toBe(202);
-  // Signing up with a known address emails its owner, so it shares the limit.
-  expect((await post("register", owner)).statusCode).toBe(429);
-  expect(sent).toHaveLength(3);
   const [first, , newest] = sent.map(linkIn);
   expect((await post("password", { ...first!, password })).statusCode).toBe(
     410,
@@ -294,8 +319,40 @@ it("replaces older links, limits them to three and ends them after an hour", asy
   expect((await post("password", { ...newest!, password })).statusCode).toBe(
     410,
   );
+  await post("forgot", { email: owner.email });
+  await arrived(4);
+  // Signing up with a known address emails its owner a login link.
   expect((await post("register", owner)).statusCode).toBe(202);
-  expect(sent[3]!.template.id).toBe("stylenome-login");
+  expect(sent.map(({ template }) => template.id).slice(3)).toEqual([
+    "stylenome-password-reset",
+    "stylenome-login",
+  ]);
+});
+
+it.each(["link", "forgot"])(
+  "limits sign-ups alike for every address, whatever %s requests came before",
+  async (path) => {
+    await withAccount();
+    for (const email of [owner.email, "new@example.com"]) {
+      for (let i = 0; i < 3; i++) await post(path, { email });
+      const answers = [];
+      for (let i = 0; i < 4; i++)
+        answers.push((await post("register", { ...owner, email })).statusCode);
+      expect(answers).toEqual([202, 202, 202, 429]);
+    }
+  },
+);
+
+it("counts parallel sign-ups, but no failed ones, for an hour", async () => {
+  await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const signUp = async () => (await post("register", owner)).statusCode;
+  refusals = [422];
+  expect(await signUp()).toBe(502);
+  expect([await signUp(), await signUp()]).toEqual([202, 202]);
+  expect((await Promise.all([signUp(), signUp()])).sort()).toEqual([202, 429]);
+  vi.setSystemTime(Date.now() + 60 * 60_000);
+  expect(await signUp()).toBe(202);
 });
 
 it("does not leave a session behind for a password that was just replaced", async () => {
@@ -348,6 +405,7 @@ it("retries a busy mail service with one key and reports a refusal", async () =>
 
 it("claims an operator server through a link and refuses everyone after", async () => {
   await open({ singleOperator: true });
+  await post("link", { email: "second@example.com" });
   await post("register", owner);
   expect((await post("login", linkIn(sent[0]!))).statusCode).toBe(200);
   for (const email of [owner.email, "second@example.com"])

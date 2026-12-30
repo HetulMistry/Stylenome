@@ -29,17 +29,17 @@ const host = hosted && Astro.site?.host;
     <p>
       An account stores your name, your email address and a salted password
       hash. A session cookie keeps you signed in for up to seven days. Logging out
-      revokes that session. Your browser also remembers preferences such as
-      your theme and sidebar layout in local storage.
+      revokes that session. Your browser also remembers your theme, your sidebar
+      layout and how you last logged in, all in local storage.
     </p>
     <p>
       {
         host
           ? "Login, sign-up and password emails"
           : "Email is off by default. If your installation uses it, login, sign-up and password emails"
-      }
+      }{" "}
       are delivered by Resend, which receives your address, the
-      link and the code. <a href="https://resend.com/legal/privacy-policy">Resend’s privacy policy</a>
+      link and the code. <a href="https://resend.com/legal/privacy-policy">Resend’s privacy policy</a>{" "}
       applies.
     </p>
     <p>
@@ -47,10 +47,18 @@ const host = hosted && Astro.site?.host;
         host
           ? "If you continue with Google or GitHub,"
           : "Google and GitHub logins are off by default too. If the login page shows them,"
-      }
+      }{" "}
       Clerk confirms your address and keeps your name, address and login
-      times. <a href="https://clerk.com/legal/privacy">Clerk’s privacy policy</a>
+      times. <a href="https://clerk.com/legal/privacy">Clerk’s privacy policy</a>{" "}
       applies.
+    </p>
+    <p>
+      Choosing Google or GitHub also loads Clerk’s script. Clerk then
+      stores cookies and local storage entries in your browser to run the login
+      and stop abuse. They include bot protection cookies from Cloudflare, which
+      Clerk uses. Some can stay for more than a year, even if you don’t finish
+      logging in or you log out later. Clerk stores nothing if you use email or a
+      password instead.
     </p>
 
     <h2>Scans and bookmarks</h2>
@@ -70,7 +78,7 @@ const host = hosted && Astro.site?.host;
     <h2>Share links and coding assistants</h2>
     <p>
       Anyone who has a share link and can reach the server can read
-      that design and its screenshots, including later rescans. Choose
+      that design and its screenshots, including later rescans. Choose{" "}
       <strong>Revoke links</strong> on the design page to stop future access
       through those links. Recipients may keep copies they already downloaded.
       A coding assistant can also pass the data to its model provider.
@@ -87,16 +95,16 @@ const host = hosted && Astro.site?.host;
       }
     </p>
     <p>
-      Following the repository link takes you to GitHub, where
-      <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>
+      Following the repository link takes you to GitHub, where{" "}
+      <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>{" "}
       applies.
     </p>
 
     <h2>Retention and deletion</h2>
     <p>
       Your account and what you save stay until you delete them. You can
-      remove bookmarks from the dashboard and clear browser preferences in
-      your browser’s site settings. <strong>Delete account</strong> in the
+      remove bookmarks from the dashboard and clear cookies and browser
+      preferences in your browser’s site settings. <strong>Delete account</strong> in the
       active sessions dialog removes your account with its designs, page scans,
       bookmarks and share links. Backups keep copies until they expire.
     </p>
@@ -116,6 +124,6 @@ const host = hosted && Astro.site?.host;
         )
       }
     </p>
-    <p class="updated">Updated <time datetime="2026-12-28">December 28, 2026</time></p>
+    <p class="updated">Updated <time datetime="2026-12-30">December 30, 2026</time></p>
   </article>
 </Reading>

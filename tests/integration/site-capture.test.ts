@@ -2,6 +2,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 import { scanSite } from "../../packages/core/src/site.js";
+import {
+  cssTokens,
+  renderDeveloperDocs,
+  renderDna,
+} from "../../packages/dna/src/index.js";
 
 async function scan(files: Record<string, [type: string, body: string]>) {
   const server = createServer((request, response) => {
@@ -174,3 +179,45 @@ it("is not misled by tabs, clickable cards and small dark tweaks", async () => {
     tiles: ["1-1440-p1.jpg", "1-1440-p2.jpg", "1-1440-p3.jpg"],
   });
 }, 60_000);
+
+it.each([
+  ["transparent", ".label { color: transparent }", undefined],
+  [
+    "hidden by its fill",
+    ".label { color: #f2f6fa; -webkit-text-fill-color: transparent }",
+    undefined,
+  ],
+  // A brand pair below 4.5 is still what people see.
+  ["plain", ".label { color: #8a8a8a; background: none }", "#8a8a8a"],
+])(
+  "reads the painted color of a button label that is %s",
+  async (_, label, expected) => {
+    const dna = await scan({
+      "/": [
+        "text/html",
+        `<!doctype html><title>Gradient</title><style>
+        body { margin: 0; background: #0d0f14; color: #f2f6fa; font: 16px sans-serif }
+        .cta { display: inline-flex; background: #fff; border-radius: 999px; padding: 8px 16px }
+        .label { background: linear-gradient(90deg, #3245ff, #b845ed); background-clip: text }
+        ${label}</style>
+        <main><h1>Build it</h1><p>Some text for people</p>
+        <a class="cta" href="#"><span class="label">Get started</span></a></main>`,
+      ],
+    });
+    const role = (name: string) =>
+      dna.color.colors.find((c) => c.role === name)?.hex;
+    expect(role("accent")).toBe("#ffffff");
+    expect(role("accent-text")).toBe(expected);
+    const button = dna.components.components.find((c) => c.kind === "button")!;
+    expect(button.variants[0]!.style.color).toBe(
+      expected && "var(--color-accent-text)",
+    );
+    for (const file of [
+      renderDna(dna),
+      cssTokens(dna),
+      renderDeveloperDocs(dna),
+    ])
+      expect(file.includes("accent-text")).toBe(Boolean(expected));
+  },
+  60_000,
+);

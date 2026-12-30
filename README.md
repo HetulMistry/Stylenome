@@ -202,7 +202,7 @@ A role counts as drifted if it appears, disappears or changes beyond the thresho
 
 1. Select at least two indexed websites in **Scan history** or **Library** and choose **Mash up selected**.
 2. Pick a source for each part of the design. Try the colors of one site with the typography and spacing of another. You can also mix shape, components, motion, responsive behavior and voice.
-3. Adjust accent, hue, radius, spacing or motion in the local preview. A sample page shows the mix with its buttons, cards, form, dark theme and movement. It uses extracted tokens and available local fonts. Select **Create mashup** to save.
+3. Adjust accent, hue, radius, spacing or motion in the local preview. A sample page shows the mix with its buttons, cards, form and movement, in light and dark and at phone, tablet and desktop width. It uses extracted tokens and available local fonts. Select **Create mashup** to save.
 
 To switch sources, expand **Choose indexed websites** and start a new draft. Only selected designs feed previews, menus and suggestions. A new draft replaces unsaved edits.
 
@@ -313,7 +313,7 @@ The fixture scan prints artifact keys and SHA-256 hashes. Replace `<artifact-key
   <img alt="Design files connect through Stylenome to a coding terminal" src="docs/assets/connect-light.svg" width="100%" />
 </picture>
 
-By default, only the owner can open a design, its screenshots and its downloads. To give a local coding agent access to one design, select **Create share link** on its page.
+By default, only the owner can open a design, its screenshots and its downloads. To share one design, right-click it in the library and select **Create share link**. That copies a link to a sample page in the design, which anyone who has it can open. The design's own page also has the links for a local coding agent.
 
 > [!WARNING]
 > Anyone who can reach the API and has the link can read that design and its screenshots without logging in, even after a rescan. **Revoke links** ends access. Keep the API on loopback. Local agents may forward results to their model.

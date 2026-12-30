@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LibraryDetail } from "@stylenome/api-client";
+import { ApiRequestError, type LibraryDetail } from "@stylenome/api-client";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -14,6 +14,7 @@ import { useState } from "react";
 import { api } from "../../../lib/api";
 import { explain, useRequiredSession } from "../../account";
 import { Button, buttonVariants } from "../../ui/button";
+import { Failure } from "../../ui/failure";
 import { ColorSwatch } from "../color-swatch";
 import { DesignFace } from "../design-face";
 import {
@@ -100,7 +101,8 @@ function Indexing({
 
 export function DesignDetail({ id }: { id: string }) {
   const client = useQueryClient();
-  const email = useRequiredSession().data?.email;
+  const session = useRequiredSession();
+  const email = session.data?.email;
   const design = useQuery({
     queryKey: ["library", id],
     queryFn: () => api.libraryItem(id),
@@ -129,8 +131,26 @@ export function DesignDetail({ id }: { id: string }) {
   const rescan = useRescan();
   const [renaming, setRenaming] = useState(false);
 
-  if (design.error && !design.data)
-    return <p role="alert">{explain(design.error)}</p>;
+  const missed = session.error ?? design.error;
+  if (missed && !design.data)
+    return missed instanceof ApiRequestError && missed.status === 404 ? (
+      <Failure
+        title="Design not found"
+        text="It may have been deleted, or it belongs to another account."
+      >
+        <a href="/dashboard" className={buttonVariants()}>
+          All designs
+        </a>
+      </Failure>
+    ) : (
+      <Failure title="This design did not load" text={explain(missed)}>
+        <Button
+          onClick={() => void (session.error ? session : design).refetch()}
+        >
+          Try again
+        </Button>
+      </Failure>
+    );
   if (!design.data) return <p role="status">Loading the design</p>;
   const item = design.data;
   const error = save.error ?? remove.error ?? rescan.error;
@@ -194,7 +214,7 @@ export function DesignDetail({ id }: { id: string }) {
                 Save
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={() => setRenaming(false)}
               >
@@ -262,7 +282,7 @@ export function DesignDetail({ id }: { id: string }) {
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               aria-expanded={renaming}
               onClick={() => setRenaming(!renaming)}

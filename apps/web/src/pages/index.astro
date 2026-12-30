@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import Layout from "../Layout.astro";
 import SiteFooter from "../SiteFooter.astro";
+import Strand from "../Strand.astro";
 import { AccountLink } from "../../app/account-link";
 import { AgentTerminal } from "../../app/agent-terminal";
 import { Navigation } from "../../app/navigation";
@@ -144,15 +145,7 @@ docker compose up -d --build`,
   },
 ];
 
-const blades = [
-  "#2964ff",
-  "#5942ff",
-  "#913aff",
-  "#d833cf",
-  "#ff386d",
-  "#ff6034",
-  "#ffad28",
-];
+const blades = [1, 2, 3, 4, 5, 6, 7].map((n) => `var(--swatch-${n})`);
 
 const home = Astro.site?.href;
 const description =
@@ -601,6 +594,7 @@ const description =
     </section>
   </main>
   <SiteFooter />
+  <Strand />
   <script>
     const curve = document.querySelector<HTMLButtonElement>(".curve")!;
     const line = curve.querySelector(".curve-line")!;
@@ -638,7 +632,8 @@ const description =
       const [name, filter] = palettes[palette]!;
       fan.title = name;
       fan.setAttribute("aria-label", `Change palette. ${name}`);
-      fan.style.setProperty("--palette", filter);
+      // On the root, because the scrollbar strand wears the same palette.
+      document.documentElement.style.setProperty("--palette", filter);
     });
 
     // Pointer position for the spotlight, the card tilt and the swatch fan.

@@ -127,6 +127,7 @@ test.describe("hosted build", () => {
     const text = page.getByRole("article");
     await expect(text).toContainText("This policy covers");
     await expect(text).toContainText("Server logs record the IP address");
+    await expect(text).toContainText("Clerk then stores cookies");
     await expect(text).not.toContainText("your installation");
     await expect(text.getByRole("link", { name: /^contact@/ })).toHaveAttribute(
       "href",

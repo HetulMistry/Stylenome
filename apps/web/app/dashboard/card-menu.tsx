@@ -24,7 +24,7 @@ import { api } from "../../lib/api";
 import { explain } from "../account";
 import { Button } from "../ui/button";
 import { CopyItem, Menu, type MenuHandle } from "../ui/menu";
-import { buildPrompt, running, useDelete, useRescan } from "./shared";
+import { buildPrompt, pageLink, running, useDelete, useRescan } from "./shared";
 
 export function useCardMenu() {
   const menu = useRef<MenuHandle>(null);
@@ -82,7 +82,11 @@ function CardMenu({
   });
   const remove = useDelete();
   const rescan = useRescan();
-  const error = update.error ?? remove.error ?? rescan.error;
+  const create = useMutation({
+    mutationFn: (id: string) => api.shareItem(id),
+    onSettled: () => client.invalidateQueries({ queryKey: ["library"] }),
+  });
+  const error = update.error ?? remove.error ?? rescan.error ?? create.error;
 
   return (
     <>
@@ -95,6 +99,9 @@ function CardMenu({
             onRename={(name) => update.mutate({ id: item.id, name })}
             onRescan={() => rescan.mutate(item.id)}
             onSave={() => update.mutate({ id: item.id, saved: !item.saved })}
+            onShare={async () =>
+              pageLink((await create.mutateAsync(item.id)).link)
+            }
             onDelete={() => remove.mutate(item.id)}
           />
         )}
@@ -109,6 +116,7 @@ function Items({
   onRename,
   onRescan,
   onSave,
+  onShare,
   onDelete,
 }: {
   item: LibraryItem;
@@ -116,6 +124,7 @@ function Items({
   onRename: (name: string) => void;
   onRescan: () => void;
   onSave: () => void;
+  onShare: () => Promise<string>;
   onDelete: () => void;
 }) {
   const [renaming, setRenaming] = useState(false);
@@ -183,16 +192,14 @@ function Items({
       {link && (
         <>
           {!share && (
-            <a href={page} role="menuitem" onClick={onClose}>
-              <Link2 aria-hidden="true" /> Create share link
-            </a>
+            <CopyItem label="Create share link" icon={Link2} text={onShare} />
           )}
           {share && (
             <>
               <CopyItem
                 label="Copy design link"
                 icon={Link2}
-                text={() => share.link}
+                text={() => pageLink(share.link)}
               />
               <CopyItem
                 label="Copy build prompt"

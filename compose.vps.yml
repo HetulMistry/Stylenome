@@ -27,6 +27,7 @@ services:
       STYLENOME_OPEN_SIGNUP: ${STYLENOME_OPEN_SIGNUP:-}
     volumes:
       - ./infrastructure/nginx/stylenome.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./apps/web/app/50x.html:/usr/share/nginx/html/50x.html:ro
     depends_on:
       web:
         condition: service_healthy

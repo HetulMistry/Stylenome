@@ -124,7 +124,7 @@ export async function createApp({
     request.log.error({ err: error }, "Request failed");
     return reply.code(500).send({
       code: "INTERNAL_ERROR",
-      message: "The request failed.",
+      message: "Something went wrong on the server. Try again in a moment.",
       requestId: request.id,
     });
   });

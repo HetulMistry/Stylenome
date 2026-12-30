@@ -1,0 +1,90 @@
+/* The open guide sits beside the list of all of them. */
+.guide-reader {
+  container-type: inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.guide-reader > * {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  box-shadow: var(--desk-shadow);
+}
+
+.guide-reader > ul {
+  flex: 1 1 260px;
+  padding: 12px;
+
+  a {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 10px;
+  }
+
+  a:hover {
+    background: var(--color-subtle);
+  }
+
+  a:focus-visible {
+    outline-offset: -3px;
+  }
+
+  a[aria-current] {
+    background: var(--color-subtle);
+    box-shadow:
+      inset 0 0 0 1px var(--color-border),
+      inset 0 2px 3px var(--shade);
+  }
+
+  strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 550;
+  }
+
+  small {
+    display: block;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+}
+
+/* The text keeps the styles of the public guides in reading.css. */
+.guide-reader > .reading {
+  flex: 3 1 540px;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 40px);
+
+  > h2 {
+    margin-top: 0;
+  }
+
+  > .lede {
+    margin: 0 0 32px;
+    font-size: 17px;
+  }
+
+  h3 {
+    margin: 36px 0 12px;
+    font-size: 18px;
+    font-weight: 550;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Side by side, the list stays in view while a long guide scrolls. */
+@container (min-width: 824px) {
+  .guide-reader > ul {
+    position: sticky;
+    top: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-reader > .reading > * {
+    animation: rise 220ms var(--ease-out) backwards;
+  }
+}

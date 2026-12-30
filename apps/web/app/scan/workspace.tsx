@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { api, siteAddress } from "../../lib/api";
 import { explain, useRequiredSession } from "../account";
 import { Button } from "../ui/button";
+import { Failure } from "../ui/failure";
 import { ScanReport } from "./report";
 
 const progress: Record<Exclude<ScanStatus, "failed">, string> = {
@@ -56,7 +57,9 @@ export function ScanWorkspace({ savedId }: { savedId?: string | undefined }) {
 
   if (!session.data?.email)
     return session.error ? (
-      <p role="alert">{explain(session.error)}</p>
+      <Failure title="This page did not load" text={explain(session.error)}>
+        <Button onClick={() => void session.refetch()}>Try again</Button>
+      </Failure>
     ) : (
       <p role="status">Checking your session</p>
     );

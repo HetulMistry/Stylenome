@@ -128,6 +128,143 @@ test("a login link waits for a click and is remembered as the last way in", asyn
   expect(await lastUsed(page)).toContain("Email me a login link");
 });
 
+for (const method of ["email", "password"])
+  test(`${method} login offers registration with an editable address`, async ({
+    page,
+  }) => {
+    const posted = await server(page, { mail: method === "email" }, (path) =>
+      path === "/auth/login"
+        ? {
+            status: 401,
+            json: {
+              code: "INVALID_LOGIN",
+              message: "The email or password is incorrect.",
+            },
+          }
+        : undefined,
+    );
+    await page.goto("/login");
+    const address = "owner+design@example.test";
+    await page.getByLabel("Email", { exact: true }).fill(address);
+    if (method === "email") {
+      await page.getByRole("button", { name: "Email me a login link" }).click();
+      await expect(page.getByText("Check your inbox")).toBeVisible();
+    } else {
+      await page
+        .getByLabel("Password", { exact: true })
+        .fill("incorrect-password");
+      await page.getByRole("button", { name: "Log in" }).click();
+      await expect(
+        page.getByText("Haven’t registered this email yet?"),
+      ).toBeVisible();
+    }
+    await page.getByRole("link", { name: "Create account" }).press("Enter");
+    const field = page.getByLabel("Email", { exact: true });
+    await expect(field).toHaveValue(address);
+    await expect(field).toBeEditable();
+    expect(new URL(page.url()).search).toBe("");
+    await expect(page.getByRole("checkbox")).not.toBeChecked();
+    expect(posted["/auth/register"]).toBeUndefined();
+  });
+
+for (const [mode, path, action] of [
+  ["login", "/auth/link", "Email me a login link"],
+  ["signup", "/auth/register", "Create account"],
+  ["forgot", "/auth/forgot", "Send link"],
+] as const)
+  test(`${mode} resends in place and lets the user correct a long email`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    const address = "a".repeat(64) + "@" + "b".repeat(58) + ".test";
+    let requests = 0;
+    const posted = await server(page, { mail: true }, (target) => {
+      if (target === path && ++requests === 2)
+        return {
+          status: 429,
+          json: { code: "TOO_MANY_LINKS", message: "Use the newest link." },
+        };
+      return undefined;
+    });
+    await page.goto("/" + mode);
+    const name = page.getByLabel("Name", { exact: true });
+    const field = page.getByLabel("Email", { exact: true });
+    if (mode === "signup") {
+      await name.fill("Reader");
+      await page.getByRole("checkbox").check();
+    }
+    await field.fill(address);
+    await page.getByRole("button", { name: action }).click();
+    await expect(page.getByText("Check your inbox")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+    const resend = page.getByRole("button", { name: "Send another email" });
+    await resend.press("Enter");
+    await expect(page.getByText("Use the newest link.")).toBeVisible();
+    if (mode !== "forgot")
+      await expect(
+        page.getByLabel("Or enter the code from the email"),
+      ).toBeEditable();
+    await resend.click();
+    await expect(page.getByText(/Request received/)).toBeVisible();
+    expect(requests).toBe(3);
+    expect(posted[path]).toEqual(
+      mode === "signup"
+        ? { email: address, name: "Reader" }
+        : { email: address },
+    );
+    await page.getByRole("button", { name: "Edit email" }).press("Enter");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(address);
+    if (mode === "signup") await expect(name).toHaveValue("Reader");
+  });
+
+test("invalid email links offer recovery without a credential form", async ({
+  page,
+}) => {
+  const posted = await server(page, { mail: true });
+  for (const mode of ["login", "password"]) {
+    for (const fragment of [
+      `token=${token}`,
+      `email=${email}`,
+      `email=bad&token=${token}`,
+      `email=${email}&token=short`,
+    ]) {
+      await page.goto(`/${mode}#${fragment}`);
+      await expect(page.getByText("This link is incomplete")).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Request a new link" }),
+      ).toHaveAttribute("href", mode === "password" ? "/forgot" : "/login");
+      await expect(page.getByRole("main").locator("form")).toHaveCount(0);
+    }
+  }
+  expect(posted).toEqual({});
+});
+
+test("a failed session refresh retries without submitting a used link", async ({
+  page,
+}) => {
+  let logins = 0;
+  let offline = true;
+  await server(page, { mail: true }, (path) => {
+    if (path === "/auth/login") logins++;
+    if (path === "/auth/session" && logins)
+      return offline
+        ? { status: 503, json: { code: "UNAVAILABLE", message: "Try again" } }
+        : { json: { email, mail: true, onboarding: true } };
+    return undefined;
+  });
+  await page.goto("/login" + link);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("We couldn’t check your session")).toBeVisible();
+  await expect(page).toHaveURL("/login");
+  offline = false;
+  await page.getByRole("button", { name: "Try again" }).press("Enter");
+  await expect(page).toHaveURL(/\/welcome/);
+  expect(logins).toBe(1);
+});
+
 test("Google comes back logged in, and GitHub explains an unknown address", async ({
   page,
 }) => {
@@ -196,6 +333,10 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
   expect(await lastUsed(page)).toContain("Google");
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByRole("alert")).toHaveText("No account here uses it.");
+  await expect(page.getByText("Register to continue")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Create account" }),
+  ).toHaveAttribute("href", "/signup");
   expect(posted["/auth/clerk"]).toEqual({ token: "known", signup: false });
   await expect(page).toHaveURL("/login");
   expect(await lastUsed(page)).toContain("Google");
@@ -217,6 +358,9 @@ test("a forgotten password leads to a link and never reveals an account", async 
     `If ${email} has an account`,
   );
   expect(posted["/auth/forgot"]).toEqual({ email });
+  await expect(
+    page.getByRole("link", { name: "Create account" }),
+  ).toBeVisible();
 });
 
 test("an emailed link sets a password of at least 12 characters", async ({
@@ -278,9 +422,10 @@ test("screens a server cannot serve lead back to the login page", async ({
   await expect(page.getByRole("button", { name: /link|Continue/ })).toHaveCount(
     0,
   );
-  // Without email there is no reset, so the page says what helps instead.
-  await page.getByRole("link", { name: "Forgot password?" }).click();
-  await expect(page).toHaveURL(/\/forgot\/?$/);
+  await expect(
+    page.getByRole("link", { name: "Forgot password?" }),
+  ).toHaveCount(0);
+  await page.goto("/forgot");
   await expect(page.getByRole("main")).toContainText(
     "This server does not send email",
   );
@@ -319,13 +464,19 @@ for (const path of ["/login", "/signup"])
     );
   });
 
-test("a server that takes no more accounts says so on its sign-up page", async ({
+test("a full server keeps login available and closes sign-up", async ({
   page,
 }) => {
   await server(page, { mail: true, full: true });
   await page.goto("/login");
-  await page.getByRole("link", { name: "Create account" }).click();
-  await expect(page).toHaveURL(/\/signup\/?$/);
+  await expect(page.getByText(/New accounts are closed/)).toBeVisible();
+  const create = page.getByRole("link", { name: "Create account" });
+  await expect(create).toHaveCount(0);
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a login link" }).click();
+  await expect(page.getByText("Check your inbox")).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await page.goto("/signup");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(
     "New accounts are closed",

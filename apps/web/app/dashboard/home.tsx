@@ -383,7 +383,9 @@ export function Home({ items }: { items: LibraryItem[] }) {
               ) : ready ? (
                 <a href={"/dashboard/" + ready.id}>Open report</a>
               ) : (
-                <a href="/guides/extract-design-tokens/">Read guide</a>
+                <a href="/dashboard?tab=guides&guide=extract-design-tokens">
+                  Read guide
+                </a>
               )}
             </li>
             <li>

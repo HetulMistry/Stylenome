@@ -99,12 +99,6 @@ footer {
   letter-spacing: -0.055em;
 }
 
-nav {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
 #menu {
   display: flex;
   align-items: center;
@@ -196,10 +190,34 @@ h1 {
   mask-image: radial-gradient(ellipse, #000 40%, transparent 74%);
 }
 
-.spectrum > svg {
+/* Only the swatches take the pointer, so the gaps around them stay inert. */
+.ribbon {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  /* Drawn inside, clear of the headline. */
+  outline-offset: -8px;
+  pointer-events: none;
+}
+
+.ribbon > svg {
   position: relative;
   width: 100%;
   overflow: visible;
+}
+
+.slice {
+  pointer-events: auto;
+}
+
+.spectrum .swatch-tag {
+  left: clamp(52px, var(--x, 0px), 100% - 52px);
+  top: var(--y, 0);
+  translate: -50% calc(-100% - 16px);
+}
+
+.spectrum:has(.slice:hover) .swatch-tag {
+  opacity: 1;
 }
 
 .motion-control,
@@ -852,6 +870,14 @@ footer .wordmark svg {
     max-width: 39vw;
   }
 
+  .intro .actions {
+    max-width: 40vw;
+  }
+
+  .intro .actions a {
+    flex-grow: 1;
+  }
+
   .family {
     gap: 12px;
   }
@@ -933,13 +959,15 @@ footer .wordmark svg {
   }
 }
 
-@media (min-width: 1001px) and (max-width: 1260px) {
+/* Even space on both sides. The logo and the buttons differ in width, so
+   links centered on the page would crowd the buttons. */
+@media (min-width: 1001px) {
   header nav {
-    position: static;
-    transform: none;
     margin-left: auto;
   }
+}
 
+@media (min-width: 1001px) and (max-width: 1260px) {
   #menu {
     gap: 18px;
   }
@@ -947,8 +975,6 @@ footer .wordmark svg {
 
 @media (max-width: 1000px) {
   header nav {
-    position: static;
-    transform: none;
     order: 1;
   }
 
@@ -988,12 +1014,39 @@ footer .wordmark svg {
   }
 }
 
+@media (max-width: 1000px) and (scripting: none) {
+  #top .masthead {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 12px;
+  }
+
+  #top nav {
+    width: 100%;
+  }
+
+  .menu-toggle {
+    display: none;
+  }
+
+  #menu {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 0;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+  }
+}
+
 @media (max-width: 760px) {
   .hero {
     flex-direction: column;
     align-items: stretch;
-    padding: 56px 0 32px;
-    gap: 28px;
+    padding: clamp(32px, 10vw, 56px) 0 32px;
+    gap: 20px;
   }
 
   h1 {
@@ -1004,6 +1057,10 @@ footer .wordmark svg {
     max-width: 27em;
     font-size: 17px;
     margin-top: 20px;
+  }
+
+  .intro .actions {
+    max-width: 400px;
   }
 
   .actions {
@@ -1023,7 +1080,7 @@ footer .wordmark svg {
 
   .annotation {
     border-radius: 6px;
-    min-height: 32px;
+    min-height: 40px;
   }
 
   .hex-label {
@@ -1073,13 +1130,29 @@ footer .wordmark svg {
     padding-inline: 10px;
   }
 
+  #sample :is(.scheme, .report-bar a, .source button),
+  .sizes button {
+    min-height: 44px;
+  }
+
+  #sample .scheme,
+  .spectrum .motion-control {
+    width: 44px;
+    height: 44px;
+  }
+
   .report-body > div {
     padding: 20px 16px;
   }
 
-  .masthead .github {
-    width: 36px;
+  #top :is(.github, .theme-toggle, .theme-palette) {
+    width: 40px;
+    height: 40px;
     padding: 0;
+  }
+
+  #top :is(.wordmark, .account) {
+    min-height: 40px;
   }
 
   .github span {
@@ -1182,7 +1255,9 @@ footer .wordmark svg {
   }
 
   .family {
-    display: block;
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
   }
 
   .palette {
@@ -1237,8 +1312,11 @@ footer .wordmark svg {
 
   .swatch {
     animation: unfold 480ms var(--ease-out) backwards;
-    rotate: var(--turn, 0deg);
     transition: rotate 540ms var(--ease-out);
+  }
+
+  .slice {
+    transition: translate 320ms var(--ease-out);
   }
 
   .twist {
@@ -1300,20 +1378,10 @@ footer .wordmark svg {
       color 220ms var(--ease-out);
   }
 
-  .masthead a,
-  main a,
-  footer a,
-  .report button {
-    transition-property: color, background-color, border-color, transform;
+  :where(.masthead, main, footer) a {
+    transition-property: color, background-color, border-color;
     transition-duration: 160ms;
     transition-timing-function: var(--ease-out);
-  }
-
-  .actions a:active,
-  .report-bar a:active,
-  .report button:active,
-  .github:active {
-    transform: scale(0.98);
   }
 
   .actions .lucide-arrow-down,
@@ -1862,24 +1930,15 @@ button.danger {
   border-radius: 8px;
 }
 
-.page-frame[data-phone="true"] {
-  max-width: 390px;
-}
-
-.page-frame iframe {
-  display: block;
-  width: 100%;
+.page-frame > div {
   height: 100%;
 }
 
-/* The editor column is narrow, so the desktop page is shown at half size. */
-@media (min-width: 761px) {
-  .mix-stage .page-frame:not([data-phone="true"]) iframe {
-    width: 200%;
-    height: 200%;
-    transform: scale(0.5);
-    transform-origin: 0 0;
-  }
+/* The page keeps its real width and is scaled to the room there is. */
+.page-frame iframe {
+  display: block;
+  max-width: none;
+  transform-origin: 0 0;
 }
 
 .mix-stage .page-frame {
@@ -2496,14 +2555,17 @@ button.danger {
   grid-column: 1 / -1;
 }
 
-.preview-controls button {
-  width: 36px;
-  padding: 0;
+.preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
 }
 
-.preview-controls button[aria-pressed="true"] {
-  background: var(--color-foreground);
-  color: var(--color-background);
+.preview-note {
+  margin-top: 8px;
+  color: var(--color-muted);
+  font-size: 14px;
 }
 
 .mix-stage .mix-spec {
@@ -2739,7 +2801,7 @@ button.danger {
 
 .principles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 24px 32px;
 }
 
@@ -2835,6 +2897,10 @@ button.danger {
   font-size: 13px;
 }
 
+.swatches small {
+  font-size: 12px;
+}
+
 .swatches .color-swatch {
   height: 72px;
   border-radius: 8px;
@@ -2847,10 +2913,6 @@ button.danger {
     0 5px 10px -4px #0004;
 }
 
-.swatches .color-swatch:active {
-  box-shadow: inset 0 2px 5px #0003;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .swatches .color-swatch {
     transition:
@@ -2860,11 +2922,6 @@ button.danger {
 
   .swatches .color-swatch:is(:hover, :focus-visible) {
     scale: 1.025;
-  }
-
-  .swatches .color-swatch:active {
-    scale: 0.97;
-    transition-duration: 70ms;
   }
 }
 
@@ -3062,14 +3119,6 @@ input[type="range"] {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .scan input[type="checkbox"] {
-    transition:
-      background-color 120ms ease-out,
-      border-color 120ms ease-out;
-  }
-}
-
 .masthead .theme-toggle {
   position: relative;
   width: 36px;
@@ -3252,10 +3301,6 @@ input[type="range"] {
   :is(.cards, .shots) a:is(:hover, :focus-visible) img {
     object-position: bottom;
     transition: object-position 5s linear;
-  }
-
-  .wrap button:active:not([aria-disabled="true"]) {
-    scale: 0.97;
   }
 
   .select__menu,
@@ -3504,6 +3549,23 @@ input[type="range"] {
 .brief {
   border-top: 1px solid var(--color-border);
   padding-block: 16px;
+}
+
+.brief-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.block .brief-heading h2 {
+  margin-bottom: 0;
+}
+
+.brief-heading button {
+  margin-inline-end: -12px;
 }
 
 .brief summary {
@@ -3803,8 +3865,6 @@ input[type="range"] {
   gap: var(--sidebar-gap);
   margin: 36px 0 auto;
   padding-bottom: 36px;
-  position: static;
-  transform: none;
   order: 0;
 }
 
@@ -4105,7 +4165,8 @@ input[type="range"] {
       right 300ms var(--ease-out),
       bottom 300ms var(--ease-out),
       background-color 150ms,
-      color 150ms;
+      color 150ms,
+      scale 200ms var(--ease-out);
   }
   :root:not([data-sidebar-collapsed]) .rail-toggle {
     animation: appear 120ms ease-out 100ms backwards;
@@ -5090,7 +5151,7 @@ ul.pairs li {
   font-size: 18px;
 }
 
-.history-design small > span::before {
+.history-design small > span:not(.helix)::before {
   content: "· ";
 }
 
@@ -5238,7 +5299,6 @@ ul.pairs li {
   position: sticky;
   z-index: 5;
   top: 0;
-  transform: none;
   display: flex;
   gap: 4px;
   margin: 0 -8px 24px;
@@ -5707,12 +5767,6 @@ ul.pairs li {
   }
 }
 
-.workspace-heading .new-scan {
-  box-shadow:
-    inset 0 0 0 1px #8883,
-    0 3px 5px -2px #0003;
-}
-
 .history:not(:empty),
 .bookmark-list:not(:empty),
 .dashboard-content > .site-form,
@@ -6176,5 +6230,119 @@ ul.pairs li {
 
   .scan-dialog .select {
     flex: 1;
+  }
+}
+
+/* A finger needs more room than a pointer. Buttons grow in ui/button.tsx. */
+@media (pointer: coarse) {
+  .dashboard-sidebar
+    :is(.mobile-nav-toggle, .theme-toggle, .theme-palette, .account-bar button),
+  .history li > .row button:not(.danger),
+  .bookmark-list button[title],
+  .palette-controls button,
+  .scan-dialog .dashboard-heading button,
+  .cards .design-actions {
+    width: 44px;
+    height: 44px;
+  }
+
+  .preview-controls button {
+    min-height: 44px;
+  }
+
+  .masthead :is(.theme-toggle, .theme-palette) {
+    width: 40px;
+  }
+
+  .dashboard-heading .new-scan {
+    height: 44px;
+  }
+
+  .segments button,
+  .mix-check,
+  .context-menu [role="menuitem"],
+  .report-links a,
+  .theme-report button {
+    min-height: 44px;
+  }
+
+  .report-links a {
+    display: flex;
+    align-items: center;
+  }
+
+  .cards .mix-check {
+    width: 44px;
+    right: 54px;
+    bottom: 14px;
+  }
+
+  .cards .design-actions {
+    bottom: 14px;
+  }
+
+  .cards :is(b, small) {
+    margin-right: 102px;
+  }
+
+  .text-link:not(p .text-link) {
+    min-height: 44px;
+  }
+
+  .scan .policy-acceptance input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+  }
+
+  .auth-options > * {
+    min-height: 44px;
+  }
+
+  .block summary,
+  .component-list summary,
+  .recent-designs > div a {
+    padding-block: 12px;
+  }
+
+  /* Smaller text makes iOS zoom the page when the field gets focus. */
+  .context-menu input,
+  .dashboard-content :is(.filter, .select__input, textarea),
+  .rename input,
+  .use input,
+  .mashup input:not([type="checkbox"], [type="range"], [type="color"]) {
+    font-size: 16px;
+  }
+
+  .mashup input[type="range"] {
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats > div {
+    flex-basis: 40%;
+    padding: 14px 16px;
+  }
+
+  .stats dd {
+    font-size: 24px;
+  }
+
+  .swatches {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 16px 12px;
+  }
+
+  .tiles {
+    gap: 16px;
+  }
+
+  /* The counts move under the status, which would otherwise break mid-word. */
+  .history small:has(> span:not(.helix)) {
+    flex-wrap: wrap;
+  }
+
+  .history-design small > span:not(.helix)::before {
+    content: none;
   }
 }

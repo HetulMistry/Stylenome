@@ -290,6 +290,10 @@ mask :is(.four, .zero) {
     flex-wrap: wrap;
   }
 
+  .missing-actions a {
+    flex-grow: 1;
+  }
+
   .artboard-bar {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -303,6 +307,10 @@ mask :is(.four, .zero) {
 
   .artboard-name {
     padding-inline: 16px;
+  }
+
+  .artboard-bar button {
+    height: 44px;
   }
 }
 

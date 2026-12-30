@@ -481,11 +481,10 @@ test("resizes the sidebar and keeps the collapsed controls accessible at short h
   await expect(toggle).not.toBeFocused();
   await expect(sidebar).toHaveCSS("width", "72px");
   await sidebar.getByRole("link", { name: "Guides" }).click();
-  await expect(page).toHaveURL("/guides/");
+  await expect(page).toHaveURL("/dashboard?tab=guides");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Guides");
-  await page
-    .getByRole("button", { name: "Go back", exact: true })
-    .press("Enter");
+  await expect(sidebar).toHaveCSS("width", "72px");
+  await page.goBack();
   await expect(page).toHaveURL("/app");
   await expect(sidebar).toHaveCSS("width", "72px");
 });

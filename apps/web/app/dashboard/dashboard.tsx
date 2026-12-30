@@ -23,12 +23,14 @@ import {
 import { api, siteAddress } from "../../lib/api";
 import { explain, useRequiredSession, useSession } from "../account";
 import { Button, buttonVariants } from "../ui/button";
+import { Failure } from "../ui/failure";
 import { lazyPart } from "../ui/lazy";
 import { Select } from "../ui/select";
 import { useCardMenu } from "./card-menu";
 import { ColorSwatch } from "./color-swatch";
 import { Bookmarks } from "./bookmarks";
 import { DesignFace } from "./design-face";
+import { Guides } from "./guides";
 import { InkRibbon, type Preview } from "./ink-ribbon";
 import { indexInks } from "./inks";
 import { totals } from "./insights";
@@ -67,7 +69,8 @@ export type Tab =
   | "history"
   | "library"
   | "mashup"
-  | "agents";
+  | "agents"
+  | "guides";
 
 type DesignListProps = {
   items: LibraryItem[];
@@ -94,6 +97,20 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
     refetchInterval: ({ state }) => (state.data?.some(running) ? 1500 : false),
   });
 
+  // Guides hold no account data, so they open without waiting for any.
+  if (tab === "guides")
+    return (
+      <>
+        <div className="dashboard-heading workspace-heading">
+          <div>
+            <h1>{title}</h1>
+            <p>Get the design, text or motion of a website</p>
+          </div>
+          {email && !session.data?.fixtureOnly && <NewScan ref={scan} />}
+        </div>
+        <Guides />
+      </>
+    );
   if (email && session.data?.fixtureOnly)
     return (
       <Suspense fallback={loadingDesigns}>
@@ -103,7 +120,16 @@ export function Dashboard({ tab, title }: { tab: Tab; title: string }) {
   // Bookmarks only use the library to show what is scanned already.
   const error =
     session.error ?? (tab === "bookmarks" ? undefined : library.error);
-  if (error && !library.data) return <p role="alert">{explain(error)}</p>;
+  if (error && !library.data)
+    return (
+      <Failure title="Your designs did not load" text={explain(error)}>
+        <Button
+          onClick={() => void (session.error ? session : library).refetch()}
+        >
+          Try again
+        </Button>
+      </Failure>
+    );
   if (!email || (tab !== "bookmarks" && !library.data)) return loadingDesigns;
 
   const items = library.data ?? [];
@@ -277,7 +303,7 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
         <div className="dashboard-heading">
           <h2 id="scan-heading">Scan a website</h2>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             aria-label="Close scan form"
             onClick={() => dialog.current?.close()}
