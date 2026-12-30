@@ -160,7 +160,7 @@
   cursor: pointer;
   font-size: 13px;
 }
-.theme-panel [role="status"] {
+.theme-panel > p {
   margin: 0;
   font-size: 13px;
   color: var(--color-muted);

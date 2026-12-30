@@ -342,6 +342,33 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
   expect(await lastUsed(page)).toContain("Google");
 });
 
+test("what the browser stores is said where it happens", async ({ page }) => {
+  const clerk = "pk_test_key";
+  const session: Record<string, unknown> = { mail: true, clerk };
+  await server(page, session);
+  const cookie = page.getByText("A cookie keeps you signed in");
+  const provider = page.getByText("logins use Clerk, which stores its own");
+  for (const path of ["/login", "/signup"]) {
+    await page.goto(path);
+    await expect(cookie).toBeVisible();
+    await expect(provider).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Customize theme" }).click();
+  await expect(
+    page.getByText("Theme choices are saved in this browser."),
+  ).toBeVisible();
+  await page.goto("/login" + link);
+  await expect(cookie).toBeVisible();
+  await page.goto("/forgot");
+  await expect(page.getByRole("button", { name: "Send link" })).toBeVisible();
+  await expect(cookie).toHaveCount(0);
+
+  delete session.clerk;
+  await page.goto("/login");
+  await expect(cookie).toBeVisible();
+  await expect(provider).toHaveCount(0);
+});
+
 test("a forgotten password leads to a link and never reveals an account", async ({
   page,
 }) => {

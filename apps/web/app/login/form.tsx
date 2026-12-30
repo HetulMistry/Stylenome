@@ -175,6 +175,13 @@ const policies = (
   </>
 );
 
+const loginStorage = (
+  <p className="storage-note">
+    A cookie keeps you signed in for up to 7 days. This browser also remembers
+    how you logged in.
+  </p>
+);
+
 /** What an emailed link carries. Only the browser gets to see it. */
 const inLink = () => new URLSearchParams(location.hash.slice(1));
 const signupPath = (email?: string) =>
@@ -430,6 +437,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
           >
             Log in
           </Submit>
+          {loginStorage}
         </form>
         <p className="auth-switch">
           Not you, or an old link? <a href="/login">Start again</a>
@@ -556,6 +564,10 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
               <LastUsed way={provider} />
             </Button>
           ))}
+          <p className="storage-note">
+            Google and GitHub logins use Clerk, which stores its own cookies.
+            Some stay for more than a year.
+          </p>
           {creating && (
             <p className="policy-acceptance">
               By continuing with Google or GitHub, you accept the {policies}
@@ -673,6 +685,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
             </button>
           </div>
         )}
+        {mode !== "forgot" && loginStorage}
       </form>
       {mode === "password" ? (
         <p className="auth-switch">

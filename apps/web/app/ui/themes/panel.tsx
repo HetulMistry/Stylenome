@@ -144,6 +144,7 @@ export function ThemePanel() {
             <X />
           </Button>
         </header>
+        <p>Theme choices are saved in this browser.</p>
 
         <div className="theme-row" role="group" aria-label="Preset filter">
           {(["all", "dark", "light"] as const).map((value) => (
