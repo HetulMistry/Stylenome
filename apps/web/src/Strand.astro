@@ -1,0 +1,171 @@
+---
+// The landing page's scrollbar, drawn as the page's own strand of swatches.
+// Keys, wheel and touch scroll as usual.
+---
+
+<div class="strand" aria-hidden="true">
+  <canvas></canvas>
+  <code class="swatch-tag"></code>
+</div>
+
+<script>
+  const page = document.documentElement;
+  const strand = document.querySelector<HTMLElement>(".strand")!;
+  const canvas = strand.querySelector("canvas")!;
+  const ctx = canvas.getContext("2d")!;
+  const tag = strand.querySelector("code")!;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const sections = Array.from(
+    document.querySelectorAll<HTMLElement>("main section"),
+  );
+  const swatches = Array.from({ length: 7 }, (_, i) =>
+    getComputedStyle(page).getPropertyValue(`--swatch-${i + 1}`),
+  );
+
+  const rungs = 144;
+  const center = 18;
+  // The section beside each rung, and the one the pointer is on.
+  let owners: number[] = [];
+  let pointed = -1;
+  // The scroll position drawn, and when, or 0 at rest.
+  let shown = scrollY;
+  let last = 0;
+  let frame = 0;
+
+  // The hero and the closing card show the whole deck, so their rungs run
+  // through all seven swatches. Each section between them has its own.
+  function swatch(rung: number) {
+    return swatches[(owners[rung]! % 8 || (rung % 7) + 1) - 1]!;
+  }
+
+  function map() {
+    canvas.width = strand.offsetWidth * devicePixelRatio;
+    canvas.height = strand.offsetHeight * devicePixelRatio;
+    const tops = sections.map(
+      (section) => section.getBoundingClientRect().top + scrollY,
+    );
+    owners = Array.from({ length: rungs }, (_, rung) => {
+      const y = ((rung + 0.5) / rungs) * page.scrollHeight;
+      return Math.max(
+        0,
+        tops.findLastIndex((top) => top <= y),
+      );
+    });
+    // At once, because resizing the canvas cleared it.
+    draw(last);
+  }
+
+  function bar(y: number, reach: number, height: number) {
+    ctx.beginPath();
+    ctx.roundRect(center - reach, y - height / 2, reach * 2, height, 1);
+    ctx.fill();
+  }
+
+  function request() {
+    frame ||= requestAnimationFrame(draw);
+  }
+
+  function draw(now: number) {
+    frame = 0;
+    if (!canvas.height) return;
+    // The strand glides after the scroll, so a wheel notch never jumps. Held,
+    // it stays with the pointer.
+    const direct = calm.matches || strand.matches(":active");
+    const passed = last ? now - last : 16;
+    shown += (scrollY - shown) * (direct ? 1 : 1 - Math.exp(-passed / 110));
+    if (Math.abs(scrollY - shown) < 0.5) shown = scrollY;
+    last = shown === scrollY ? 0 : now;
+
+    const style = getComputedStyle(strand);
+    const grip = Number(style.getPropertyValue("--grip"));
+    const view = innerHeight / page.scrollHeight;
+    const at = (shown + innerHeight / 2) / page.scrollHeight;
+    const spin = calm.matches ? 0 : shown / 500;
+    const scale = devicePixelRatio;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    owners.forEach((owner, rung) => {
+      // A gap marks where the next section starts.
+      if (owner !== (owners[rung - 1] ?? owner)) return;
+      const middle = (rung + 0.5) / rungs;
+      const y = Math.round(middle * innerHeight * scale) / scale;
+      // 1 for rungs on the part of the page in view, easing off at its edges.
+      const inside = 0.5 + (view / 2 - Math.abs(middle - at)) / 0.045;
+      const near = Math.min(1, Math.max(0, inside));
+      const lit = near * near * (3 - 2 * near);
+      // Held, the lit rungs stop turning and lie flat as a stack of swatches.
+      const flat = grip * lit;
+      const turn = rung * 0.35 + spin;
+      const reach = (Math.cos(turn) * (1 - flat) + flat) * (4 + 8 * lit);
+      const height = 2 - 0.5 * lit + 2.5 * flat;
+
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = style.color;
+      bar(y, Math.abs(reach), height);
+      ctx.globalAlpha = owner === pointed ? 1 : lit;
+      if (!ctx.globalAlpha) return;
+      ctx.fillStyle = swatch(rung);
+      bar(y, Math.abs(reach), height);
+      for (const side of [1, -1]) {
+        const size = (lit - flat) * (2 + 0.7 * side * Math.sin(turn));
+        ctx.beginPath();
+        ctx.arc(center + side * reach, y, Math.max(0, size), 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    });
+    // Until the glide and the easing of --grip are done.
+    if (shown !== scrollY || strand.getAnimations().length) request();
+  }
+
+  // Where on the lit part it was grabbed.
+  let hold = 0;
+
+  function pull(y: number, behavior: ScrollBehavior) {
+    const middle = ((y - hold) / innerHeight) * page.scrollHeight;
+    scrollTo({ top: middle - innerHeight / 2, behavior });
+  }
+
+  strand.addEventListener("pointerdown", (event) => {
+    if (event.button) return;
+    event.preventDefault();
+    strand.setPointerCapture(event.pointerId);
+    const scale = innerHeight / page.scrollHeight;
+    hold = event.clientY - (scrollY + innerHeight / 2) * scale;
+    // Pressed anywhere else, the lit part comes to the pointer.
+    if (Math.abs(hold) > (innerHeight * scale) / 2) {
+      hold = 0;
+      pull(event.clientY, "auto");
+    }
+  });
+
+  for (const type of ["pointerdown", "pointerup", "pointercancel"]) {
+    strand.addEventListener(type, request);
+  }
+
+  strand.addEventListener("pointermove", (event) => {
+    const y = Math.floor((event.clientY / innerHeight) * rungs);
+    const rung = Math.max(0, Math.min(y, rungs - 1));
+    pointed = owners[rung]!;
+    const { id, classList } = sections[pointed]!;
+    tag.textContent = id ? `#${id}` : `.${classList[0]}`;
+    tag.style.setProperty("--c", swatch(rung));
+    tag.style.setProperty("--y", `${event.clientY}px`);
+    if (strand.hasPointerCapture(event.pointerId)) {
+      pull(event.clientY, "instant");
+    }
+    request();
+  });
+
+  strand.addEventListener("pointerleave", () => {
+    pointed = -1;
+    request();
+  });
+
+  addEventListener("scroll", request, { passive: true });
+  map();
+  // The page can grow, the window can change and the theme can switch.
+  const resized = new ResizeObserver(map);
+  resized.observe(document.body);
+  resized.observe(strand);
+  new MutationObserver(request).observe(page, { attributes: true });
+</script>

@@ -2,6 +2,106 @@
    presets and custom palettes restyle them too. Only the fan, the chips and
    the terminal keep their own colors, because they show real values. */
 
+:root {
+  --swatch-1: #2964ff;
+  --swatch-2: #5942ff;
+  --swatch-3: #913aff;
+  --swatch-4: #d833cf;
+  --swatch-5: #ff386d;
+  --swatch-6: #ff6034;
+  --swatch-7: #ffad28;
+}
+
+/* Names what the pointer is on, along the strand and the hero ribbon. */
+.swatch-tag {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-soft-text);
+  font: 500 12px/16px var(--font-mono);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Until the script has something to name. */
+.swatch-tag:empty {
+  display: none;
+}
+
+.swatch-tag::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: var(--c);
+}
+
+/* The scrollbar is the page's own strand, which Strand.astro draws and moves.
+   Touch, narrow and script-free pages keep the browser's scrollbar. */
+.strand {
+  display: none;
+}
+
+@property --grip {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@media screen and (min-width: 761px) and (hover: hover) and (pointer: fine) and (scripting: enabled) and (forced-colors: none) {
+  :root {
+    scrollbar-width: none;
+  }
+
+  /* As wide as the scrollbar on other pages, so the layout stays put. */
+  body {
+    padding-right: 12px;
+  }
+
+  .to-top {
+    right: 44px;
+  }
+
+  .strand {
+    position: fixed;
+    z-index: 20;
+    inset: 0 0 0 auto;
+    display: block;
+    width: 36px;
+    color: var(--color-border);
+    filter: var(--palette, none);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .strand:active {
+    --grip: 1;
+    cursor: grabbing;
+  }
+
+  .strand canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .strand .swatch-tag {
+    top: clamp(20px, var(--y, 0px), 100% - 20px);
+    right: 100%;
+    translate: 0 -50%;
+  }
+
+  .strand:hover .swatch-tag {
+    opacity: 1;
+  }
+}
+
 .glance code,
 .cell code,
 .pass-readout,
@@ -1157,8 +1257,6 @@
   }
 
   .band-head {
-    grid-template-columns: 1fr;
-    gap: 16px;
     margin-bottom: 32px;
   }
 
@@ -1212,6 +1310,8 @@
   }
 
   .recipe {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .recipe-preview {
@@ -1308,6 +1408,14 @@
   .cell::before,
   .closing::before {
     transition: opacity 240ms var(--ease-out);
+  }
+
+  .strand {
+    transition: --grip 380ms cubic-bezier(0.34, 1.4, 0.64, 1);
+  }
+
+  .swatch-tag {
+    transition: opacity 140ms var(--ease-out);
   }
 
   .doc-roles .chip,
