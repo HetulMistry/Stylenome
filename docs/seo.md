@@ -12,7 +12,7 @@ PUBLIC_STYLENOME_SITE_URL=https://stylenome.example bun run build
 
 Compose passes the same variable from `.env` to the web image. Rebuild after changing it.
 
-This opens the landing page and the guides to search engines. Login, signup, password, scan, dashboard and the 404 page keep `noindex`. Do not block them in `robots.txt`, because a crawler has to read a page to see that tag.
+This opens the landing page, the guides, the privacy policy and the terms to search engines. Login, signup, password, scan, dashboard and the 404 page keep `noindex`. Do not block them in `robots.txt`, because a crawler has to read a page to see that tag.
 
 The landing page, guides, `robots.txt`, `sitemap.xml` and `404.html` are complete files in `apps/web/dist/client`. A static host can serve that folder without the API or the worker. Links to the scan page, the dashboard and accounts do not lead to working screens there. Keep the app itself private, as [the deployment guide](deployment/pipeline.md) describes.
 
@@ -41,12 +41,12 @@ Describe what the current version does. Check commands and button names against 
 
 `node scripts/social-image.mjs` draws every image below as a compressed PNG. It takes the ribbon from the built landing page, so run `bun run build` first. Rebuild afterwards to publish the new images. Run it after adding a guide or changing a guide title, the logo, the headline or the ribbon.
 
-| File                                   | Size       | Used for                                     |
-| -------------------------------------- | ---------- | -------------------------------------------- |
-| `apps/web/public/social.png`           | 1200 × 630 | Links to the landing page and the guide list |
-| `apps/web/public/social/<guide>.png`   | 1200 × 630 | Links to one guide, with its title           |
-| `apps/web/public/apple-touch-icon.png` | 180 × 180  | The iOS home screen                          |
-| `docs/assets/social-preview.png`       | 1280 × 640 | Links to the GitHub repository               |
+| File                                   | Size       | Used for                                  |
+| -------------------------------------- | ---------- | ----------------------------------------- |
+| `apps/web/public/social.png`           | 1200 × 630 | Links to every public page except a guide |
+| `apps/web/public/social/<guide>.png`   | 1200 × 630 | Links to one guide, with its title        |
+| `apps/web/public/apple-touch-icon.png` | 180 × 180  | The iOS home screen                       |
+| `docs/assets/social-preview.png`       | 1280 × 640 | Links to the GitHub repository            |
 
 GitHub does not read its image from the repository. Upload `docs/assets/social-preview.png` by hand under Settings, General, Social preview. Its text and artwork stay inside the 80 pixel margin that GitHub may crop.
 

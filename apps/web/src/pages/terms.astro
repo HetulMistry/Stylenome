@@ -1,19 +1,23 @@
 ---
 import Reading from "../Reading.astro";
-import { hosted, repo } from "../../lib/site";
+import { canonicalUrl, hosted, repo } from "../../lib/site";
 const host = hosted && Astro.site?.host;
 ---
 
 <Reading
   title="Terms and conditions - Stylenome"
-  description="Terms for using Stylenome, scanning websites and sharing design reports."
+  description="The rules for using Stylenome: accounts, scanning websites, reusing reports, copyright complaints, liability and governing law."
+  index
+  schema={[
+    { "@type": "WebPage", name: "Terms and conditions", url: Astro.site && canonicalUrl("/terms/", Astro.site) },
+  ]}
 >
   <article>
     <h1>Terms and conditions</h1>
     <p class="lede">
       {
         host
-          ? `These terms cover your use of ${host}. By creating an account you accept them.`
+          ? `These terms are an agreement between you and the maintainer of the Stylenome project, who runs ${host}. By creating an account or using the site you accept them.`
           : "These terms cover your use of the Stylenome web interface. If someone else runs your installation, check their rules before you start a scan."
       }
     </p>
@@ -29,7 +33,12 @@ const host = hosted && Astro.site?.host;
           </p>
           <p>
             Accounts that break these terms, or that harm the service or other
-            people, can be limited or removed.
+            people, can be limited or removed. You can delete your account at
+            any time.
+          </p>
+          <p>
+            You must be 18 or older to create an account. If you use the site
+            for a company, you confirm that you may accept these terms for it.
           </p>
         </Fragment>
       )
@@ -41,17 +50,34 @@ const host = hosted && Astro.site?.host;
       access controls and rate limits. Don’t use Stylenome to bypass a login,
       collect private information without permission or disrupt a service.
     </p>
+    <p>
+      Don’t use it to copy a brand in order to deceive people, for example in a
+      phishing page, or to break the law. You are responsible for the addresses
+      you scan and for what you do with the results.
+    </p>
 
     <h2>Using reports and exports</h2>
     <p>
       A report can include screenshots, text, fonts and other material from
       the original site. A scan gives you no additional rights to that material.
       Check the relevant licenses and permissions before reusing or publishing it.
+      Names, logos and trademarks belong to their owners. A report does not mean
+      that they are connected with Stylenome or endorse it.
     </p>
     <p>
       Reports reflect the pages and states the scanner observed. Review the
       evidence and check any AI-generated suggestions before relying on them.
     </p>
+
+    {
+      host && (
+        <p>
+          What you add stays yours. You allow us to store, process and show it
+          only as needed to run the service, including to people who have your
+          share links.
+        </p>
+      )
+    }
 
     <h2>Accounts and sharing</h2>
     <p>
@@ -69,6 +95,53 @@ const host = hosted && Astro.site?.host;
       limits on liability. These terms leave your rights under that license intact.
     </p>
 
-    <p class="updated">Updated <time datetime="2026-12-28">December 28, 2026</time></p>
+    {
+      host && (
+        <Fragment>
+          <p>
+            {host} itself is also provided as is and as available. As far as the
+            law allows, we give no warranty that it is accurate, uninterrupted or
+            fit for your purpose, and we are not liable for indirect losses, lost
+            profits or lost data. Nothing here limits liability or consumer
+            rights that the law does not allow us to limit.
+          </p>
+
+          <h2 id="website-owners">For website owners</h2>
+          <p>
+            When Stylenome looks for pages on a site, it follows the site’s
+            robots.txt. It still opens the exact address that a person entered.
+            To keep it from finding other pages, add:
+          </p>
+          <pre><code>{"User-agent: Stylenome\nDisallow: /"}</code></pre>
+          <p>
+            If a shared report contains your copyrighted work, trademark or
+            private information, write to{" "}
+            <a href={`mailto:contact@${host}`}>contact@{host}</a>. Include the
+            share link, the material concerned, why you hold the rights to it and
+            how to reach you. We review each complaint and remove what infringes.
+            Tell us too if you think something of yours was removed by mistake.
+          </p>
+
+          <h2>Changes to these terms</h2>
+          <p>
+            We may change these terms as the service changes. The date below shows
+            the last change, and <a href={repo + "/commits/main/apps/web/src/pages/terms.astro"}>earlier versions</a>{" "}
+            are public. If you don’t agree with a change, stop using the site and
+            delete your account.
+          </p>
+
+          <h2>Governing law and contact</h2>
+          <p>
+            The laws of India govern these terms, and courts in India decide
+            disputes. If you are a consumer elsewhere, you keep the protections
+            and the courts that your local law gives you. Please write to{" "}
+            <a href={`mailto:contact@${host}`}>contact@{host}</a> first, so we
+            can try to solve the problem.
+          </p>
+        </Fragment>
+      )
+    }
+
+    <p class="updated">Updated <time datetime="2026-12-30">December 30, 2026</time></p>
   </article>
 </Reading>

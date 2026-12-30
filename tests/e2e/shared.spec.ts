@@ -128,6 +128,8 @@ test.describe("hosted build", () => {
     await expect(text).toContainText("This policy covers");
     await expect(text).toContainText("Server logs record the IP address");
     await expect(text).toContainText("Clerk then stores cookies");
+    await expect(text).toContainText("Google Gemini");
+    await expect(text).toContainText("Your rights");
     await expect(text).not.toContainText("your installation");
     await expect(text.getByRole("link", { name: /^contact@/ })).toHaveAttribute(
       "href",
@@ -135,6 +137,7 @@ test.describe("hosted build", () => {
     );
     await page.goto("/terms/");
     await expect(page.getByRole("article")).toContainText("is a free beta");
+    await expect(page.locator("#website-owners")).toBeVisible();
     await page.goto("/");
     await expect(page.getByRole("main")).not.toContainText(
       "no account with us",

@@ -4,7 +4,16 @@ import { guides } from "../guides";
 
 export const GET: APIRoute = ({ site }) =>
   new Response(
-    sitemapXml([{ path: "/" }, { path: "/guides/" }, ...guides], site),
+    sitemapXml(
+      [
+        { path: "/" },
+        { path: "/guides/" },
+        ...guides,
+        { path: "/privacy/" },
+        { path: "/terms/" },
+      ],
+      site,
+    ),
     {
       headers: { "content-type": "application/xml; charset=utf-8" },
     },

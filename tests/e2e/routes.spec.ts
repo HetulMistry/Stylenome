@@ -6,7 +6,7 @@ const site = process.env.PUBLIC_STYLENOME_SITE_URL;
 const guides = readdirSync("apps/web/src/pages/guides")
   .filter((file) => file.endsWith(".md"))
   .map((file) => `/guides/${file.slice(0, -3)}/`);
-const pages = ["/", "/guides/", ...guides];
+const pages = ["/", "/guides/", ...guides, "/privacy/", "/terms/"];
 
 test("direct links serve the correct screen before hydration", async ({
   request,
@@ -151,7 +151,7 @@ test.describe("public build", () => {
     }
     expect(titles.size).toBe(urls.length);
     expect(descriptions.size).toBe(urls.length);
-    // The landing page and the guide list share one.
+    // Every page that is not a guide shares one.
     expect(images.size).toBe(guides.length + 1);
   });
 });
