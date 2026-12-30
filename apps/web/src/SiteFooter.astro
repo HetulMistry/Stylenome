@@ -1,6 +1,6 @@
 ---
 import { Wordmark } from "../app/wordmark";
-import { repo } from "../lib/site";
+import { hosted, repo } from "../lib/site";
 import { guides } from "./guides";
 import "../app/footer.css";
 ---
@@ -17,13 +17,17 @@ import "../app/footer.css";
       <a href="/#sample">Sample report</a>
       <a href="/#how-it-works">How it works</a>
       <a href="/#agents">MCP server</a>
+      {hosted && <a href="/signup">Sign up</a>}
+      {hosted && <a href="/login">Log in</a>}
     </div>
     <div>
       <h2>Guides</h2>
+      <a href="/guides/">All guides</a>
       {guides.map(({ path, name }) => <a href={path}>{name}</a>)}
     </div>
     <div>
       <h2>Project</h2>
+      <a href="/about/">About us</a>
       <a href={repo + "#readme"}>Docs</a>
       <a href={repo + "/blob/main/ROADMAP.md"}>Roadmap</a>
       <a href={repo + "/blob/main/LICENSE"}>Apache 2.0</a>

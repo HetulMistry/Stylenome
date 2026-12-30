@@ -40,6 +40,9 @@ export function Navigation({ docs }: { docs: string }) {
         <a onClick={() => setOpen(false)} href="#how-it-works">
           How it works
         </a>
+        <a onClick={() => setOpen(false)} href="/guides/">
+          Guides
+        </a>
         <a onClick={() => setOpen(false)} href={docs}>
           Docs <ArrowUpRight />
         </a>

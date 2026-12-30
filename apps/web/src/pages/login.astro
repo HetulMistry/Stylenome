@@ -1,8 +1,16 @@
 ---
 import Layout from "../Layout.astro";
 import Page from "../../app/login/page";
+import { canonicalUrl, hosted } from "../../lib/site";
 ---
 
-<Layout title="Log in - Stylenome">
+<Layout
+  title="Log in - Stylenome"
+  description="Log in to Stylenome to scan websites, open your design library and download design tokens, brand kits and DESIGN.md files."
+  index={hosted}
+  schema={[
+    { "@type": "WebPage", name: "Log in", url: Astro.site && canonicalUrl("/login/", Astro.site) },
+  ]}
+>
   <Page client:load mode="login" />
 </Layout>

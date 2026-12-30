@@ -330,6 +330,13 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
     return () => window.removeEventListener("hashchange", reload);
   }, []);
 
+  // The heading is in the first HTML, for slow connections and search engines.
+  if (session.isPending && !byMail)
+    return (
+      <Screen title={title} intro={intro}>
+        <p role="status">Checking your session</p>
+      </Screen>
+    );
   if (
     session.isPending ||
     ((!session.data || awaitingSession) && session.isFetching) ||

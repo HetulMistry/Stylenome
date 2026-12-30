@@ -30,6 +30,8 @@ export const jsonLd = (graph: object[]) =>
 export const robotsTxt = (site?: URL) =>
   [
     "User-agent: *",
+    // The login page asks for the session before it shows its form.
+    "Allow: /api/v1/auth/session$",
     // Private pages carry noindex, which a crawler has to be able to read.
     "Disallow: /api/",
     ...(site ? ["", `Sitemap: ${new URL("/sitemap.xml", site).href}`] : []),

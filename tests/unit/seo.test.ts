@@ -22,6 +22,7 @@ it("lists pages only when the site has a public address", () => {
   expect(sitemapXml(pages, site)).toContain(
     "<loc>https://stylenome.example/guides/a/</loc><lastmod>2026-12-23</lastmod>",
   );
+  expect(robotsTxt()).toMatch(/Allow: \/api\/v1\/auth\/session\$/);
   expect(robotsTxt()).not.toContain("Sitemap");
   expect(sitemapXml(pages)).not.toContain("<loc>");
 });

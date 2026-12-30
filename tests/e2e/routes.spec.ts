@@ -6,7 +6,17 @@ const site = process.env.PUBLIC_STYLENOME_SITE_URL;
 const guides = readdirSync("apps/web/src/pages/guides")
   .filter((file) => file.endsWith(".md"))
   .map((file) => `/guides/${file.slice(0, -3)}/`);
-const pages = ["/", "/guides/", ...guides, "/privacy/", "/terms/"];
+const hosted = process.env.PUBLIC_STYLENOME_OPEN_SIGNUP === "1";
+const accounts = ["/login/", "/signup/"];
+const pages = [
+  "/",
+  "/guides/",
+  ...guides,
+  "/about/",
+  "/privacy/",
+  "/terms/",
+  ...(hosted ? accounts : []),
+];
 
 test("direct links serve the correct screen before hydration", async ({
   request,
@@ -54,8 +64,7 @@ test("the footer links to both policies", async ({ page }) => {
 
 test("only public content can opt into indexing", async ({ request }) => {
   const privatePaths = [
-    "/login",
-    "/signup",
+    ...(site && hosted ? [] : accounts),
     "/forgot",
     "/password",
     "/welcome",

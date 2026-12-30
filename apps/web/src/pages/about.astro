@@ -1,0 +1,65 @@
+---
+import Reading from "../Reading.astro";
+import { canonicalUrl, hosted, repo } from "../../lib/site";
+const host = hosted && Astro.site?.host;
+---
+
+<Reading
+  title="About us - Stylenome"
+  description="Stylenome is an open-source tool that measures the colors, type, spacing and motion of a website. See what it does, how it works and who it is for."
+  index
+  schema={[
+    { "@type": "AboutPage", name: "About Stylenome", url: Astro.site && canonicalUrl("/about/", Astro.site) },
+  ]}
+>
+  <article>
+    <h1>About Stylenome</h1>
+    <p class="lede">
+      Stylenome reads the design of a website the way a browser does, and turns
+      it into files that designers, developers and coding agents can use.
+    </p>
+
+    <h2>What it does</h2>
+    <p>
+      You enter the address of a website. Stylenome opens its pages in Chromium,
+      measures the visible elements and groups the values into colors,
+      typography, spacing, shape and motion. Each token keeps the page and
+      selector it came from, so you can check it.
+    </p>
+    <p>
+      Take the result with you as <a href="/guides/extract-design-tokens/">design tokens</a>{" "}
+      or <a href="/guides/create-design-md/">a DESIGN.md file</a>, or connect it to a
+      coding agent <a href="/guides/design-system-mcp-server/">over MCP</a>.
+    </p>
+
+    <h2>Who it is for</h2>
+    <ul>
+      <li>Designers who want to document a website that has no design system.</li>
+      <li>Developers who rebuild or extend an existing site.</li>
+      <li>Teams who want to <a href="/guides/track-website-design-changes/">notice when a design drifts</a>.</li>
+      <li>Anyone who gives a coding agent real values instead of a screenshot.</li>
+    </ul>
+
+    <h2>How it is built</h2>
+    <p>
+      The measurements follow fixed rules, so the same page gives the same
+      result. AI is optional and only adds written suggestions. The code is
+      public under the Apache License 2.0, and you can run your own copy.
+      Stylenome has no ads and no analytics.
+    </p>
+
+    <h2>{host ? "Who runs it" : "The project"}</h2>
+    <p>
+      {
+        host && (
+          <Fragment>
+            {host} is a free beta, run by the maintainer of the project. Write to{" "}
+            <a href={`mailto:contact@${host}`}>contact@{host}</a> with questions
+            or feedback.{" "}
+          </Fragment>
+        )
+      }
+      The source code, the roadmap and the issue tracker are <a href={repo}>on GitHub</a>.
+    </p>
+  </article>
+</Reading>

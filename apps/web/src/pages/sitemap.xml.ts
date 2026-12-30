@@ -1,5 +1,5 @@
 import type { APIRoute } from "astro";
-import { sitemapXml } from "../../lib/site";
+import { hosted, sitemapXml } from "../../lib/site";
 import { guides } from "../guides";
 
 export const GET: APIRoute = ({ site }) =>
@@ -9,6 +9,9 @@ export const GET: APIRoute = ({ site }) =>
         { path: "/" },
         { path: "/guides/" },
         ...guides,
+        { path: "/about/" },
+        // Only a site that anyone can join offers these.
+        ...(hosted ? [{ path: "/signup/" }, { path: "/login/" }] : []),
         { path: "/privacy/" },
         { path: "/terms/" },
       ],
