@@ -70,6 +70,16 @@ Every account sees only its own scans. These [limits](../../apps/api/src/limits.
 
 Every scan can use your AI key, so set a spending limit at its provider. Check that [backups](backups.md) run before other people store their work here. To close sign-up again, remove the setting and deploy. The accounts stay, and so do the limits. A release from before this setting does not start once a second account exists, so you cannot roll back to one.
 
+## Let another site embed the public pages
+
+By default no other site can show Stylenome in a frame. To allow one, add its origin to `~/stylenome/.env` and deploy. Separate several with spaces:
+
+```bash
+STYLENOME_FRAME_ORIGINS=https://portfolio.example.com
+```
+
+This covers the landing page, About and the guides on the public domain. Login, sign-up, shared designs and the dashboard still refuse to load in a frame, so a click there cannot be hijacked.
+
 ## Add another project
 
 Join the project's own web container to `edge` with an alias:

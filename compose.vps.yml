@@ -25,6 +25,7 @@ services:
       # Never matches a request. compose.domain.yml sets the real one.
       STYLENOME_DOMAIN: _
       STYLENOME_OPEN_SIGNUP: ${STYLENOME_OPEN_SIGNUP:-}
+      STYLENOME_FRAME_ORIGINS: ${STYLENOME_FRAME_ORIGINS:-}
     volumes:
       - ./infrastructure/nginx/stylenome.conf:/etc/nginx/templates/default.conf.template:ro
       - ./apps/web/app/50x.html:/usr/share/nginx/html/50x.html:ro
