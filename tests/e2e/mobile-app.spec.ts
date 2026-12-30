@@ -26,6 +26,20 @@ const report = {
   screenshots: [],
   pages: [],
   principles: { summary: "Calm.", design: [principle], ux: [principle] },
+  audit: {
+    checkedPages: 1,
+    pagesWithProblems: 0,
+    pages: [
+      {
+        path: "/pricing/enterprise/plans-and-comparison",
+        contrast: { checked: 40, failed: 0, unmeasured: 0, failures: [] },
+        focus: { stops: 7, visible: 7, missing: [] },
+        images: 4,
+        imagesMissingAlt: 0,
+        unnamedButtons: 0,
+      },
+    ],
+  },
   layout: {
     pages: 6,
     width: 1440,
@@ -111,17 +125,24 @@ for (const width of [320, 390])
         ).toBe(width);
       });
 
-    test("layout measurements stay side by side", async ({ page }) => {
+    test("report labels span the row above side-by-side measurements", async ({
+      page,
+    }) => {
       await page.goto("/dashboard/fixture");
-      const cells = page
-        .getByRole("region", { name: "Layout relationships" })
-        .locator("tbody tr")
-        .first()
-        .locator("td");
-      const [gap, often] = await Promise.all(
-        [0, 1].map((i) => cells.nth(i).boundingBox()),
-      );
-      expect(often!.x).toBeGreaterThan(gap!.x);
-      expect(often!.y).toBe(gap!.y);
+      for (const name of ["Accessibility", "Layout relationships"]) {
+        const row = page
+          .getByRole("region", { name })
+          .locator("tbody tr")
+          .first();
+        const label = (await row.locator("th").boundingBox())!;
+        expect(label.width, name).toBe((await row.boundingBox())!.width);
+
+        const cells = row.locator("td");
+        const first = (await cells.first().boundingBox())!;
+        const last = (await cells.last().boundingBox())!;
+        expect(first.y).toBeGreaterThanOrEqual(label.y + label.height);
+        expect(last.x).toBeGreaterThan(first.x);
+        expect(last.y).toBe(first.y);
+      }
     });
   });
