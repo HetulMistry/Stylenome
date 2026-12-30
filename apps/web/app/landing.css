@@ -65,9 +65,7 @@
 
 .band-head {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: end;
-  gap: 48px;
+  gap: 16px;
   margin-bottom: 48px;
 }
 
@@ -774,21 +772,21 @@
 }
 
 .passes {
-  --pass-gap: 16px;
+  --pass-gap: 32px;
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--pass-gap);
 }
 
-/* Connect the first and last centers across three of the four columns. */
+/* Run past the last step so the rail spans the full section width. */
 .passes::before,
 .passes::after {
   content: "";
   position: absolute;
   top: 20px;
   left: 20px;
-  width: calc((100% + var(--pass-gap)) * 3 / 4);
+  right: 0;
   height: 1px;
   background: var(--color-border);
 }
@@ -1214,8 +1212,6 @@
   }
 
   .recipe {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
 
   .recipe-preview {
@@ -1401,7 +1397,7 @@
         animation-name: fill;
         animation-timeline: --passes;
         animation-range: cover var(--start) cover
-          calc(var(--start) + 3 * var(--step));
+          calc(var(--start) + 4 * var(--step));
       }
 
       .pass-node {
