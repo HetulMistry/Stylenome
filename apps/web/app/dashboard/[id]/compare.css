@@ -140,6 +140,24 @@
     content: attr(data-label);
     color: var(--color-muted);
   }
+  .comparison table[data-measures] tr {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 12px;
+  }
+  .comparison table[data-measures] th {
+    flex-basis: 100%;
+  }
+  .comparison table[data-measures] td {
+    flex: 1;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+  }
+  .comparison table[data-measures] small {
+    display: inline;
+    margin-left: 6px;
+  }
   .comparison .shot-frame {
     height: 200px;
   }

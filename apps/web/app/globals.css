@@ -852,6 +852,14 @@ footer .wordmark svg {
     max-width: 39vw;
   }
 
+  .intro .actions {
+    max-width: 40vw;
+  }
+
+  .intro .actions a {
+    flex-grow: 1;
+  }
+
   .family {
     gap: 12px;
   }
@@ -988,12 +996,39 @@ footer .wordmark svg {
   }
 }
 
+@media (max-width: 1000px) and (scripting: none) {
+  #top .masthead {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 12px;
+  }
+
+  #top nav {
+    width: 100%;
+  }
+
+  .menu-toggle {
+    display: none;
+  }
+
+  #menu {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+    gap: 0;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
+    background: none;
+  }
+}
+
 @media (max-width: 760px) {
   .hero {
     flex-direction: column;
     align-items: stretch;
-    padding: 56px 0 32px;
-    gap: 28px;
+    padding: clamp(32px, 10vw, 56px) 0 32px;
+    gap: 20px;
   }
 
   h1 {
@@ -1004,6 +1039,10 @@ footer .wordmark svg {
     max-width: 27em;
     font-size: 17px;
     margin-top: 20px;
+  }
+
+  .intro .actions {
+    max-width: 400px;
   }
 
   .actions {
@@ -1023,7 +1062,7 @@ footer .wordmark svg {
 
   .annotation {
     border-radius: 6px;
-    min-height: 32px;
+    min-height: 40px;
   }
 
   .hex-label {
@@ -1073,13 +1112,29 @@ footer .wordmark svg {
     padding-inline: 10px;
   }
 
+  #sample :is(.scheme, .report-bar a, .source button),
+  .sizes button {
+    min-height: 44px;
+  }
+
+  #sample .scheme,
+  .spectrum .motion-control {
+    width: 44px;
+    height: 44px;
+  }
+
   .report-body > div {
     padding: 20px 16px;
   }
 
-  .masthead .github {
-    width: 36px;
+  #top :is(.github, .theme-toggle, .theme-palette) {
+    width: 40px;
+    height: 40px;
     padding: 0;
+  }
+
+  #top :is(.wordmark, .account) {
+    min-height: 40px;
   }
 
   .github span {
@@ -1182,7 +1237,9 @@ footer .wordmark svg {
   }
 
   .family {
-    display: block;
+    flex-direction: column;
+    align-items: start;
+    gap: 4px;
   }
 
   .palette {
@@ -2739,7 +2796,7 @@ button.danger {
 
 .principles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 24px 32px;
 }
 
@@ -2833,6 +2890,10 @@ button.danger {
   display: grid;
   gap: 4px;
   font-size: 13px;
+}
+
+.swatches small {
+  font-size: 12px;
 }
 
 .swatches .color-swatch {
@@ -5090,7 +5151,7 @@ ul.pairs li {
   font-size: 18px;
 }
 
-.history-design small > span::before {
+.history-design small > span:not(.helix)::before {
   content: "· ";
 }
 
@@ -6176,5 +6237,115 @@ ul.pairs li {
 
   .scan-dialog .select {
     flex: 1;
+  }
+}
+
+/* A finger needs more room than a pointer. Buttons grow in ui/button.tsx. */
+@media (pointer: coarse) {
+  .dashboard-sidebar
+    :is(.mobile-nav-toggle, .theme-toggle, .theme-palette, .account-bar button),
+  .history li > .row button:not(.danger),
+  .bookmark-list button[title],
+  .palette-controls button,
+  .preview-controls button,
+  .scan-dialog .dashboard-heading button,
+  .cards .design-actions {
+    width: 44px;
+    height: 44px;
+  }
+
+  .masthead :is(.theme-toggle, .theme-palette) {
+    width: 40px;
+  }
+
+  .dashboard-heading .new-scan {
+    height: 44px;
+  }
+
+  .segments button,
+  .mix-check,
+  .context-menu [role="menuitem"],
+  .report-links a,
+  .theme-report button {
+    min-height: 44px;
+  }
+
+  .report-links a {
+    display: flex;
+    align-items: center;
+  }
+
+  .cards .mix-check {
+    width: 44px;
+    right: 54px;
+    bottom: 14px;
+  }
+
+  .cards .design-actions {
+    bottom: 14px;
+  }
+
+  .cards :is(b, small) {
+    margin-right: 102px;
+  }
+
+  .text-link:not(p .text-link) {
+    min-height: 44px;
+  }
+
+  .scan .policy-acceptance input[type="checkbox"] {
+    width: 24px;
+    height: 24px;
+  }
+
+  .auth-options > * {
+    min-height: 44px;
+  }
+
+  .block summary,
+  .component-list summary {
+    padding-block: 12px;
+  }
+
+  /* Smaller text makes iOS zoom the page when the field gets focus. */
+  .context-menu input,
+  .dashboard-content :is(.filter, .select__input, textarea),
+  .rename input,
+  .use input,
+  .mashup input:not([type="checkbox"], [type="range"], [type="color"]) {
+    font-size: 16px;
+  }
+
+  .mashup input[type="range"] {
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .stats > div {
+    flex-basis: 40%;
+    padding: 14px 16px;
+  }
+
+  .stats dd {
+    font-size: 24px;
+  }
+
+  .swatches {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 16px 12px;
+  }
+
+  .tiles {
+    gap: 16px;
+  }
+
+  /* The counts move under the status, which would otherwise break mid-word. */
+  .history small:has(> span:not(.helix)) {
+    flex-wrap: wrap;
+  }
+
+  .history-design small > span:not(.helix)::before {
+    content: none;
   }
 }

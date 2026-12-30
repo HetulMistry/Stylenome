@@ -214,6 +214,7 @@
 
 .doc-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid var(--color-line);
@@ -562,6 +563,7 @@
 
 .mixdemo {
   display: grid;
+  container-type: inline-size;
   border: 1px solid var(--color-line);
   border-radius: 10px;
 }
@@ -609,6 +611,19 @@
   font-size: 12px;
 }
 
+@container (max-width: 300px) {
+  .mixdemo-row {
+    grid-template-columns: auto 1fr;
+    justify-items: end;
+    gap: 4px 12px;
+    padding-block: 12px;
+  }
+
+  .mixdemo-row > code {
+    grid-row: span 2;
+  }
+}
+
 .kit {
   display: grid;
   gap: 4px;
@@ -649,11 +664,7 @@
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: var(--color-subtle);
-  overflow-x: auto;
-}
-
-.install code {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .tools {
@@ -697,10 +708,10 @@
 
 .terminal-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 8px;
   border-bottom: 1px solid var(--term-line);
-  overflow-x: auto;
 }
 
 .terminal-tabs button {
@@ -1113,6 +1124,10 @@
 }
 
 @media (max-width: 760px) {
+  .workflow-panel :is(.text-link, .command-copy) {
+    min-height: 44px;
+  }
+
   .workflow-details {
     flex-direction: column;
     align-items: start;
@@ -1130,10 +1145,16 @@
 
   .glance dl > div:nth-child(even) {
     padding-left: 16px;
+    padding-right: 0;
   }
 
   .band {
-    padding-top: 96px;
+    padding-top: 72px;
+  }
+
+  .band h2,
+  .closing h2 {
+    font-size: clamp(28px, 8vw, 36px);
   }
 
   .band-head {
@@ -1162,6 +1183,10 @@
     padding: 20px;
   }
 
+  .doc-tabs span {
+    padding-inline: 4px;
+  }
+
   .doc-body {
     padding: 16px;
   }
@@ -1180,7 +1205,7 @@
   }
 
   .fact-value {
-    font-size: 30px;
+    font-size: clamp(24px, 7.5vw, 30px);
   }
 
   .doc-columns {
@@ -1194,11 +1219,6 @@
 
   .recipe-preview {
     justify-items: start;
-  }
-
-  .install code {
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .passes,
@@ -1219,12 +1239,22 @@
     border-top: 1px solid var(--color-line);
   }
 
+  .terminal-tabs button {
+    flex: auto;
+    height: 44px;
+    padding-inline: 8px;
+  }
+
+  .terminal pre {
+    padding: 16px;
+  }
+
   .terminal-body {
     min-height: 352px;
   }
 
   .closing {
-    margin-top: 96px;
+    margin-top: 72px;
     padding: 192px 20px 64px;
   }
 
