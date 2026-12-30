@@ -565,12 +565,14 @@ export function groupComponents(
       background:
         (background === "transparent" && cssText(e.gradient ?? "", 400)) ||
         background,
-      color: token(
-        e.color,
-        background === "var(--color-accent)"
-          ? ["accent-text", ...textRoles]
-          : textRoles,
-      ),
+      ...(e.color && {
+        color: token(
+          e.color,
+          background === "var(--color-accent)"
+            ? ["accent-text", ...textRoles]
+            : textRoles,
+        ),
+      }),
       padding:
         t === b && r === l ? `${t}px ${r}px` : `${t}px ${r}px ${b}px ${l}px`,
       "font-size": `${Math.round(e.fontSize)}px`,
