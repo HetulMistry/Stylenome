@@ -29,7 +29,8 @@ To check it, ask for a login link on the login page. The email appears under [Em
 
 ## How links and codes work
 
-- A login, confirmation or reset link works once, for one hour. A newer email replaces the older one, and an address gets three an hour at most.
+- A login, confirmation or reset link works once, for one hour. A newer email replaces the older one.
+- An address gets at most three login or reset emails an hour, and at most three for signing up. Sign-up says when its limit is reached, so it counts apart.
 - Login and sign-up emails also carry a code of eight digits, for reading them on another device. Using the link or the code ends both. After five wrong tries only the link still works.
 - An emailed link waits for a click on the page, because mail scanners open links and would use them up.
 - The API keeps only hashes, in memory. Restarting it ends open links and codes.

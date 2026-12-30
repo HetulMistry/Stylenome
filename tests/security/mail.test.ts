@@ -311,9 +311,6 @@ it("replaces older links, limits them to three and ends them after an hour", asy
     await arrived(count);
   }
   expect((await post("forgot", { email: owner.email })).statusCode).toBe(202);
-  // Signing up with a known address emails its owner, so it shares the limit.
-  expect((await post("register", owner)).statusCode).toBe(429);
-  expect(sent).toHaveLength(3);
   const [first, , newest] = sent.map(linkIn);
   expect((await post("password", { ...first!, password })).statusCode).toBe(
     410,
@@ -322,8 +319,40 @@ it("replaces older links, limits them to three and ends them after an hour", asy
   expect((await post("password", { ...newest!, password })).statusCode).toBe(
     410,
   );
+  await post("forgot", { email: owner.email });
+  await arrived(4);
+  // Signing up with a known address emails its owner a login link.
   expect((await post("register", owner)).statusCode).toBe(202);
-  expect(sent[3]!.template.id).toBe("stylenome-login");
+  expect(sent.map(({ template }) => template.id).slice(3)).toEqual([
+    "stylenome-password-reset",
+    "stylenome-login",
+  ]);
+});
+
+it.each(["link", "forgot"])(
+  "limits sign-ups alike for every address, whatever %s requests came before",
+  async (path) => {
+    await withAccount();
+    for (const email of [owner.email, "new@example.com"]) {
+      for (let i = 0; i < 3; i++) await post(path, { email });
+      const answers = [];
+      for (let i = 0; i < 4; i++)
+        answers.push((await post("register", { ...owner, email })).statusCode);
+      expect(answers).toEqual([202, 202, 202, 429]);
+    }
+  },
+);
+
+it("counts parallel sign-ups, but no failed ones, for an hour", async () => {
+  await open();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const signUp = async () => (await post("register", owner)).statusCode;
+  refusals = [422];
+  expect(await signUp()).toBe(502);
+  expect([await signUp(), await signUp()]).toEqual([202, 202]);
+  expect((await Promise.all([signUp(), signUp()])).sort()).toEqual([202, 429]);
+  vi.setSystemTime(Date.now() + 60 * 60_000);
+  expect(await signUp()).toBe(202);
 });
 
 it("does not leave a session behind for a password that was just replaced", async () => {

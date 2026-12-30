@@ -17,15 +17,20 @@ export interface Attempts {
 export class MemoryAttempts implements Attempts {
   private readonly counts = new Map<string, { count: number; until: number }>();
 
+  constructor(
+    private readonly max = maxFailures,
+    private readonly window = failureWindow,
+  ) {}
+
   async reserve(email: string, known: boolean) {
     const now = Date.now();
     for (const [key, { until }] of this.counts)
       if (until <= now) this.counts.delete(key);
     const count = this.counts.get(email)?.count ?? 0;
-    if (count >= maxFailures) return false;
+    if (count >= this.max) return false;
     // Reserve room for all registered accounts even during unknown-email traffic.
     if (count || known || this.counts.size < maxTracked)
-      this.counts.set(email, { count: count + 1, until: now + failureWindow });
+      this.counts.set(email, { count: count + 1, until: now + this.window });
     return true;
   }
 
