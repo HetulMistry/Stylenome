@@ -129,7 +129,7 @@ export function CopyItem({
   icon: Icon = Copy,
 }: {
   label: string;
-  text: () => string;
+  text: () => string | Promise<string>;
   icon?: LucideIcon;
 }) {
   const [copied, setCopied] = useState<boolean>();
@@ -138,9 +138,12 @@ export function CopyItem({
       type="button"
       role="menuitem"
       onClick={async () => {
-        // Without a secure context there is no clipboard at all.
+        // Without a secure context there is no clipboard at all. Safari copies
+        // only during the press, so text that comes later goes in as a promise.
         try {
-          await navigator.clipboard.writeText(text());
+          await navigator.clipboard.write([
+            new ClipboardItem({ "text/plain": text() }),
+          ]);
           setCopied(true);
         } catch {
           setCopied(false);

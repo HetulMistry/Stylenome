@@ -15,6 +15,9 @@ export const date = new Intl.DateTimeFormat("en", {
 export const buildPrompt = (link: string) =>
   `Read the design file at ${link} (use curl if your web tool cannot open local addresses), open the screenshots it lists, and build me an app in this design: `;
 
+/** What a person opens. The link itself is a text file for coding tools. */
+export const pageLink = (link: string) => new URL("preview.html", link).href;
+
 export const mcpName = (name: string) =>
   `stylenome-${
     name

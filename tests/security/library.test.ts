@@ -236,6 +236,10 @@ it("keeps each account's designs private until their owner shares them", async (
   expect(shared.headers["content-type"]).toContain("text/markdown");
   expect(shared.body).toContain("# Design DNA: Source");
   expect((await call(`${sharedPath}/shots/1-1440.jpg`)).body).toBe("jpeg");
+  const people = await call(`${sharedPath}/preview.html`);
+  expect(people.statusCode).toBe(200);
+  expect(people.headers["content-type"]).toContain("text/html");
+  expect(people.body).not.toContain(id);
   // A leftover file from an earlier capture is outside the shared design.
   await writeFile(join(root, "library", id, "2-1440.jpg"), "old");
   for (const file of ["2-1440.jpg", "item.json", "..%2F..%2Faccounts.json"])
@@ -258,7 +262,7 @@ it("keeps each account's designs private until their owner shares them", async (
   // Revoking stops every address of the link, also after a restart, and
   // sharing again does not bring the old one back.
   await call(`/library/${id}/share/revoke`, owner, {});
-  for (const file of ["DESIGN.md", "shots/1-1440.jpg", "mcp"])
+  for (const file of ["DESIGN.md", "preview.html", "shots/1-1440.jpg", "mcp"])
     expect((await call(`${sharedPath}/${file}`)).statusCode, file).toBe(404);
   expect(() => reopened.shared("x")).toThrow("not found");
   await expect(

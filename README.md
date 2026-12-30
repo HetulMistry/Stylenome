@@ -313,7 +313,7 @@ The fixture scan prints artifact keys and SHA-256 hashes. Replace `<artifact-key
   <img alt="Design files connect through Stylenome to a coding terminal" src="docs/assets/connect-light.svg" width="100%" />
 </picture>
 
-By default, only the owner can open a design, its screenshots and its downloads. To give a local coding agent access to one design, select **Create share link** on its page.
+By default, only the owner can open a design, its screenshots and its downloads. To share one design, right-click it in the library and select **Create share link**. That copies a link to a sample page in the design, which anyone who has it can open. The design's own page also has the links for a local coding agent.
 
 > [!WARNING]
 > Anyone who can reach the API and has the link can read that design and its screenshots without logging in, even after a rescan. **Revoke links** ends access. Keep the API on loopback. Local agents may forward results to their model.
