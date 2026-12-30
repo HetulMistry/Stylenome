@@ -1909,24 +1909,15 @@ button.danger {
   border-radius: 8px;
 }
 
-.page-frame[data-phone="true"] {
-  max-width: 390px;
-}
-
-.page-frame iframe {
-  display: block;
-  width: 100%;
+.page-frame > div {
   height: 100%;
 }
 
-/* The editor column is narrow, so the desktop page is shown at half size. */
-@media (min-width: 761px) {
-  .mix-stage .page-frame:not([data-phone="true"]) iframe {
-    width: 200%;
-    height: 200%;
-    transform: scale(0.5);
-    transform-origin: 0 0;
-  }
+/* The page keeps its real width and is scaled to the room there is. */
+.page-frame iframe {
+  display: block;
+  max-width: none;
+  transform-origin: 0 0;
 }
 
 .mix-stage .page-frame {
@@ -2543,14 +2534,17 @@ button.danger {
   grid-column: 1 / -1;
 }
 
-.preview-controls button {
-  width: 36px;
-  padding: 0;
+.preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
 }
 
-.preview-controls button[aria-pressed="true"] {
-  background: var(--color-foreground);
-  color: var(--color-background);
+.preview-note {
+  margin-top: 8px;
+  color: var(--color-muted);
+  font-size: 14px;
 }
 
 .mix-stage .mix-spec {
@@ -6228,11 +6222,14 @@ ul.pairs li {
   .history li > .row button:not(.danger),
   .bookmark-list button[title],
   .palette-controls button,
-  .preview-controls button,
   .scan-dialog .dashboard-heading button,
   .cards .design-actions {
     width: 44px;
     height: 44px;
+  }
+
+  .preview-controls button {
+    min-height: 44px;
   }
 
   .masthead :is(.theme-toggle, .theme-palette) {

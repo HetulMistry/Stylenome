@@ -22,7 +22,7 @@ Local mode also serves these routes. All but the share links need a session, a d
 | `GET /api/v1/dna/<id>/GUIDELINES.md`                   | Brand guidelines, and `DEVELOPER.md` for developers. Also under a share link                              |
 | `GET /api/v1/dna/<id>/<version>/shots/<file>`          | A screenshot of an earlier version                                                                        |
 | `POST /api/v1/library/mashups/page`                    | A sample page of a mix, as `{"html":"..."}`; `?theme=light` or `dark`                                     |
-| `GET /api/v1/dna/<id>/preview.html`                    | A sample page in the design; `?theme=light` or `dark`                                                     |
+| `GET /api/v1/dna/<id>/preview.html`                    | A sample page in the design; `?theme=light` or `dark`, worked out from its colors if not measured         |
 | `GET /api/v1/dna/<id>/motion/replay.html`              | Rebuilt motion; also `motion.css`, `.js`, `.json`, `MOTION.md`, `scene.html`, `SCENE.md`                  |
 | `GET /api/v1/share/<token>/DESIGN.md`                  | The same files through a share link, without a session                                                    |
 | `POST /api/v1/share/<token>/mcp`                       | MCP server of a shared design (streamable HTTP, no sessions)                                              |

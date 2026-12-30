@@ -202,7 +202,7 @@ A role counts as drifted if it appears, disappears or changes beyond the thresho
 
 1. Select at least two indexed websites in **Scan history** or **Library** and choose **Mash up selected**.
 2. Pick a source for each part of the design. Try the colors of one site with the typography and spacing of another. You can also mix shape, components, motion, responsive behavior and voice.
-3. Adjust accent, hue, radius, spacing or motion in the local preview. A sample page shows the mix with its buttons, cards, form, dark theme and movement. It uses extracted tokens and available local fonts. Select **Create mashup** to save.
+3. Adjust accent, hue, radius, spacing or motion in the local preview. A sample page shows the mix with its buttons, cards, form and movement, in light and dark and at phone, tablet and desktop width. It uses extracted tokens and available local fonts. Select **Create mashup** to save.
 
 To switch sources, expand **Choose indexed websites** and start a new draft. Only selected designs feed previews, menus and suggestions. A new draft replaces unsaved edits.
 

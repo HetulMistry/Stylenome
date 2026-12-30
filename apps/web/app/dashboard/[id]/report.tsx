@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "../../ui/button";
 import { ColorSwatch } from "../color-swatch";
 import { callsTo, usageDays } from "../insights";
-import { PagePreview } from "../page-preview";
+import { ownTheme, PagePreview, type PageTheme } from "../page-preview";
 import { Pairs } from "../pairs";
 import { plural, Stats } from "../shared";
 import { Audit, Relationships } from "./audit";
@@ -123,8 +123,16 @@ const motionLabels: Record<string, string> = {
   click: "On click",
 };
 
-function Preview({ src, dark }: { src: string; dark: boolean }) {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+function Preview({
+  src,
+  own,
+  dark,
+}: {
+  src: string;
+  own: PageTheme;
+  dark: boolean;
+}) {
+  const [theme, setTheme] = useState(own);
   return (
     <section className="block" aria-labelledby="preview">
       <h2 id="preview">Live preview</h2>
@@ -133,7 +141,8 @@ function Preview({ src, dark }: { src: string; dark: boolean }) {
         judge it.
       </p>
       <PagePreview
-        page={{ src: `${src}?theme=${theme}` }}
+        page={{ src: `${src}?theme=${own}` }}
+        own={own}
         dark={dark}
         theme={theme}
         setTheme={setTheme}
@@ -569,6 +578,9 @@ export function Report({ item }: { item: LibraryDetail }) {
       {item.preview && (
         <Preview
           src={item.preview}
+          own={ownTheme(
+            item.colors.find(({ role }) => role === "background")?.hex,
+          )}
           dark={/prefers-color-scheme: dark/.test(item.markdown ?? "")}
         />
       )}

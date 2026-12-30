@@ -16,7 +16,7 @@ import { Select } from "../ui/select";
 import { Palette } from "./shared";
 import { SourcePicker } from "./mashup-selection";
 import { Sample } from "./mashup-preview";
-import { PagePreview } from "./page-preview";
+import { ownTheme, PagePreview, type PageTheme } from "./page-preview";
 
 const aspects = [
   ["color", "Color"],
@@ -99,7 +99,9 @@ function Editor({ items }: { items: LibraryItem[] }) {
     gcTime: 30000,
   });
   const data = preview.data && composePreview(preview.data, shown);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const own = ownTheme(data?.colors.background);
+  const [picked, setPicked] = useState<PageTheme>();
+  const theme = picked ?? own;
   const [settled, setSettled] = useState(shown);
   // The page reloads for every change, so wait until a slider rests.
   useEffect(() => {
@@ -107,7 +109,8 @@ function Editor({ items }: { items: LibraryItem[] }) {
     return () => clearTimeout(timer);
   }, [shown]);
   const page = useQuery({
-    queryKey: ["mashup-page", { ...settled, name: "Mashup" }, theme],
+    // The page holds both themes, so switching needs no new one.
+    queryKey: ["mashup-page", { ...settled, name: "Mashup" }],
     queryFn: () => api.mashupPage({ ...settled, name: "Mashup" }, theme),
     enabled: Boolean(preview.data),
     placeholderData: (previous) => previous,
@@ -430,9 +433,10 @@ function Editor({ items }: { items: LibraryItem[] }) {
               {page.data && (
                 <PagePreview
                   page={{ srcDoc: page.data.html }}
+                  own={own}
                   dark={Boolean(data.dark)}
                   theme={theme}
-                  setTheme={setTheme}
+                  setTheme={setPicked}
                 />
               )}
               {page.error && <p role="alert">{explain(page.error)}</p>}
