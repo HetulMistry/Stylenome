@@ -1630,6 +1630,18 @@ footer .wordmark svg {
   text-wrap: pretty;
 }
 
+.auth .storage-note {
+  margin-block: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+
+.login-form .storage-note {
+  margin-top: 12px;
+}
+
 .policy-acceptance input {
   margin: 2px 0 0;
 }

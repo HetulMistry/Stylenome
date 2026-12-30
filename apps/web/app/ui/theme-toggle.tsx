@@ -26,7 +26,7 @@ export function ThemeToggle() {
         onPointerEnter={loadEffects}
         onFocus={loadEffects}
         aria-label={label}
-        title={label}
+        title={`${label} (saved in this browser)`}
       >
         <Sun className="sun" aria-hidden="true" />
         <Moon className="moon" aria-hidden="true" />

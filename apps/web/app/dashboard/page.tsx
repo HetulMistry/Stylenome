@@ -181,7 +181,7 @@ function Workspace({
             variant="outline"
             className="rail-toggle"
             aria-label={toggleLabel}
-            title={toggleLabel}
+            title={`${toggleLabel} (saved in this browser)`}
             aria-expanded={!collapsed}
             aria-controls="workspace-nav"
             onClick={(event) => {
