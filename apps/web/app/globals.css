@@ -99,12 +99,6 @@ footer {
   letter-spacing: -0.055em;
 }
 
-nav {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
 #menu {
   display: flex;
   align-items: center;
@@ -206,6 +200,12 @@ h1 {
   pointer-events: none;
 }
 
+.ribbon > svg {
+  position: relative;
+  width: 100%;
+  overflow: visible;
+}
+
 .slice {
   pointer-events: auto;
 }
@@ -218,12 +218,6 @@ h1 {
 
 .spectrum:has(.slice:hover) .swatch-tag {
   opacity: 1;
-}
-
-.ribbon > svg {
-  position: relative;
-  width: 100%;
-  overflow: visible;
 }
 
 .motion-control,
@@ -965,13 +959,15 @@ footer .wordmark svg {
   }
 }
 
-@media (min-width: 1001px) and (max-width: 1260px) {
+/* Even space on both sides. The logo and the buttons differ in width, so
+   links centered on the page would crowd the buttons. */
+@media (min-width: 1001px) {
   header nav {
-    position: static;
-    transform: none;
     margin-left: auto;
   }
+}
 
+@media (min-width: 1001px) and (max-width: 1260px) {
   #menu {
     gap: 18px;
   }
@@ -979,8 +975,6 @@ footer .wordmark svg {
 
 @media (max-width: 1000px) {
   header nav {
-    position: static;
-    transform: none;
     order: 1;
   }
 
@@ -1315,13 +1309,14 @@ footer .wordmark svg {
   .intro {
     animation: rise 420ms var(--ease-out);
   }
-  .slice {
-    transition: translate 320ms var(--ease-out);
-  }
 
   .swatch {
     animation: unfold 480ms var(--ease-out) backwards;
     transition: rotate 540ms var(--ease-out);
+  }
+
+  .slice {
+    transition: translate 320ms var(--ease-out);
   }
 
   .twist {
@@ -3870,8 +3865,6 @@ input[type="range"] {
   gap: var(--sidebar-gap);
   margin: 36px 0 auto;
   padding-bottom: 36px;
-  position: static;
-  transform: none;
   order: 0;
 }
 
@@ -5306,7 +5299,6 @@ ul.pairs li {
   position: sticky;
   z-index: 5;
   top: 0;
-  transform: none;
   display: flex;
   gap: 4px;
   margin: 0 -8px 24px;

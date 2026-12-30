@@ -16,8 +16,6 @@
 }
 
 .site-footer .footer-links {
-  position: static;
-  transform: none;
   display: flex;
   gap: 64px;
 }
