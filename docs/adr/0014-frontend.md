@@ -6,7 +6,9 @@ Astro handles routing and HTML. The landing page is static HTML with a React isl
 
 Stylenome should feel like a design tool you can play with. Give people something to discover in a preview or illustration. Keep the surrounding controls steady so they can still read a report, compare scans or copy a token quickly.
 
-The [landing page](../../apps/web/src/pages/index.astro) and [its styles](../../apps/web/app/landing.css) show the balance. The swatch deck pivots around a pin, folds on press and deals another palette on release. Repeated clicks reveal “Printer out of ink.” The easing graph lets visitors try the motion it describes. Both interactions reward curiosity without changing a saved design.
+The [landing page](../../apps/web/src/pages/index.astro) and [its styles](../../apps/web/app/landing.css) show the balance. The swatch deck pivots around a pin, folds on press and deals another palette on release. Repeated clicks reveal “Printer out of ink.” The easing graph lets visitors try the motion it describes. The hero ribbon parts around the pointer to name one swatch, and a click sends a turn along it. These interactions reward curiosity without changing a saved design.
+
+On wide windows with a mouse, the landing page's scrollbar is [a strand of the deck's swatches](../../apps/web/src/Strand.astro), one color for each section. The part in view is lit, turns with the scroll and lies flat while dragged. Pointing at the strand names a section by its selector. Touch, narrow, high-contrast and script-free visits keep the browser's scrollbar.
 
 ### Choosing the right interaction
 
