@@ -24,12 +24,13 @@ for volume in postgres mongo auth artifacts; do
 done
 
 # Remember exact running containers. Never start a service the operator had stopped.
+# The gateway uses no volume, so it stays up and tells visitors to wait.
 declare -A ids
-services=(gateway api worker postgres mongo)
+services=(api worker postgres mongo)
 for service in "${services[@]}"; do
   id=$(docker ps -q --filter "label=com.docker.compose.project=$project" \
     --filter "label=com.docker.compose.service=$service")
-  if [[ -z "$id" && "$project" != stylenome && ( "$service" == worker || "$service" == gateway ) ]]; then
+  if [[ -z "$id" && "$project" != stylenome && "$service" == worker ]]; then
     continue
   fi
   [[ "$id" =~ ^[a-f0-9]+$ ]] || { echo "Expected one running $service" >&2; exit 1; }

@@ -75,4 +75,4 @@ Five failed logins for an email lock it for five minutes (`429 TOO_MANY_ATTEMPTS
 
 To test the MCP route by hand, see "MCP server" in the README.
 
-List endpoints accept `limit` and `offset`. The error envelope includes `code`, `message`, and `requestId`. Fetch `GET /api/v1/openapi.json` from the running API for its route and input schema.
+List endpoints accept `limit` and `offset`. The error envelope includes `code`, `message`, and `requestId`. While the API is away, Nginx answers for it in the same form with `502` or `504` and the code `UNAVAILABLE`. That `requestId` is the `id` in the gateway's log. Fetch `GET /api/v1/openapi.json` from the running API for its route and input schema.

@@ -1,5 +1,14 @@
 # Copy to stylenome.caddy and set your domain. Caddy gets the certificate.
 stylenome.example.com {
 	encode zstd gzip
-	reverse_proxy stylenome:8082
+	reverse_proxy stylenome:8082 {
+		# A release replaces Nginx last, in about a second. Requests wait for it.
+		lb_try_duration 10s
+	}
+	# When Nginx stays away for longer. Copy the page from apps/web/app.
+	handle_errors {
+		root /etc/caddy
+		rewrite * /50x.html
+		file_server
+	}
 }

@@ -17,10 +17,11 @@ echo 'POSTGRES_PASSWORD=fixture_password_for_tests_only' > "$base/.env"
 ln -s "$old" "$base/current"
 
 docker() {
-  [[ " $* " == *" up "* ]] || return 0
-  if [[ " $* " == *"/candidate/compose.yml "* ]]; then
-    echo candidate >> "$HOME/starts"
-    [[ " $* " == *" --wait "* && "$FAIL_STATUS" != unhealthy ]]
+  local all="$*"
+  [[ " $all " == *" up "* ]] || return 0
+  if [[ "$all" == *"/candidate/compose.yml "* ]]; then
+    echo "candidate${all##*--wait-timeout 240}" >> "$HOME/starts"
+    [[ "$all" == *" --wait "* && "$FAIL_STATUS" != unhealthy ]]
   else
     echo old >> "$HOME/starts"
   fi
@@ -39,6 +40,12 @@ curl() {
 }
 export -f docker curl
 script="$candidate/infrastructure/deploy/release.sh"
+# The gateway answers for the layers before it, so it is replaced last and alone.
+steps='candidate scanner
+candidate api web
+candidate --no-deps worker
+candidate --no-deps gateway
+candidate'
 
 reject() {
   : > "$HOME/starts"
@@ -47,17 +54,19 @@ reject() {
     echo "Unexpected promotion for $1" >&2
     exit 1
   fi
-  [[ "$(cat "$HOME/starts")" == $'candidate\nold' ]]
+  [[ "$(cat "$HOME/starts")" == "${3:-$steps}"$'\nold' ]]
   [[ "$(readlink "$base/current")" == "$old" ]]
   [[ "$(cat "$HOME/rollback")" == verified ]]
 }
 
-reject worker unhealthy
+reject scanner unhealthy 'candidate scanner'
 reject 8080/ready 302
 reject 8080/api/v1/projects 200
 reject 8080/api/v1/auth/sessions 200
 reject 8081/api/v1/auth/sessions 200
 reject 8081/api/v1/auth/session 200
 reject 8081/api/v1/projects 200
+: > "$HOME/starts"
 FAIL_URL='' FAIL_STATUS='' bash "$script"
+[[ "$(cat "$HOME/starts")" == "$steps" ]]
 [[ "$(readlink "$base/current")" == "$candidate" ]]

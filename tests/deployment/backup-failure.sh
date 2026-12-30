@@ -12,11 +12,10 @@ docker() {
     volume) echo stylenome ;;
     ps)
       case "${!#}" in
-        *service=gateway) echo a ;;
-        *service=api) echo b ;;
-        *service=worker) echo c ;;
-        *service=postgres) echo d ;;
-        *service=mongo) echo e ;;
+        *service=api) echo a ;;
+        *service=worker) echo b ;;
+        *service=postgres) echo c ;;
+        *service=mongo) echo d ;;
         volume=*) return 0 ;;
         *) return 1 ;;
       esac ;;
@@ -42,8 +41,6 @@ stop a
 stop b
 stop c
 stop d
-stop e
-start e
 start d
 start c
 start b

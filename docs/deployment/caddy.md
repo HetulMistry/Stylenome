@@ -16,6 +16,7 @@ Caddy is a Compose project of its own, so deploying Stylenome never restarts it.
 ```bash
 mkdir -p ~/caddy
 cp -r compose.caddy.yml infrastructure ~/caddy/
+cp apps/web/app/50x.html ~/caddy/infrastructure/caddy/
 cd ~/caddy
 docker compose -f compose.caddy.yml up -d
 ```
@@ -37,6 +38,16 @@ docker compose -f ~/caddy/compose.caddy.yml exec caddy caddy reload --config /et
 ```
 
 With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again. Browsers that opened the domain keep refusing plain HTTP for it for a year.
+
+## Update an older setup
+
+A deployment does not change Caddy's files. If your `stylenome.caddy` has no `handle_errors`, Caddy answers with an empty `502` whenever Nginx is away. From a clone of the current version, copy the error page, take over the two blocks of [the example](../../infrastructure/caddy/sites/stylenome.caddy.example) and reload:
+
+```bash
+cp apps/web/app/50x.html ~/caddy/infrastructure/caddy/
+nano ~/caddy/infrastructure/caddy/sites/stylenome.caddy
+docker compose -f ~/caddy/compose.caddy.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
 
 ## Let anyone sign up
 
