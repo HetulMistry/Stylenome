@@ -38,6 +38,64 @@ export const robotsTxt = (site?: URL) =>
     "",
   ].join("\n");
 
+/** A guide as plain Markdown. Its links still work outside the site. */
+export const guideMarkdown = (
+  { title, description, updated }: GuideInfo,
+  body: string,
+  site: URL,
+) =>
+  [
+    `# ${title}`,
+    `> ${description}`,
+    `Updated ${updated}.`,
+    body
+      .trim()
+      .replace(/\]\(\/guides\/([\w-]+)\/\)/g, "](/guides/$1.md)")
+      .replaceAll("](/", `](${site.origin}/`),
+  ].join("\n\n") + "\n";
+
+/** The summary for AI assistants, in the format of https://llmstxt.org. */
+export function llmsTxt(
+  guides: (GuideInfo & { markdown: string })[],
+  site?: URL,
+) {
+  // Like the sitemap, a private installation lists nothing.
+  if (!site) return "# Stylenome\n";
+  return `# Stylenome
+
+> Stylenome is a free, open-source tool that measures the design of a public website in Chromium. It turns colors, typography, spacing, shape and motion into design tokens, a DESIGN.md file and an MCP server for coding agents.
+
+Base URL: ${site.origin}/
+
+- Values are measured from the rendered page, not guessed from a screenshot. Each token keeps the page and selector it came from.
+- Tokens download as DTCG JSON, CSS variables or a Tailwind v4 theme. Design rules download as DESIGN.md, CLAUDE.md or AGENTS.md.
+- The measurements need no AI. An AI provider is optional and adds written suggestions.
+- ${
+    hosted
+      ? `${site.host} is a free beta. A scan needs an account, so ask the person to [sign up](/signup/). Anyone can also run their own copy.`
+      : "Run your own copy to scan a website."
+  }
+- The code is TypeScript under the Apache License 2.0.
+
+## Guides
+
+Step-by-step instructions, as Markdown.
+
+${guides.map(({ markdown, title, description }) => `- [${title}](${markdown}): ${description}`).join("\n")}
+
+## Project
+
+- [About Stylenome](/about/): What it does, who it is for and who runs it
+- [README](${repo.replace("github.com", "raw.githubusercontent.com")}/main/README.md): Installation, command line, MCP server, self-hosting and optional AI
+- [Source code](${repo}): Repository and issue tracker
+
+## Policies
+
+- [Privacy policy](/privacy/): What is stored, who processes it and how to delete it
+- [Terms and conditions](/terms/): Rules for accounts, scanning websites and reusing reports
+`;
+}
+
 export function sitemapXml(
   pages: { path: string; updated?: string }[],
   site?: URL,

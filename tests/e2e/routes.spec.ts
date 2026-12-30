@@ -85,7 +85,14 @@ test("only public content can opt into indexing", async ({ request }) => {
   const robots = await (await request.get("/robots.txt")).text();
   const sitemap = await request.get("/sitemap.xml");
   expect(sitemap.status()).toBe(200);
+  const llms = await request.get("/llms.txt");
+  expect(llms.headers()["content-type"]).toBe("text/plain; charset=utf-8");
   if (!site) {
+    expect(await llms.text()).toBe("# Stylenome\n");
+    for (const guide of guides)
+      expect((await request.get(`${guide.slice(0, -1)}.md`)).status()).toBe(
+        404,
+      );
     expect(robots).not.toContain("Sitemap");
     expect(await sitemap.text()).not.toContain("<loc>");
   } else {
@@ -163,6 +170,34 @@ test.describe("public build", () => {
     // Every page that is not a guide shares one.
     expect(images.size).toBe(guides.length + 1);
   });
+});
+
+test("llms.txt leads to a Markdown copy of every guide", async ({
+  request,
+}) => {
+  test.skip(!site, "Requires a public build");
+  const llms = await (await request.get("/llms.txt")).text();
+  const linked = [...llms.matchAll(/\]\((\/[^)]*)\)/g)].map(
+    ([, path]) => path!,
+  );
+  const copies = guides.map((path) => `${path.slice(0, -1)}.md`);
+  expect(linked).toEqual(expect.arrayContaining(copies));
+  for (const path of linked)
+    expect((await request.get(path)).status(), path).toBe(200);
+  for (const [index, copy] of copies.entries()) {
+    const response = await request.get(copy);
+    expect(response.headers()["content-type"]).toBe(
+      "text/markdown; charset=utf-8",
+    );
+    const text = await response.text();
+    expect(text).toMatch(/^# .+\n\n> .+\n/);
+    expect(text).not.toContain("](/");
+    const html = await (await request.get(guides[index]!)).text();
+    expect(html).toContain(
+      `<link rel="alternate" href="${copy}" type="text/markdown">`,
+    );
+    expect(html).toContain('<link rel="describedby" href="/llms.txt"');
+  }
 });
 
 test("an unknown address answers 404 with a way back", async ({ page }) => {

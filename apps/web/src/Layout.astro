@@ -19,6 +19,8 @@ interface Props {
   /** The day an article last changed, as YYYY-MM-DD. */
   updated?: string;
   schema?: object[];
+  /** The address of the same text as Markdown. */
+  markdown?: string;
 }
 
 const {
@@ -32,6 +34,7 @@ const {
   },
   updated,
   schema,
+  markdown,
 } = Astro.props;
 
 // A private installation has no site address, so nothing in it is indexed.
@@ -54,6 +57,8 @@ const canonical =
         <>
           <meta name="robots" content="max-image-preview:large" />
           <link rel="canonical" href={canonical} />
+          <link rel="describedby" href="/llms.txt" type="text/plain" />
+          {markdown && <link rel="alternate" href={markdown} type="text/markdown" />}
           <meta property="og:site_name" content="Stylenome" />
           <meta property="og:locale" content="en_US" />
           <meta property="og:type" content={type} />
