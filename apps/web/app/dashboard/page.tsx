@@ -12,6 +12,7 @@ import {
   Plug,
   X,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Providers } from "../providers";
 import { ThemeToggle } from "../ui/theme-toggle";
@@ -19,6 +20,7 @@ import { Button } from "../ui/button";
 import { lazyPart } from "../ui/lazy";
 import { BrandMark, Wordmark } from "../wordmark";
 import { Dashboard, type Tab } from "./dashboard";
+import { guidesQuery } from "./guides";
 import { useSession } from "../account";
 import { AccountBar } from "./session";
 
@@ -34,6 +36,7 @@ const tabs = [
   ["palettes", "Palettes", Palette],
   ["mashup", "Mashup", Layers],
   ["agents", "Agents", Plug],
+  ["guides", "Guides", BookOpen],
 ] as const satisfies readonly [Tab, string, typeof History][];
 
 export default function DashboardPage({
@@ -59,6 +62,7 @@ function Workspace({
   design: string | undefined;
 }) {
   const fixture = useSession().data?.fixtureOnly;
+  const client = useQueryClient();
   const [route, setRoute] = useState({ requested, search: "" });
   const [tab, title] = tabs.find(([key]) => key === route.requested) ?? tabs[1];
   const [collapsed, setCollapsed] = useState(false);
@@ -74,6 +78,13 @@ function Workspace({
     setCollapsed(root.hasAttribute("data-sidebar-collapsed"));
     setWidth(parseInt(root.style.getPropertyValue("--expanded-width")) || 240);
   }, []);
+
+  /** Ahead of the click, so that Guides opens like the other tabs. */
+  function loadGuides() {
+    client.query(guidesQuery).catch(() => {
+      // The tab asks again when it opens, and shows the error.
+    });
+  }
 
   function showLocation() {
     const params = new URLSearchParams(location.search).getAll("tab");
@@ -196,9 +207,14 @@ function Workspace({
             {open ? <X aria-hidden /> : <Menu aria-hidden />}
           </button>
         </div>
-        <nav id="workspace-nav" aria-label="Dashboard">
+        <nav
+          id="workspace-nav"
+          aria-label="Dashboard"
+          onPointerEnter={loadGuides}
+          onFocus={loadGuides}
+        >
           {tabs
-            .filter(([key]) => !fixture || key === "home")
+            .filter(([key]) => !fixture || key === "home" || key === "guides")
             .map(([key, label, Icon]) => (
               <a
                 key={key}
@@ -206,7 +222,8 @@ function Workspace({
                 aria-label={label}
                 title={label}
                 aria-current={
-                  !design && (fixture ? "home" : tab) === key
+                  !design &&
+                  (fixture && tab !== "guides" ? "home" : tab) === key
                     ? "page"
                     : undefined
                 }
@@ -215,10 +232,6 @@ function Workspace({
                 <span>{label}</span>
               </a>
             ))}
-          <a href="/guides/" title="Guides" aria-label="Guides">
-            <BookOpen aria-hidden />
-            <span>Guides</span>
-          </a>
         </nav>
         <div className="sidebar-tools masthead">
           <span>Appearance</span>

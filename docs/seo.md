@@ -28,10 +28,10 @@ On a static host, serve directory URLs with a trailing slash and return `404.htm
 
 ## Add or change a guide
 
-Guides are Markdown files in `apps/web/src/pages/guides`. A new file joins the guide list, the footer and the sitemap by itself. Give it the same frontmatter as the others:
+Guides are Markdown files in `apps/web/src/pages/guides`. A new file joins the guide list, the footer, the sitemap and the Guides tab of the dashboard by itself. Give it the same frontmatter as the others:
 
 - `title` is the heading and the first part of the page title.
-- `name` is the short label in the footer.
+- `name` is the short label in the footer and the dashboard.
 - `description` is shown under the heading and in search results. Keep it under about 160 characters.
 - `updated` is the day the text last changed. Change it only with the text, because the sitemap repeats it.
 

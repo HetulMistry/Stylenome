@@ -68,6 +68,8 @@ One set of pieces plays all three pictures in `apps/web/app/welcome/stage.tsx`. 
 
 Home is a dashboard. Its totals, suggestions, activity and charts are derived in `apps/web/app/dashboard/insights.ts` from the library response, and nothing on it is sample data once a design is finished. A panel without data says so or is left out. Agents lists the designs a coding tool can read, gives the setup for each client and shows the calls the API counted. Creating a share link there stays an explicit choice, because the link works for anyone who has it.
 
+Guides is a tab like the others, so the sidebar never sends anyone to the public pages, which have their own header and footer. The open guide sits beside the list of all of them, in the text styles of `apps/web/app/reading.css`. `apps/web/src/pages/guides.json.ts` writes every guide into one file at build time and points the links between them back into the tab. The dashboard fetches that file when the pointer or focus reaches the sidebar links, before the click.
+
 A design report opens inside the dashboard shell but stays a document of its own, so the sidebar links load normally. Its cover holds the picture, palette and actions, and a sticky bar marks the section being read. Spacing, corners, shadows and breakpoints are drawn from the measured values. Component samples use the measured styles of each variant, and choosing a state applies the rule found for it. Those styles come from another website, so `apps/web/app/dashboard/[id]/sample-style.ts` admits only visual properties and refuses any value that could load an address.
 
 ## Pinned review tools
