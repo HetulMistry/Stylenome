@@ -25,4 +25,4 @@ A development instance (`pk_test_`) works at once on your computer, with credent
 - That address logs in to the account that already uses it. A new account is created only from the sign-up page, and never on a server that is private to its first account.
 - Clerk's own session ends right after that. Logging out, session lists and expiry work as for every other login.
 
-Clerk keeps the name, address and login times of whoever uses a button, so say so in your privacy policy.
+Clerk keeps the name, address and login times of whoever uses a button. Its script also leaves cookies and local storage entries in the browser from the first click, even when the login is not finished. The built-in [privacy policy](../apps/web/src/pages/privacy.astro) says both, so keep that if you write your own.
