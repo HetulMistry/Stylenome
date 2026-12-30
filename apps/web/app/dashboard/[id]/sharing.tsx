@@ -117,7 +117,7 @@ export function Sharing({ item }: { item: LibraryDetail }) {
           rescan. Shared {date.format(new Date(share.createdAt))}
         </p>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           className={confirming ? "danger" : undefined}
           aria-disabled={pending}

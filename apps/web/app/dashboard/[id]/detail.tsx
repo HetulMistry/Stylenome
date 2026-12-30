@@ -194,7 +194,7 @@ export function DesignDetail({ id }: { id: string }) {
                 Save
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={() => setRenaming(false)}
               >
@@ -262,7 +262,7 @@ export function DesignDetail({ id }: { id: string }) {
               </Button>
             )}
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               aria-expanded={renaming}
               onClick={() => setRenaming(!renaming)}

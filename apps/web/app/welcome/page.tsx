@@ -49,7 +49,7 @@ export default function WelcomePage() {
           <a
             href="/app"
             className={buttonVariants({
-              variant: "outline",
+              variant: "ghost",
               size: "sm",
               className: "account",
             })}
@@ -240,7 +240,7 @@ function Introduction() {
           )}
           <a
             href={"#" + steps[Math.max(0, step - 1)]}
-            className={buttonVariants({ variant: "outline" })}
+            className={buttonVariants({ variant: "ghost" })}
             inert={step === 0}
           >
             Back

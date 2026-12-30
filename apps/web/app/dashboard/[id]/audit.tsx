@@ -95,7 +95,7 @@ export function Audit({ audit }: { audit: AuditData }) {
       />
       {pages.length > few && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
           aria-expanded={all}
           onClick={() => setAll(!all)}

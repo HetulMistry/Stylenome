@@ -3,6 +3,7 @@ import "@fontsource-variable/geist";
 import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url";
 import "../app/globals.css";
 import "../app/ui/themes/themes.css";
+import "../app/ui/controls.css";
 import { themeScript } from "../app/ui/theme-script";
 import { ContextMenu } from "../app/ui/context-menu";
 import { canonicalUrl, jsonLd } from "../lib/site";
@@ -81,6 +82,6 @@ const canonical =
   <body>
     <slot />
     <ContextMenu client:idle />
-    <a href="#" class="to-top" aria-label="Back to top">↑</a>
+    <a href="#" class="to-top raised" aria-label="Back to top">↑</a>
   </body>
 </html>

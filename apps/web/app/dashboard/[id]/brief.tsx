@@ -66,7 +66,14 @@ export function DesignBrief({ id, brief }: { id: string; brief: Brief }) {
 
   return (
     <section className="block" aria-labelledby="brief">
-      <h2 id="brief">Design brief</h2>
+      <div className="brief-heading">
+        <h2 id="brief">Design brief</h2>
+        {brief.available && !writing && written && (
+          <Button variant="ghost" size="sm" onClick={() => write.mutate()}>
+            <RefreshCw aria-hidden /> Rewrite the brief
+          </Button>
+        )}
+      </div>
       {brief.status === "ready" && brief.model && brief.writtenAt && (
         <p>
           The philosophy, structure and experience of this platform, written by{" "}
@@ -99,17 +106,10 @@ export function DesignBrief({ id, brief }: { id: string; brief: Brief }) {
       {brief.skipped.length > 0 && (
         <p>Not written this time: {brief.skipped.join(", ")}</p>
       )}
-      {brief.available && !writing && (
-        <div className="row">
-          <Button
-            variant={written ? "outline" : "default"}
-            size="sm"
-            onClick={() => write.mutate()}
-          >
-            {written ? <RefreshCw /> : <PenLine />}
-            {written ? "Rewrite the brief" : "Write the brief"}
-          </Button>
-        </div>
+      {brief.available && !writing && !written && (
+        <Button size="sm" onClick={() => write.mutate()}>
+          <PenLine aria-hidden /> Write the brief
+        </Button>
       )}
       {brief.sections.map(({ id: part, title, body }, index) => (
         <details key={part} className="brief" open={index === 0}>

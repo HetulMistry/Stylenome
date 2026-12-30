@@ -1,7 +1,6 @@
 import type { DesignDownload, LibraryDetail } from "@stylenome/api-client";
 import { Download } from "lucide-react";
 import { api } from "../../../lib/api";
-import { buttonVariants } from "../../ui/button";
 import { ComponentSample } from "./sample";
 import "./exports.css";
 
@@ -13,6 +12,24 @@ const downloads: [DesignDownload, string][] = [
   ["storybook.zip", "Storybook stories"],
   ["brand-kit.zip", "Brand kit ZIP"],
 ];
+
+export function FileList({
+  files,
+}: {
+  files: { name: string; note?: string; href: string }[];
+}) {
+  return (
+    <ul className="file-list">
+      {files.map(({ name, note, href }) => (
+        <li key={name}>
+          <a href={href}>{name}</a>
+          {note && <small>{note}</small>}
+          <Download aria-hidden />
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function DesignExports({ item }: { item: LibraryDetail }) {
   const assets = item.brand?.assets;
@@ -26,20 +43,15 @@ export function DesignExports({ item }: { item: LibraryDetail }) {
         Use semantic colors, typography and spacing in your design tools or
         stylesheet.
       </p>
-      <div className="row">
-        {downloads.map(([file, label]) =>
-          file === "brand-kit.zip" && item.kind !== "scan" ? null : (
-            <a
-              key={file}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-              href={api.designDownload(item.id, file)}
-            >
-              <Download aria-hidden />
-              {label}
-            </a>
-          ),
-        )}
-      </div>
+      <FileList
+        files={downloads
+          .filter(([file]) => file !== "brand-kit.zip" || item.kind === "scan")
+          .map(([file, name]) => ({
+            name,
+            note: file,
+            href: api.designDownload(item.id, file),
+          }))}
+      />
       {assets?.length ? (
         <details>
           <summary>

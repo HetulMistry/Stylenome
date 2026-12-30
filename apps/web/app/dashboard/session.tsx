@@ -134,7 +134,7 @@ function SessionDialog({
         <Button
           ref={close}
           size="sm"
-          variant="outline"
+          variant="ghost"
           aria-label="Close sessions"
           onClick={() => dialog.current?.close()}
         >
@@ -188,7 +188,7 @@ function SessionDialog({
             )}
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               disabled={end.isPending}
               onClick={() => choose()}
             >
@@ -349,7 +349,7 @@ function DeleteAccount({
         >
           {asking ? "Email me a code to confirm" : "Delete my account"}
         </Button>
-        <Button size="sm" variant="outline" onClick={onCancel}>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>

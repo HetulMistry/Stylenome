@@ -117,7 +117,7 @@ export function DeleteButton({
   const [confirming, setConfirming] = useState(false);
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="sm"
       className={confirming ? "danger" : undefined}
       title={compact && !confirming ? "Delete design" : undefined}

@@ -5,6 +5,56 @@
 .design-exports .row {
   margin-bottom: 16px;
 }
+.file-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  column-gap: 24px;
+  margin-bottom: 12px;
+}
+.row + .file-list {
+  margin-top: 16px;
+}
+.file-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: 12px;
+  padding-block: 10px;
+  border-top: 1px solid var(--color-line);
+  font-size: 14px;
+}
+.file-list a {
+  font-weight: 500;
+}
+/* The whole row is the link's target. */
+.file-list a::after {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  border-radius: 6px;
+}
+.file-list a:focus-visible {
+  outline: none;
+}
+.file-list a:focus-visible::after {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.file-list small {
+  grid-row: 2;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.file-list .lucide {
+  grid-area: 1 / 2 / span 2;
+  width: 16px;
+  height: 16px;
+  color: var(--color-muted);
+}
+.file-list li:hover :is(a, .lucide) {
+  color: var(--color-accent);
+}
 .design-exports details {
   border-block-start: 1px solid var(--color-line);
 }

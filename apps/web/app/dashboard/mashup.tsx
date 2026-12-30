@@ -287,7 +287,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
               {compare ? "Show suggestion" : "Show original"}
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={() => {
                 setOffer(undefined);
@@ -406,7 +406,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
           })}
           <Button
             size="sm"
-            variant="outline"
+            variant="ghost"
             onClick={() =>
               update({ name: draft.name, sources: draft.sources, hueShift: 0 })
             }
@@ -460,7 +460,7 @@ function Editor({ items }: { items: LibraryItem[] }) {
             {create.isPending ? "Saving…" : "Create mashup"}
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             disabled={!previous || !!offer || create.isPending}
             onClick={() => previous && update(previous)}
           >

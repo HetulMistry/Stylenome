@@ -277,7 +277,7 @@ function NewScan({ ref }: { ref: Ref<OpenScan> }) {
         <div className="dashboard-heading">
           <h2 id="scan-heading">Scan a website</h2>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             aria-label="Close scan form"
             onClick={() => dialog.current?.close()}

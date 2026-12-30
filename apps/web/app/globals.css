@@ -1357,20 +1357,10 @@ footer .wordmark svg {
       color 220ms var(--ease-out);
   }
 
-  .masthead a,
-  main a,
-  footer a,
-  .report button {
-    transition-property: color, background-color, border-color, transform;
+  :where(.masthead, main, footer) a {
+    transition-property: color, background-color, border-color;
     transition-duration: 160ms;
     transition-timing-function: var(--ease-out);
-  }
-
-  .actions a:active,
-  .report-bar a:active,
-  .report button:active,
-  .github:active {
-    transform: scale(0.98);
   }
 
   .actions .lucide-arrow-down,
@@ -2908,10 +2898,6 @@ button.danger {
     0 5px 10px -4px #0004;
 }
 
-.swatches .color-swatch:active {
-  box-shadow: inset 0 2px 5px #0003;
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .swatches .color-swatch {
     transition:
@@ -2921,11 +2907,6 @@ button.danger {
 
   .swatches .color-swatch:is(:hover, :focus-visible) {
     scale: 1.025;
-  }
-
-  .swatches .color-swatch:active {
-    scale: 0.97;
-    transition-duration: 70ms;
   }
 }
 
@@ -3123,14 +3104,6 @@ input[type="range"] {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .scan input[type="checkbox"] {
-    transition:
-      background-color 120ms ease-out,
-      border-color 120ms ease-out;
-  }
-}
-
 .masthead .theme-toggle {
   position: relative;
   width: 36px;
@@ -3313,10 +3286,6 @@ input[type="range"] {
   :is(.cards, .shots) a:is(:hover, :focus-visible) img {
     object-position: bottom;
     transition: object-position 5s linear;
-  }
-
-  .wrap button:active:not([aria-disabled="true"]) {
-    scale: 0.97;
   }
 
   .select__menu,
@@ -3565,6 +3534,23 @@ input[type="range"] {
 .brief {
   border-top: 1px solid var(--color-border);
   padding-block: 16px;
+}
+
+.brief-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.block .brief-heading h2 {
+  margin-bottom: 0;
+}
+
+.brief-heading button {
+  margin-inline-end: -12px;
 }
 
 .brief summary {
@@ -4166,7 +4152,8 @@ input[type="range"] {
       right 300ms var(--ease-out),
       bottom 300ms var(--ease-out),
       background-color 150ms,
-      color 150ms;
+      color 150ms,
+      scale 200ms var(--ease-out);
   }
   :root:not([data-sidebar-collapsed]) .rail-toggle {
     animation: appear 120ms ease-out 100ms backwards;
@@ -5768,12 +5755,6 @@ ul.pairs li {
   }
 }
 
-.workspace-heading .new-scan {
-  box-shadow:
-    inset 0 0 0 1px #8883,
-    0 3px 5px -2px #0003;
-}
-
 .history:not(:empty),
 .bookmark-list:not(:empty),
 .dashboard-content > .site-form,
@@ -6303,7 +6284,8 @@ ul.pairs li {
   }
 
   .block summary,
-  .component-list summary {
+  .component-list summary,
+  .recent-designs > div a {
     padding-block: 12px;
   }
 
