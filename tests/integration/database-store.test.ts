@@ -141,12 +141,37 @@ it("replaces a password and ends its sessions in the database", async () => {
   await expect(reopened.login(login)).rejects.toMatchObject({
     code: "INVALID_LOGIN",
   });
+  await reopened.ban(owner!.id, { reason: "Spam", days: 7 });
+  await reopened.warn(owner!.id, "Stop that.");
+  await reopened.setNote(owner!.id, "Wrote twice.");
+  await reopened.site.set({ blockedSites: ["bad.example"] });
+  const locked = await open();
+  await expect(locked.login({ ...login, password })).rejects.toMatchObject({
+    code: "ACCOUNT_BANNED",
+  });
+  expect(locked.directory()).toMatchObject([
+    {
+      ban: { reason: "Spam", until: expect.any(String) },
+      warnings: [{ message: "Stop that.", seen: false }],
+      note: "Wrote twice.",
+      lastLoginAt: expect.any(String),
+      sessions: 0,
+    },
+  ]);
+  expect(locked.site.settings.blockedSites).toEqual(["bad.example"]);
+  await reopened.unban(owner!.id);
   const fresh = await reopened.login({ ...login, password });
   expect(await reopened.find(fresh)).toMatchObject({
     id: owner!.id,
     email: login.email,
     name: "Owner",
   });
+  expect(reopened.directory()).toMatchObject([
+    {
+      createdAt: owner!.createdAt!.toISOString(),
+      lastLoginAt: expect.any(String),
+    },
+  ]);
 
   const saved = { id: randomUUID(), url: "https://example.com/" };
   await records.saveBookmarks(owner!.id, [

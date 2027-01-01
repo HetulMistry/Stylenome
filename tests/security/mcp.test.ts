@@ -166,6 +166,10 @@ it("counts tool calls through the share link and keeps them after a restart", as
     await server.app.inject({ url: server.file });
     const expected = { [today]: { get_tokens: 2, "DESIGN.md": 1 } };
     expect(used().usage?.days).toEqual(expected);
+    expect(server.library.overview()).toMatchObject({
+      calls: expected,
+      scans: [{ calls: 3, shared: true, repeats: null }],
+    });
     await server.library.saveUsage();
     expect((await server.reopen()).list(server.userId)[0]!.usage?.days).toEqual(
       expected,

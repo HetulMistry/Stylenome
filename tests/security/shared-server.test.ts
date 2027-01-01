@@ -162,6 +162,11 @@ it("runs two scans at once, one for each account, and shows who is next", async 
   );
   await scan(cleo!);
   await scan(dan!);
+  expect(library.overview()).toMatchObject({
+    running: 2,
+    queued: 2,
+    failed: 0,
+  });
   const ahead = async (cookie: string) =>
     (await call("/library", cookie)).json()[0].ahead;
   expect([await ahead(cleo!), await ahead(dan!)]).toEqual([0, 1]);
