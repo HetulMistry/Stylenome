@@ -20,7 +20,8 @@ const host = hosted && Astro.site?.host;
           <Fragment>
             This policy covers {host}, which is run by the maintainer of the{" "}
             <a href={repo}>open-source Stylenome project</a>. The site has no
-            advertising or analytics trackers. If you run your own copy, you
+            advertising trackers, and it <a href="#visits">counts visits</a>{" "}
+            to its public pages without cookies. If you run your own copy, you
             control its storage, backups and connected services.
           </Fragment>
         ) : (
@@ -65,6 +66,25 @@ const host = hosted && Astro.site?.host;
       logging in or you log out later. Clerk stores nothing if you use email or a
       password instead.
     </p>
+
+    {
+      host && (
+        <Fragment>
+          <h2 id="visits">Visit counts</h2>
+          <p>
+            Cloudflare Web Analytics counts visits to the home page, About, the
+            guides and the policies. Its script sends Cloudflare the page
+            address, the page you came from if your browser shares it, and how
+            fast the page loaded. Cloudflare also sees your IP address and
+            browser, and shows us totals such as visits by country and browser.
+            The script stores nothing in your browser. It does not run on the
+            login pages, the dashboard or shared designs.{" "}
+            <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>{" "}
+            applies.
+          </p>
+        </Fragment>
+      )
+    }
 
     <h2>Scans and bookmarks</h2>
     <p>
@@ -139,7 +159,8 @@ const host = hosted && Astro.site?.host;
           <h2>Why we use your data</h2>
           <p>
             We use account and scan data to provide the service you asked for,
-            and logs and limits to keep it secure, which is our legitimate
+            logs and limits to keep it secure, and visit counts to see which
+            pages help people. Security and visit counts are our legitimate
             interest. Where the law requires consent, creating an account or
             choosing Google or GitHub gives it. You can withdraw it by deleting
             your account. We don’t sell your data, show ads or make automated
@@ -149,6 +170,7 @@ const host = hosted && Astro.site?.host;
           <h2>Who receives data</h2>
           <ul>
             <li>Our hosting provider stores the server’s data.</li>
+            <li>Cloudflare carries the site’s traffic and counts visits.</li>
             <li>Resend delivers our email and receives mail sent to our contact address.</li>
             <li>Clerk confirms Google and GitHub logins.</li>
             <li>Google runs the AI model described above.</li>
@@ -200,6 +222,6 @@ const host = hosted && Astro.site?.host;
         </p>
       )
     }
-    <p class="updated">Updated <time datetime="2026-12-30">December 30, 2026</time></p>
+    <p class="updated">Updated <time datetime="2027-01-02">January 2, 2027</time></p>
   </article>
 </Reading>

@@ -45,7 +45,11 @@ const host = hosted && Astro.site?.host;
       The measurements follow fixed rules, so the same page gives the same
       result. AI is optional and only adds written suggestions. The code is
       public under the Apache License 2.0, and you can run your own copy.
-      Stylenome has no ads and no analytics.
+      {
+        host
+          ? "Stylenome has no ads. This site counts visits to its public pages without cookies, and your own copy has no analytics."
+          : "Stylenome has no ads and no analytics."
+      }
     </p>
 
     <h2>{host ? "Who runs it" : "The project"}</h2>

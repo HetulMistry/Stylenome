@@ -62,6 +62,19 @@ test("the footer links to both policies", async ({ page }) => {
   }
 });
 
+test("only public pages of the hosted site allow the visit counter", async ({
+  request,
+}) => {
+  const allowed = async (path: string) =>
+    (await request.get(path))
+      .headers()
+      ["content-security-policy"]?.includes("static.cloudflareinsights.com");
+  for (const path of ["/", "/about/", "/guides/", "/privacy/", "/terms/"])
+    expect(await allowed(path), path).toBe(hosted);
+  for (const path of ["/login/", "/signup/", "/scan/", "/admin/", "/password/"])
+    expect(await allowed(path), path).toBe(false);
+});
+
 test("only public content can opt into indexing", async ({ request }) => {
   const privatePaths = [
     ...(site && hosted ? [] : accounts),

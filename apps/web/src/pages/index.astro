@@ -16,8 +16,10 @@ import { ThemeToggle } from "../../app/ui/theme-toggle";
 import { Wordmark } from "../../app/wordmark";
 import { Workflows } from "../../app/workflows";
 import { maxSharedPages } from "@stylenome/api-client";
-import { hosted, repo } from "../../lib/site";
+import { hosted, repo, visitCounter } from "../../lib/site";
 import "../../app/landing.css";
+
+if (hosted) Astro.csp?.insertScriptResource(visitCounter);
 
 // Hydrated a screen ahead, so a part is ready before a visitor reaches it.
 const ahead = { rootMargin: "800px" };
@@ -29,7 +31,7 @@ const glance = [
     : { value: "5,000", unit: "pages", label: "read in one scan, from the sitemap and the site's own links" },
   { value: "3", unit: "widths", label: "1440, 768 and 390 px, checked on the first four pages" },
   hosted
-    ? { value: "0", unit: "trackers", label: "no ads or analytics, and your scans stay private until you share them" }
+    ? { value: "0", unit: "ads", label: "visits are counted without cookies, and your scans stay private until you share them" }
     : { value: "0", unit: "telemetry", label: "no account with us, no required cloud API or commercial service" },
   { value: "Apache 2.0", unit: "", label: "open source, and yours to run or change" },
 ];
@@ -104,9 +106,9 @@ const pledges = [
       "On your own copy, run Ollama to keep inference on your computer, or turn AI off. The measurements stay the same.",
   },
   {
-    name: hosted ? "No trackers" : "Nothing phones home",
+    name: hosted ? "No ads, no tracking cookies" : "Nothing phones home",
     description: hosted
-      ? "No ads and no analytics. Run your own copy to keep everything on your computer."
+      ? "This site counts visits to its public pages without cookies. Run your own copy to keep everything on your computer."
       : "No telemetry, no sign-up with us and no mandatory cloud service.",
   },
 ];

@@ -4,9 +4,12 @@ import SiteFooter from "./SiteFooter.astro";
 import { ThemeToggle } from "../app/ui/theme-toggle";
 import { Wordmark } from "../app/wordmark";
 import "../app/reading.css";
+import { hosted, visitCounter } from "../lib/site";
 import type { ComponentProps } from "astro/types";
 
 type Props = ComponentProps<typeof Layout>;
+// The "not found" page also uses this layout, at any address.
+if (hosted && Astro.props.index) Astro.csp?.insertScriptResource(visitCounter);
 ---
 
 <Layout {...Astro.props}>

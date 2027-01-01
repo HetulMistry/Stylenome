@@ -85,6 +85,7 @@ This covers the landing page, About and the guides on the public domain. Login, 
 Nginx sends every page with a content security policy, HSTS, `nosniff`, no referrer, and the opener, resource and permissions policies. The web app allows its own scripts by hash in [astro.config.ts](../../apps/web/astro.config.ts), so an injected script does not run. Inline styles stay allowed, because designs are shown in their own colors.
 
 - **Google and GitHub login** loads Clerk's script from `clerk.` in front of your domain, its default address. With another address, change `clerk` in that file.
+- **Cloudflare Web Analytics**, if you turn it on, runs only on the public pages of a server with open sign-up. Other pages refuse its script, because it reports their address, which can hold a share token.
 - **A new inline script** needs its hash in `inlineScripts` there, or the browser refuses it.
 - **`Cross-Origin-Embedder-Policy: credentialless`** loads files from other sites without cookies, unless they are requested with CORS.
 - **Sent, but without effect:** `Integrity-Policy` has an empty list, because Clerk's script has no fixed hash and a real list would block login. `Clear-Site-Data` clears only client hints, which Stylenome does not use; any stronger value would log people out or wipe their settings. `X-XSS-Protection: 0` turns off an obsolete filter.

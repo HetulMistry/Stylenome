@@ -1,6 +1,11 @@
 export const repo = "https://github.com/HetulMistry/Stylenome";
 /** Anyone can sign up here. Other copies are private to whoever runs them. */
 export const hosted = import.meta.env.PUBLIC_STYLENOME_OPEN_SIGNUP === "1";
+/**
+ * Cloudflare adds this script to the hosted site and it reports the address of
+ * the page. Only public pages allow it: others can hold a share or login token.
+ */
+export const visitCounter = "https://static.cloudflareinsights.com";
 
 export interface GuideInfo {
   title: string;
