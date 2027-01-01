@@ -20,6 +20,12 @@ const environment = z.object({
   /** Both turn on Google and GitHub logins through Clerk. */
   CLERK_PUBLISHABLE_KEY: z.string().optional(),
   CLERK_SECRET_KEY: z.string().optional(),
+  /** The one address that opens the admin panel. Off without it. */
+  STYLENOME_ADMIN_EMAIL: z
+    .union([z.literal(""), z.email().toLowerCase()])
+    .optional(),
+  /** Where the admin panel is served. The web origin by default. */
+  STYLENOME_ADMIN_ORIGIN: z.url({ protocol: /^https?$/ }).optional(),
   STORAGE_ROOT: z.string().min(1).default("./data"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65535).optional(),

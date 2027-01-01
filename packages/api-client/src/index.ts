@@ -1,6 +1,9 @@
 import type {
   ActiveSession,
+  AdminDesignAction,
+  AdminState,
   ApiError,
+  Ban,
   Bookmark,
   DesignComparison,
   DesignShare,
@@ -8,6 +11,7 @@ import type {
   ScanSchedule,
   ScanSummary,
   SessionState,
+  SiteSettings,
 } from "@stylenome/contracts";
 import type { DesignSystem } from "@stylenome/design-schema";
 
@@ -18,6 +22,12 @@ export {
 } from "@stylenome/design-schema";
 export { maxSharedPages, maxSitePages } from "@stylenome/contracts/limits";
 export type {
+  AdminDesignAction,
+  AdminEvent,
+  AdminPanel,
+  AdminScan,
+  AdminUser,
+  Ban,
   DesignComparison,
   DesignShare,
   DesignStats,
@@ -28,6 +38,7 @@ export type {
   ScanStatus,
   ScanSummary,
   SessionState,
+  SiteSettings,
 } from "@stylenome/contracts";
 export type { DesignSystem, Observation } from "@stylenome/design-schema";
 
@@ -296,6 +307,36 @@ export function createApiClient(
     setPassword: (email: string, token: string, password: string) =>
       post("/auth/password", { email, token, password }),
     logout: () => call("/auth/logout", { method: "POST" }),
+    admin: () => call<AdminState>("/admin"),
+    adminLogin: (proof: { token: string } | { link: string }) =>
+      post("/admin/login", proof),
+    adminLink: (email: string) => post("/admin/link", { email }),
+    adminSessions: (id: string) =>
+      call<ActiveSession[]>(`/admin/users/${encodeURIComponent(id)}/sessions`),
+    adminRevokeSession: (id: string, session: string) =>
+      call(
+        `/admin/users/${encodeURIComponent(id)}/sessions/${encodeURIComponent(session)}/revoke`,
+        { method: "POST" },
+      ),
+    adminAction: (id: string, action: "logout" | "unban") =>
+      call(`/admin/users/${id}/${action}`, { method: "POST" }),
+    adminBan: (id: string, ban: Ban) => post(`/admin/users/${id}/ban`, ban),
+    adminWarn: (id: string, message: string) =>
+      post(`/admin/users/${id}/warn`, { message }),
+    adminWithdraw: (id: string, warning: string) =>
+      call(`/admin/users/${id}/warnings/${warning}/withdraw`, {
+        method: "POST",
+      }),
+    adminNote: (id: string, note: string) =>
+      post(`/admin/users/${id}/note`, { note }),
+    adminSite: (change: Partial<SiteSettings>) => post("/admin/site", change),
+    adminDesign: (id: string, action: AdminDesignAction) =>
+      call(`/admin/designs/${id}/${action}`, { method: "POST" }),
+    confirmWarning: (id: string) =>
+      call(`/auth/warnings/${id}/confirm`, { method: "POST" }),
+    adminDelete: (id: string, email: string) =>
+      post(`/admin/users/${id}/delete`, { email }),
+    adminLogout: () => call("/admin/logout", { method: "POST" }),
     sessions: () => call<ActiveSession[]>("/auth/sessions"),
     revokeSession: (id: string) =>
       call("/auth/sessions/" + encodeURIComponent(id) + "/revoke", {

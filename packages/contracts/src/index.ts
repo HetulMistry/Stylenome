@@ -75,6 +75,72 @@ export const clerkInput = z.strictObject({
   token: z.string().min(1).max(4096),
   signup: z.boolean().default(false),
 });
+/** Opens the admin panel: a token from Clerk, or an emailed link. */
+export const adminInput = z.union([
+  clerkInput.pick({ token: true }),
+  z.strictObject({ link: linkToken }),
+]);
+export const adminUserParams = z.object({ id: z.uuid() });
+export const adminAction = adminUserParams.extend({
+  action: z.enum(["logout", "unban"]),
+});
+export const banInput = z.strictObject({
+  /** The user reads it when they try to log in. */
+  reason: z.string().trim().max(500),
+  /** Null until someone lifts it. */
+  days: z.union([z.literal(1), z.literal(7), z.literal(30)]).nullable(),
+});
+export type Ban = z.infer<typeof banInput>;
+export const warningInput = z.strictObject({
+  message: z.string().trim().min(1).max(500),
+});
+export const warningSchema = z.object({
+  id: z.uuid(),
+  message: z.string(),
+  at: z.string(),
+  /** The user confirmed reading it. */
+  seen: z.boolean(),
+});
+export const noteInput = z.strictObject({
+  note: z.string().trim().max(1000),
+});
+export const adminWarningParams = adminUserParams.extend({
+  warning: z.uuid(),
+});
+/** A host name, also from a pasted address. Its subdomains count too. */
+const blockedSite = z
+  .string()
+  .trim()
+  .max(2048)
+  .transform((value, context) => {
+    const url = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    const host = URL.canParse(url)
+      ? new URL(url).hostname.replace(/^www\.|\.$/g, "")
+      : "";
+    if (host.includes(".")) return host;
+    context.addIssue({ code: "custom", message: "Enter a website address." });
+    return z.NEVER;
+  });
+/** What the owner sets for everyone. */
+export const siteSettings = z.object({
+  signUpsPaused: z.boolean().default(false),
+  scansPaused: z.boolean().default(false),
+  /** Shown to everyone who is logged in. */
+  announcement: z.string().trim().max(300).default(""),
+  blockedSites: z.array(blockedSite).max(1000).default([]),
+});
+export type SiteSettings = z.infer<typeof siteSettings>;
+export const siteInput = z.strictObject({
+  signUpsPaused: z.boolean().optional(),
+  scansPaused: z.boolean().optional(),
+  announcement: z.string().trim().max(300).optional(),
+  blockedSites: z.array(blockedSite).max(1000).optional(),
+});
+export type Warning = z.infer<typeof warningSchema>;
+export const adminDesignAction = adminUserParams.extend({
+  action: z.enum(["stop", "unshare", "unrepeat", "remove"]),
+});
+export type AdminDesignAction = z.infer<typeof adminDesignAction>["action"];
 /** What confirms a deletion: the password again, or a code emailed for it. */
 export const deletionInput = z.union([
   accountInput.pick({ password: true }),
@@ -94,11 +160,100 @@ export const passwordInput = accountInput.extend({
 export const sessionParams = z.object({
   id: z.string().regex(/^[a-f0-9]{64}$/),
 });
+export const adminSessionParams = adminUserParams.extend({
+  session: sessionParams.shape.id,
+});
 export interface ActiveSession {
   id: string;
   current: boolean;
   createdAt: string;
   expiresAt: string;
+}
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  /** Null for an older account that is kept in a file. */
+  createdAt: string | null;
+  /** Null until the first login since this is recorded. */
+  lastLoginAt: string | null;
+  sessions: number;
+  designs: number;
+  ban: { reason: string | null; until: string | null } | null;
+  /** Newest first. */
+  warnings: Warning[];
+  /** Only the owner sees it. */
+  note: string;
+}
+export const adminEventSchema = z.object({
+  at: z.string(),
+  action: z.enum([
+    "login",
+    "exit",
+    "revoke",
+    "delete",
+    "ban",
+    "warn",
+    "withdraw",
+    "note",
+    "site",
+    ...adminAction.shape.action.options,
+    ...adminDesignAction.shape.action.options,
+  ]),
+  userId: z.string().nullable(),
+});
+export type AdminEvent = z.infer<typeof adminEventSchema>;
+export interface AdminScan {
+  id: string;
+  userId: string;
+  /** The host name only. */
+  site: string;
+  status: "queued" | "scanning" | "completed" | "failed";
+  failure: string | null;
+  at: string;
+  /** It had a share link that still works or that a tool used. */
+  shared: boolean;
+  /** The share link, while it works. */
+  link: string | null;
+  /** Calls by coding tools in the last 30 days it was used. */
+  calls: number;
+  repeats: ScanSchedule["every"] | null;
+}
+export interface AdminPanel {
+  users: AdminUser[];
+  site: SiteSettings;
+  /** Successful actions, newest first. */
+  activity: AdminEvent[];
+  /** Every design made by a scan, by its latest one, newest first. */
+  scans: AdminScan[];
+  /** Mashups have no website, and count in no chart of scans. */
+  mashups: AdminScan[];
+  /** Calls by coding tools on all designs, by UTC day and tool. */
+  calls: DesignUsage["days"];
+  totals: { designs: number; running: number; queued: number; failed: number };
+  /** Null on a server without them. */
+  limits: {
+    accounts: number;
+    designs: number;
+    designsEach: number;
+    scansInLine: number;
+    minFreeBytes: number;
+  } | null;
+  server: {
+    version: string;
+    /** In seconds. */
+    uptime: number;
+    disk: { free: number; total: number };
+    memory: { free: number; total: number };
+  };
+}
+export interface AdminState {
+  /** The public key for the login buttons. */
+  clerk: string;
+  /** The server can email a login link. */
+  mail: boolean;
+  /** Null until the owner logs in. */
+  panel: AdminPanel | null;
 }
 export interface SessionState {
   fixtureOnly?: boolean;
@@ -115,6 +270,10 @@ export interface SessionState {
   maxPages?: number;
   /** This new account has neither finished nor skipped the introduction. */
   onboarding?: boolean;
+  /** From the owner of the site, until the user confirms reading them. */
+  /** From the owner of the site, to everyone. */
+  announcement?: string;
+  warnings?: Pick<Warning, "id" | "message" | "at">[];
 }
 
 export const bookmarkInput = z.strictObject({
