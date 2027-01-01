@@ -11,7 +11,7 @@ trap 'docker rm -f "$name-app" "$name-open" "$name-shut" >/dev/null 2>&1 || true
 docker network create "$name" >/dev/null
 docker run -d --name "$name-app" --network "$name" --network-alias web --network-alias api \
   --entrypoint sh "$image" -c \
-  'echo "server { listen 3000; listen 4000; add_header Content-Security-Policy app-policy; return 200; }" > /etc/nginx/conf.d/default.conf; exec nginx -g "daemon off;"' >/dev/null
+  'echo "server { listen 3000; listen 4000; add_header Content-Security-Policy app-policy; default_type text/html; return 200; }" > /etc/nginx/conf.d/default.conf; exec nginx -g "daemon off;"' >/dev/null
 gateway() {
   docker run -d --name "$name-$1" --network "$name" -e STYLENOME_DOMAIN=stylenome.test \
     -e STYLENOME_OPEN_SIGNUP= -e "STYLENOME_FRAME_ORIGINS=$2" \
@@ -61,5 +61,13 @@ for path in /admin/other /login /dashboard /ready /api/v1/auth/session /api/v1/l
 done
 for path in /admin /admin/ /%61dmin //admin/ /api/v1/admin /api/v1/admin/login /api/v1//admin /guides/../admin; do
   status stylenome.test "$path" 404
+done
+# Both hosts send the same headers with a page.
+for host in stylenome.test "$admin"; do
+  headers=$(docker exec "$name-open" curl -q -sS -D - -o /dev/null -H "Host: $host" http://127.0.0.1:8082/ | tr -d '\r')
+  for header in 'Cross-Origin-Embedder-Policy: credentialless' 'Integrity-Policy: blocked-destinations=()' \
+    'Clear-Site-Data: "clientHints"' 'X-XSS-Protection: 0'; do
+    grep -qxF "$header" <<<"$headers" || { echo "$host does not send $header" >&2; exit 1; }
+  done
 done
 echo "Only the public pages can be framed, and only by the named site. The admin panel stays on its host."

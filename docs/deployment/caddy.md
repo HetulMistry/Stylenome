@@ -86,7 +86,8 @@ Nginx sends every page with a content security policy, HSTS, `nosniff`, no refer
 
 - **Google and GitHub login** loads Clerk's script from `clerk.` in front of your domain, its default address. With another address, change `clerk` in that file.
 - **A new inline script** needs its hash in `inlineScripts` there, or the browser refuses it.
-- **Left out on purpose:** `Cross-Origin-Embedder-Policy` only serves features Stylenome does not use, and `Integrity-Policy` would block its own scripts.
+- **`Cross-Origin-Embedder-Policy: credentialless`** loads files from other sites without cookies, unless they are requested with CORS.
+- **Sent, but without effect:** `Integrity-Policy` has an empty list, because Clerk's script has no fixed hash and a real list would block login. `Clear-Site-Data` clears only client hints, which Stylenome does not use; any stronger value would log people out or wipe their settings. `X-XSS-Protection: 0` turns off an obsolete filter.
 
 ## Add another project
 
