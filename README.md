@@ -52,6 +52,10 @@ Stylenome is free, open source and self-hostable. Scan a public website, inspect
 | [Motion](#motion-replay)           | An offline replay with reusable CSS and JavaScript                                                    |
 | [Coding agent access](#mcp-server) | A per-design MCP server with token lookup, screenshots and CSS checks                                 |
 
+## Contributors
+
+<a href="https://github.com/HetulMistry/Stylenome/graphs/contributors"><img alt="Profile pictures of the people who contribute to Stylenome" src="https://raw.githubusercontent.com/HetulMistry/Stylenome/contributors/contributors.svg" /></a>
+
 <a name="try-it-without-a-database"></a>
 
 ## Quick start
