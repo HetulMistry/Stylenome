@@ -1,0 +1,42 @@
+name: Contributors
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Picks up changed profile pictures.
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: contributors
+jobs:
+  draw:
+    if: github.repository == 'HetulMistry/Stylenome' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      HUSKY: 0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.12.0
+      - run: bun install --frozen-lockfile
+      - run: node scripts/contributors.mjs contributors.svg
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # Only the owner can update main, so the drawing lives alone on its own branch.
+      - name: Publish to the contributors branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          blob=$(git hash-object -w contributors.svg)
+          tree=$(printf '100644 blob %s\tcontributors.svg\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "docs(readme): draw contributors")
+          git push --force origin "$commit:refs/heads/contributors"
