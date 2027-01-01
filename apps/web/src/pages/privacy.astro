@@ -31,8 +31,9 @@ const host = hosted && Astro.site?.host;
 
     <h2>Accounts and browser storage</h2>
     <p>
-      An account stores your name, your email address and a salted password
-      hash. A session cookie keeps you signed in for up to seven days. Logging out
+      An account stores your name, your email address, a salted password hash
+      and when you last logged in. Whoever runs the server can add a warning, a
+      ban or a private note to it. A session cookie keeps you signed in for up to seven days. Logging out
       revokes that session. Your browser also remembers your theme, your sidebar
       layout and how you last logged in, all in local storage.
     </p>

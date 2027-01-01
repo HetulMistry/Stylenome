@@ -141,7 +141,8 @@ it("previews a design as a page that cannot load or run foreign code", () => {
     },
   ] as unknown as typeof hostile.components.components;
   const page = renderPreview(hostile);
-  expect(page.match(/<script/g)).toHaveLength(1);
+  // Its options and its one script.
+  expect(page.match(/<script/g)).toHaveLength(2);
   expect(page.match(/<\/style/g)).toHaveLength(2);
   expect(page).toContain("default-src 'none'");
   expect(page).toContain("@keyframes enter");

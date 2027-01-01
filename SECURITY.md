@@ -10,6 +10,10 @@ With [email](docs/email.md) on, login, sign-up and password resets need a link s
 
 [Google and GitHub logins](docs/social-login.md) are off without Clerk's keys. Clerk only proves an email address. The API checks its token and then asks Clerk whether the main address of that user is verified, because the token does not say which address is. On a server with one operator, such a login never creates an account. Clerk's script runs on the login page after a click, so whoever controls your Clerk account can log in as you. Protect it like the server. `tests/security/clerk.test.ts` verifies these rules.
 
+The [admin panel](docs/admin.md#what-protects-it) opens only for one address set on the server, on a host of its own. Its login is separate from user accounts. `tests/security/admin.test.ts` verifies these rules.
+
+Every page carries a content security policy that names Stylenome's own scripts by hash. A public server adds [more headers](docs/deployment/caddy.md#security-headers).
+
 Deleting an account asks for its password or an emailed code again. It removes the designs with their files, page scans, bookmarks, share links and sessions. On a server the worker erases the files of page scans within five minutes. In local mode those files stay in storage. Backups keep their copies until they expire.
 
 The CLI `scan` command accepts only the bundled fixture URL, and so do the worker and API when `STYLENOME_SCANNER_URL` is not set. For the fixture, Chromium runs in a fresh offline context with page JavaScript and service workers disabled. In-memory routes serve the fixture and its SVG. Other requests are aborted. The worker uses the Chromium sandbox, runs as a non-root container process, joins only internal Compose networks, and has no mounted container runtime socket.

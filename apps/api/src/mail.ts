@@ -8,7 +8,12 @@ import { Resend } from "resend";
 export type SendMail = (
   to: string,
   name:
-    "login" | "register" | "sign-up" | "password-reset" | "password-changed",
+    | "login"
+    | "admin-login"
+    | "register"
+    | "sign-up"
+    | "password-reset"
+    | "password-changed",
   path: string,
   code?: string,
 ) => Promise<void>;

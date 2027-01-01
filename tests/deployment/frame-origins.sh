@@ -11,7 +11,7 @@ trap 'docker rm -f "$name-app" "$name-open" "$name-shut" >/dev/null 2>&1 || true
 docker network create "$name" >/dev/null
 docker run -d --name "$name-app" --network "$name" --network-alias web --network-alias api \
   --entrypoint sh "$image" -c \
-  'echo "server { listen 3000; listen 4000; return 200; }" > /etc/nginx/conf.d/default.conf; exec nginx -g "daemon off;"' >/dev/null
+  'echo "server { listen 3000; listen 4000; add_header Content-Security-Policy app-policy; return 200; }" > /etc/nginx/conf.d/default.conf; exec nginx -g "daemon off;"' >/dev/null
 gateway() {
   docker run -d --name "$name-$1" --network "$name" -e STYLENOME_DOMAIN=stylenome.test \
     -e STYLENOME_OPEN_SIGNUP= -e "STYLENOME_FRAME_ORIGINS=$2" \
@@ -25,7 +25,7 @@ expect() {
   local gateway=$1 port=$2 host=$3 path=$4 wanted=$5 actual
   actual=$(docker exec "$name-$gateway" curl -q -sS --path-as-is --retry 10 --retry-connrefused --retry-delay 1 \
     -o /dev/null -w '%{http_code} %header{content-security-policy}' -H "Host: $host" "http://127.0.0.1:$port$path")
-  if [[ "${actual%% }" != "200 frame-ancestors $wanted" ]]; then
+  if [[ "${actual// ;/;}" != "200 frame-ancestors $wanted; app-policy" ]]; then
     echo "$gateway $port$path returned '$actual', expected '$wanted'" >&2
     exit 1
   fi
@@ -40,4 +40,26 @@ for path in /login /signup /password /forgot /scan /app /dashboard /dashboard/gu
 done
 # The operator port is not public, so nothing may frame it.
 expect open 8080 127.0.0.1 / "'self'"
-echo "Only the public pages can be framed, and only by the named site."
+
+# The admin panel answers on its own host only, and that host serves nothing else.
+status() {
+  local host=$1 path=$2 wanted=$3 actual
+  actual=$(docker exec "$name-open" curl -q -sS --path-as-is -o /dev/null -w '%{http_code}' \
+    -H "Host: $host" "http://127.0.0.1:8082$path")
+  if [[ "$actual" != "$wanted" ]]; then
+    echo "$host$path returned $actual, expected $wanted" >&2
+    exit 1
+  fi
+}
+admin=admin.stylenome.test
+expect open 8082 "$admin" / "'none'"
+for path in '/?google' /admin /admin/ /icon.svg /_astro/a.js /api/v1/admin /api/v1/admin/login; do
+  status "$admin" "$path" 200
+done
+for path in /admin/other /login /dashboard /ready /api/v1/auth/session /api/v1/library /api/v1/administrator; do
+  status "$admin" "$path" 404
+done
+for path in /admin /admin/ /%61dmin //admin/ /api/v1/admin /api/v1/admin/login /api/v1//admin /guides/../admin; do
+  status stylenome.test "$path" 404
+done
+echo "Only the public pages can be framed, and only by the named site. The admin panel stays on its host."

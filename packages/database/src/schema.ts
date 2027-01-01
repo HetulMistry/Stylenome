@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm/pg-core";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { scanStatuses } from "@stylenome/contracts";
+import type { Warning } from "@stylenome/contracts";
 import type { Observation, Snapshot } from "@stylenome/design-schema";
 
 export const scanStatus = pgEnum("scan_status", scanStatuses);
@@ -102,6 +103,7 @@ export const artifacts = pgTable(
 export const installations = pgTable("installations", {
   name: text().primaryKey(),
   sessionKey: text("session_key").notNull(),
+  site: jsonb(),
   createdAt: createdAt(),
 });
 export const accounts = pgTable(
@@ -116,6 +118,12 @@ export const accounts = pgTable(
     salt: text().notNull(),
     hash: text().notNull(),
     onboarding: boolean().notNull().default(false),
+    blocked: boolean().notNull().default(false),
+    banReason: text("ban_reason"),
+    bannedUntil: timestamp("banned_until", { withTimezone: true }),
+    warnings: jsonb().$type<Warning[]>().notNull().default([]),
+    note: text(),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (table) => [unique().on(table.installation, table.email)],

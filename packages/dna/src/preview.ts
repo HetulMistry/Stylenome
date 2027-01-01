@@ -507,8 +507,12 @@ ${screens.join("\n")}
 ${body}
 </main>
 <div class="foot"><span>Wayfare is a made-up product.</span><span>Tokens, components and movement come from the design.</span></div>
-<script>(${behave.toString()})(${JSON.stringify({ pointer: Boolean(counts?.pointer) && !still, scene, spin: !still, other: named })});</script>
+<script type="application/json" id="options">${JSON.stringify({ pointer: Boolean(counts?.pointer) && !still, scene, spin: !still, other: named }).replaceAll("<", "\\u003c")}</script>
+<script>${previewScript}</script>
 </body>
 </html>
 `;
 }
+
+/** The same for every design, so that a content security policy can name it. */
+export const previewScript = `(${behave.toString()})(JSON.parse(document.getElementById("options").textContent));`;

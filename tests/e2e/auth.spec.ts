@@ -270,7 +270,7 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
 }) => {
   let loggedIn = false;
   let known = true;
-  const clerk = `pk_test_${Buffer.from("clerk.example.test$").toString("base64")}`;
+  const clerk = `pk_test_${Buffer.from("example.clerk.accounts.dev$").toString("base64")}`;
   const posted = await server(page, {}, (path) => {
     if (path === "/auth/session")
       return { json: { email: loggedIn ? email : null, mail: true, clerk } };
@@ -285,7 +285,7 @@ test("Google comes back logged in, and GitHub explains an unknown address", asyn
   });
   let loads = 0;
   // Stands in for Clerk's script and for the visit to Google.
-  await page.route("https://clerk.example.test/**", (route) => {
+  await page.route("https://example.clerk.accounts.dev/**", (route) => {
     loads++;
     return route.fulfill({
       contentType: "text/javascript",

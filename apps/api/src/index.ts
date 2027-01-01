@@ -6,6 +6,7 @@ import { databaseUrl, loadConfig, optionalUrls } from "@stylenome/config";
 import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
 import { openQueue } from "@stylenome/queue";
+import { openAdmin } from "./admin.js";
 import { createApp } from "./app.js";
 import { openClerk } from "./clerk.js";
 import { openCounts } from "./counts.js";
@@ -52,6 +53,20 @@ if (openSignup && !config.RESEND_API_KEY)
   throw new Error(
     "Open sign-up needs RESEND_API_KEY, so that every address is confirmed.",
   );
+const clerk = openClerk(
+  config.CLERK_PUBLISHABLE_KEY,
+  config.CLERK_SECRET_KEY,
+  config.STYLENOME_WEB_ORIGIN,
+);
+const adminOrigin =
+  config.STYLENOME_ADMIN_ORIGIN ?? config.STYLENOME_WEB_ORIGIN;
+const admin = openAdmin(
+  config.STYLENOME_ADMIN_EMAIL,
+  adminOrigin,
+  clerk,
+  config.STORAGE_ROOT,
+  openMail(config.RESEND_API_KEY, adminOrigin, logger),
+);
 const account = await LocalAccounts.open(new DatabaseAccounts(records), {
   secure: new URL(config.STYLENOME_WEB_ORIGIN).protocol === "https:",
   singleOperator: !openSignup,
@@ -59,11 +74,7 @@ const account = await LocalAccounts.open(new DatabaseAccounts(records), {
   fixtureOnly: !content,
   attempts: counts.attempts,
   mail: openMail(config.RESEND_API_KEY, config.STYLENOME_WEB_ORIGIN, logger),
-  clerk: openClerk(
-    config.CLERK_PUBLISHABLE_KEY,
-    config.CLERK_SECRET_KEY,
-    config.STYLENOME_WEB_ORIGIN,
-  ),
+  clerk,
 });
 const publicUrl =
   process.env.STYLENOME_PUBLIC_URL || config.STYLENOME_WEB_ORIGIN;
@@ -75,11 +86,14 @@ const library =
         root: new DatabaseDesigns(records, content),
         publicUrl,
         limits: () => account.limits,
+        hidden: (id) => account.banned(id),
+        admit: (url) => account.site.requireScans(url),
         ...openScans(ai, logger, stopping.signal, scannerUrl).library,
       })
     : undefined;
 const app = await createApp({
   auth: { account },
+  admin,
   storage: new LocalStorage(
     process.env.STYLENOME_ARTIFACT_ROOT ?? config.STORAGE_ROOT,
   ),

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
+import { warningSchema } from "@stylenome/contracts";
 import type { Bookmark } from "@stylenome/contracts";
 import { writeFileAtomic } from "@stylenome/storage";
 
@@ -13,6 +14,19 @@ export const accountSchema = z.object({
   hash: z.string().regex(/^[a-f0-9]{128}$/),
   /** Set until a new account finishes or skips the introduction. */
   onboarding: z.boolean().optional(),
+  /** Set by the owner. It cannot log in, and its repeated scans wait. */
+  blocked: z.boolean().optional(),
+  banReason: z.string().nullish(),
+  /** Null when the ban does not end by itself. */
+  bannedUntil: z.coerce.date().nullish(),
+  /** From the owner, newest first. */
+  warnings: z.array(warningSchema).optional(),
+  /** The owner's own, which the user never sees. */
+  note: z.string().nullish(),
+  /** Null until the first login since this is recorded. */
+  lastLoginAt: z.coerce.date().nullish(),
+  /** Missing from older accounts that are kept in a file. */
+  createdAt: z.coerce.date().optional(),
 });
 export type Account = z.infer<typeof accountSchema>;
 export interface SessionFile {
@@ -29,6 +43,9 @@ export interface AccountStore {
   deleteAccount(id: string, rest: Account[]): Promise<void>;
   sessions(): Promise<unknown>;
   saveSessions(data: SessionFile): Promise<void>;
+  /** Nothing until the owner changed or did something. */
+  site(): Promise<unknown>;
+  saveSite(site: object): Promise<void>;
 }
 
 /** Where designs are kept. Paths are `<result folder>/<file>`. */
@@ -96,6 +113,14 @@ export class FileAccounts implements AccountStore {
       join(this.root, "sessions.json"),
       JSON.stringify(data),
     );
+  }
+
+  site() {
+    return optionalJson(join(this.root, "site.json"));
+  }
+
+  saveSite(site: object) {
+    return writeFileAtomic(join(this.root, "site.json"), JSON.stringify(site));
   }
 
   private save(accounts: Account[]) {

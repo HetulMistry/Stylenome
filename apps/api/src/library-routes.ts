@@ -111,7 +111,10 @@ export function libraryRoutes(
     }) => (await account.require(request.headers.cookie)).id;
 
     const countScan = daily(app, account, "website scans", 10);
-    library.startSchedules(countScan);
+    library.startSchedules(async (id) => {
+      account.requireActive(id);
+      await countScan(id);
+    });
     const countAi = daily(app, account, "AI requests", 20);
 
     app.addHook("onRequest", sameOrigin(origin));
@@ -196,7 +199,7 @@ export function libraryRoutes(
         );
         const { href } = normalizeUrl(url);
         await check(href);
-        library.requireTurn(userId);
+        library.requireTurn(userId, href);
         library.requireRoom(userId);
         await countScan(request);
         return reply
@@ -218,7 +221,7 @@ export function libraryRoutes(
         const { url } = library.detail(userId, id);
         // The address may point somewhere else since the first scan.
         if (url) await check(url);
-        library.requireTurn(userId);
+        library.requireTurn(userId, url);
         await countScan(request);
         return reply.code(202).send(await library.rescan(userId, id));
       },

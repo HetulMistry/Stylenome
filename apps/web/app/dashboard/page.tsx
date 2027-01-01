@@ -22,6 +22,7 @@ import { BrandMark, Wordmark } from "../wordmark";
 import { Dashboard, type Tab } from "./dashboard";
 import { guidesQuery } from "./guides";
 import { useSession } from "../account";
+import { Notices } from "./notices";
 import { AccountBar } from "./session";
 
 const DesignDetail = lazyPart(
@@ -315,6 +316,7 @@ function Workspace({
         tabIndex={-1}
         aria-label={design ? "Design report" : title}
       >
+        <Notices />
         {design ? (
           <Suspense fallback={<p role="status">Loading the design</p>}>
             <DesignDetail id={design} />

@@ -5,17 +5,18 @@ Email is optional. With a [Resend](https://resend.com) API key, people log in wi
 | Template                     | Sender     | Subject                                | Sent when                                                                                                 |
 | ---------------------------- | ---------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `stylenome-login`            | `auth@`    | Log in to Stylenome                    | Someone logs in by email, signs up with an address that already has an account, or confirms deleting one. |
+| `stylenome-admin-login`      | `auth@`    | Log in to the Stylenome admin panel    | The owner asks for a link to the [admin panel](admin.md). Only needed with the panel on.                  |
 | `stylenome-sign-up`          | `auth@`    | Finish creating your Stylenome account | Someone signs up. The account is created once the link or the code is used.                               |
 | `stylenome-register`         | `auth@`    | Create a Stylenome account             | Someone requests a login email for an address without an account while registration is open.              |
 | `stylenome-password-reset`   | `auth@`    | Reset your Stylenome password          | Someone chooses **Forgot password?** or **Change password**.                                              |
 | `stylenome-password-changed` | `noreply@` | Your Stylenome password was changed    | An emailed link changed the password of an account.                                                       |
 
-Resend keeps the sender, subject and text, so you can change them there without a deploy. Stylenome refers to each template by name and fills in `LINK`, `SITE` with the host of `STYLENOME_WEB_ORIGIN`, and `CODE` in the first two. Resend refuses to send a template with a missing variable.
+Resend keeps the sender, subject and text, so you can change them there without a deploy. Stylenome refers to each template by name and fills in `LINK`, `SITE` with the host of `STYLENOME_WEB_ORIGIN`, and `CODE` in `stylenome-login` and `stylenome-sign-up`. Resend refuses to send a template with a missing variable.
 
 ## Set it up
 
 1. Add your domain under [Domains](https://resend.com/domains) and publish the DNS records it lists. Once the domain is verified, every address on it can send. You do not create addresses.
-2. Create the five templates under [Templates](https://resend.com/templates). For each one, enter the name, sender and subject from the table, paste the matching file from [infrastructure/resend](../infrastructure/resend) into the body, and publish it. Resend derives the alias from the name, so keep the names exact. If you already have the other four templates, add [register.html](../infrastructure/resend/register.html) as `stylenome-register`.
+2. Create the templates under [Templates](https://resend.com/templates). For each one, enter the name, sender and subject from the table, paste the matching file from [infrastructure/resend](../infrastructure/resend) into the body, and publish it. Resend derives the alias from the name, so keep the names exact. If you set email up earlier, add [register.html](../infrastructure/resend/register.html) as `stylenome-register`, and [admin-login.html](../infrastructure/resend/admin-login.html) if you use the admin panel.
 3. Create an [API key](https://resend.com/api-keys) with **Sending access**, limited to that domain.
 4. Save the key in `.env` and restart the API. On a server, that is `~/stylenome/.env`, followed by a deploy.
 

@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.2.9",
     "@stylenome/api-client": "workspace:*",
+    "@stylenome/dna": "workspace:*",
     "@stylenome/ui": "workspace:*",
     "@tanstack/react-query": "^5.90.0",
     "class-variance-authority": "^0.7.1",

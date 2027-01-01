@@ -102,7 +102,7 @@ function TypeProof() {
   );
 }
 
-function ProviderMark({ provider }: { provider: Provider }) {
+export function ProviderMark({ provider }: { provider: Provider }) {
   return provider === "google" ? (
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
       <path
@@ -291,7 +291,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
   });
   const back = useMutation({
     mutationFn: ({ key }: { provider: Provider; key: string }) =>
-      comeBack(key, creating),
+      comeBack(key, (token) => api.loginByClerk(token, creating)),
     onSuccess: (_, { provider }) => remember(provider),
     onSettled: () => {
       // A refresh must not repeat the provider exchange.
