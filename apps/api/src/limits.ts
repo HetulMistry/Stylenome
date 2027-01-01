@@ -24,7 +24,7 @@ export type Limits = typeof sharedLimits & {
   disk: string;
 };
 
-const minFreeBytes = 2 * 1024 ** 3;
+export const minFreeBytes = 2 * 1024 ** 3;
 
 /**
  * Counts what an account starts in a day on a shared server. Call it right

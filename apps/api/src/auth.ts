@@ -10,6 +10,7 @@ import { promisify } from "node:util";
 import type { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+  adminUserParams,
   clerkInput,
   deletionInput,
   emailInput,
@@ -18,8 +19,9 @@ import {
   sessionParams,
   signupInput,
 } from "@stylenome/contracts";
-import type { SessionState } from "@stylenome/contracts";
+import type { Ban, SessionState } from "@stylenome/contracts";
 import { digest, Sessions } from "./sessions.js";
+import { Site } from "./site.js";
 import { DomainError } from "@stylenome/errors";
 import { MemoryAttempts } from "./attempts.js";
 import type { Attempts } from "./attempts.js";
@@ -47,11 +49,23 @@ export const devLogin = {
   email: "test@stylenome.local",
   password: "stylenome-dev",
 };
+const banEnd = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
+});
 const maxAccounts = 100;
 const linkLifetime = 60 * 60_000;
 const maxLinks = 3;
 /** For each code of eight digits, so that guessing one stays out of reach. */
 const maxTries = 5;
+const ended = ({ bannedUntil }: Account) =>
+  !!bannedUntil && bannedUntil.getTime() <= Date.now();
+const isBanned = (account: Account) => !!account.blocked && !ended(account);
 const invalidLogin = () =>
   new DomainError("INVALID_LOGIN", "The email or password is incorrect.", 401);
 
@@ -77,6 +91,7 @@ export class LocalAccounts {
   private constructor(
     private readonly store: AccountStore,
     private readonly sessions: Sessions,
+    readonly site: Site,
     /** Only the first signup gets an account. */
     readonly singleOperator: boolean,
     private readonly shared: Limits | undefined,
@@ -112,6 +127,7 @@ export class LocalAccounts {
     const local = new LocalAccounts(
       store,
       await Sessions.open(store, secure),
+      await Site.open(store),
       singleOperator,
       limits,
       fixtureOnly,
@@ -145,6 +161,8 @@ export class LocalAccounts {
 
   async state(cookie: string | undefined): Promise<SessionState> {
     const user = await this.find(cookie);
+    const { announcement } = this.site.settings;
+    const unseen = user?.warnings?.filter(({ seen }) => !seen) ?? [];
     return {
       ...(this.fixtureOnly ? { fixtureOnly: true } : {}),
       ...(this.mail ? { mail: true } : {}),
@@ -152,6 +170,16 @@ export class LocalAccounts {
       ...(this.full ? { full: true } : {}),
       ...(this.limits ? { maxPages: this.limits.pages } : {}),
       ...(user?.onboarding ? { onboarding: true } : {}),
+      ...(user && announcement ? { announcement } : {}),
+      ...(unseen.length
+        ? {
+            warnings: unseen.map(({ id, message, at }) => ({
+              id,
+              message,
+              at,
+            })),
+          }
+        : {}),
       email: user?.email ?? null,
       name: user?.name ?? null,
       devLogin: this.seeded ? devLogin : null,
@@ -196,7 +224,7 @@ export class LocalAccounts {
     if (!password)
       throw new DomainError("INVALID_REQUEST", "Choose a password.");
     const { account } = await this.save({ email, name, password });
-    return this.sessions.issue(account.id);
+    return this.issue(account);
   }
 
   /** Sends in the background, so the answer is the same for every address. */
@@ -249,7 +277,7 @@ export class LocalAccounts {
     const { name } = this.redeem(email, { token });
     const { account, known } = await this.save({ email, name, password }, true);
     await this.attempts.clear(email);
-    const cookie = await this.sessions.issue(account.id, true);
+    const cookie = await this.issue(account, true);
     if (known)
       this.mail?.(email, "password-changed", "/forgot").catch(() => {});
     return cookie;
@@ -261,7 +289,7 @@ export class LocalAccounts {
       this.accounts.find((item) => item.email === email) ??
       (await this.save({ email, name })).account;
     await this.attempts.clear(email);
-    return this.sessions.issue(account.id);
+    return this.issue(account);
   }
 
   async loginByClerk(
@@ -285,7 +313,7 @@ export class LocalAccounts {
     if (!("password" in input))
       return this.enter(email, this.redeem(email, input).name);
     const account = await this.checkPassword(email, input.password);
-    const cookie = await this.sessions.issue(account.id);
+    const cookie = await this.issue(account);
     // A password that was replaced meanwhile must not leave a session behind.
     if (!this.accounts.some(({ hash }) => hash === account.hash)) {
       await this.sessions.revoke(cookie);
@@ -325,6 +353,14 @@ export class LocalAccounts {
     else await this.checkPassword(email, proof.password);
     // Logged out first, so that nothing new is saved while the rest goes.
     const cleared = await this.sessions.revokeFor(id, cookie, null);
+    await this.discard({ id, email }, erase);
+    return cleared;
+  }
+
+  private async discard(
+    { id, email }: Pick<Account, "id" | "email">,
+    erase: (userId: string) => Promise<void>,
+  ) {
     await erase(id);
     await this.change(async () => {
       const rest = this.accounts.filter((account) => account.id !== id);
@@ -333,7 +369,139 @@ export class LocalAccounts {
     });
     // An open link would bring the account back.
     this.links.delete(email);
-    return cleared;
+  }
+
+  /** Every new login passes here, whichever way it was proven. */
+  private async issue({ id }: Account, only = false) {
+    this.requireActive(id);
+    const cookie = await this.sessions.issue(id, only);
+    await this.edit(id, () => ({ lastLoginAt: new Date() }));
+    return cookie;
+  }
+
+  requireActive(id: string) {
+    const account = this.accounts.find((account) => account.id === id);
+    if (!account || !isBanned(account)) return;
+    const { banReason, bannedUntil } = account;
+    throw new DomainError(
+      "ACCOUNT_BANNED",
+      [
+        `This account is banned${bannedUntil ? ` until ${banEnd.format(bannedUntil)}` : ""}.`,
+        banReason && `Reason: ${banReason}`,
+        "Questions? Contact whoever runs this site.",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      403,
+    );
+  }
+
+  /** What a banned account shared stays hidden until the ban ends. */
+  banned(id: string) {
+    return this.accounts.some((item) => item.id === id && isBanned(item));
+  }
+
+  // For the admin panel only, whose routes check the owner's login.
+
+  private known(id: string) {
+    const account = this.accounts.find((item) => item.id === id);
+    if (!account) throw new DomainError("NOT_FOUND", "User not found.", 404);
+    return account;
+  }
+
+  userSessions(id: string) {
+    return this.sessions.list(this.known(id).id);
+  }
+
+  async endSessions(id: string, session?: string) {
+    await this.sessions.end(this.known(id).id, session);
+  }
+
+  async ban(id: string, { reason, days }: Ban) {
+    await this.edit(id, () => ({
+      blocked: true,
+      banReason: reason || null,
+      bannedUntil: days ? new Date(Date.now() + days * 86_400_000) : null,
+    }));
+    await this.sessions.end(id);
+  }
+
+  unban(id: string) {
+    return this.edit(id, () => ({
+      blocked: false,
+      banReason: null,
+      bannedUntil: null,
+    }));
+  }
+
+  warn(id: string, message: string) {
+    return this.edit(id, ({ warnings = [] }) => ({
+      warnings: [
+        {
+          id: randomUUID(),
+          message,
+          at: new Date().toISOString(),
+          seen: false,
+        },
+        ...warnings,
+      ],
+    }));
+  }
+
+  async withdrawWarning(id: string, warning: string) {
+    await this.edit(id, ({ warnings = [] }) => ({
+      warnings: warnings.filter((item) => item.id !== warning),
+    }));
+  }
+
+  setNote(id: string, note: string) {
+    return this.edit(id, () => ({ note: note || null }));
+  }
+
+  private edit(id: string, patch: (known: Account) => Partial<Account>) {
+    return this.change(async () => {
+      const known = this.known(id);
+      const account = { ...known, ...patch(known) };
+      const next = this.accounts.map((a) => (a === known ? account : a));
+      await this.store.saveAccount(account, next);
+      this.accounts = next;
+    });
+  }
+
+  /** The address repeats which account is meant. */
+  async removeUser(
+    id: string,
+    email: string,
+    erase: (userId: string) => Promise<void>,
+  ) {
+    const account = this.known(id);
+    if (account.email !== email)
+      throw new DomainError("WRONG_EMAIL", "This is not the user's address.");
+    await this.sessions.end(id);
+    await this.discard(account, erase);
+  }
+
+  /** Newest first. Never add a salt or hash to it. */
+  directory() {
+    const sessions = this.sessions.counts();
+    return this.accounts
+      .map((account) => ({
+        id: account.id,
+        email: account.email,
+        name: account.name,
+        ban: isBanned(account)
+          ? {
+              reason: account.banReason ?? null,
+              until: account.bannedUntil?.toISOString() ?? null,
+            }
+          : null,
+        warnings: account.warnings ?? [],
+        note: account.note ?? "",
+        createdAt: account.createdAt?.toISOString() ?? null,
+        lastLoginAt: account.lastLoginAt?.toISOString() ?? null,
+        sessions: sessions.get(account.id) ?? 0,
+      }))
+      .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   }
 
   logout(cookie: string | undefined) {
@@ -350,25 +518,34 @@ export class LocalAccounts {
 
   /** The introduction is offered once. Finishing and skipping both end it. */
   async finishOnboarding(cookie: string | undefined) {
+    const { id, onboarding } = await this.require(cookie);
+    if (onboarding) await this.edit(id, () => ({ onboarding: false }));
+  }
+
+  async confirmWarning(cookie: string | undefined, warning: string) {
     const { id } = await this.require(cookie);
-    await this.change(async () => {
-      const known = this.accounts.find((account) => account.id === id);
-      if (!known?.onboarding) return;
-      const account = { ...known, onboarding: false };
-      const next = this.accounts.map((a) => (a === known ? account : a));
-      await this.store.saveAccount(account, next);
-      this.accounts = next;
-    });
+    await this.edit(id, ({ warnings = [] }) => ({
+      warnings: warnings.map((item) =>
+        item.id === warning ? { ...item, seen: true } : item,
+      ),
+    }));
   }
 
   private get full() {
     return (
+      this.site.settings.signUpsPaused ||
       this.accounts.length >=
-      (this.singleOperator ? 1 : (this.shared?.accounts ?? maxAccounts))
+        (this.singleOperator ? 1 : (this.shared?.accounts ?? maxAccounts))
     );
   }
 
   private requireRoom() {
+    if (this.site.settings.signUpsPaused)
+      throw new DomainError(
+        "SIGN_UP_PAUSED",
+        "New accounts are paused right now. Try again later.",
+        503,
+      );
     if (this.full)
       throw new DomainError(
         "ACCOUNT_LIMIT",
@@ -451,7 +628,13 @@ export class LocalAccounts {
         );
       if (!known) this.requireRoom();
       const account = {
-        ...(known ?? { id: randomUUID(), email, name, onboarding: true }),
+        ...(known ?? {
+          id: randomUUID(),
+          email,
+          name,
+          onboarding: true,
+          createdAt: new Date(),
+        }),
         salt,
         hash,
       };
@@ -475,8 +658,10 @@ export class LocalAccounts {
   async find(cookie: string | undefined) {
     const subject = await this.sessions.subject(cookie);
     return this.accounts.find(
-      ({ id, email }) =>
-        id === subject && (this.seeded || email !== devLogin.email),
+      (account) =>
+        account.id === subject &&
+        !isBanned(account) &&
+        (this.seeded || account.email !== devLogin.email),
     );
   }
 }
@@ -619,6 +804,22 @@ export function authRoutes(
       { schema: { summary: "Finish or skip the introduction" } },
       async (request) => {
         await account.finishOnboarding(request.headers.cookie);
+        return { ok: true };
+      },
+    );
+    app.post(
+      "/auth/warnings/:id/confirm",
+      {
+        schema: {
+          summary: "Confirm reading a warning from the site's owner",
+          params: json(adminUserParams),
+        },
+      },
+      async (request) => {
+        await account.confirmWarning(
+          request.headers.cookie,
+          adminUserParams.parse(request.params).id,
+        );
         return { ok: true };
       },
     );

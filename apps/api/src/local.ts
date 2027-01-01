@@ -4,6 +4,7 @@ import { databaseUrl, loadConfig, optionalUrls } from "@stylenome/config";
 import { Database } from "@stylenome/database";
 import { createLogger } from "@stylenome/logger";
 import { LocalStorage } from "@stylenome/storage";
+import { openAdmin } from "./admin.js";
 import { createApp } from "./app.js";
 import { openClerk } from "./clerk.js";
 import { LocalAccounts } from "./auth.js";
@@ -65,17 +66,27 @@ async function openDatabases(mongodb: string) {
   };
 }
 
+const clerk = openClerk(
+  config.CLERK_PUBLISHABLE_KEY,
+  config.CLERK_SECRET_KEY,
+  config.STYLENOME_WEB_ORIGIN,
+);
+const adminOrigin =
+  config.STYLENOME_ADMIN_ORIGIN ?? config.STYLENOME_WEB_ORIGIN;
+const admin = openAdmin(
+  config.STYLENOME_ADMIN_EMAIL,
+  adminOrigin,
+  clerk,
+  config.STORAGE_ROOT,
+  openMail(config.RESEND_API_KEY, adminOrigin, logger),
+);
 const account = await LocalAccounts.open(
   databases?.accounts ?? config.STORAGE_ROOT,
   {
     secure: new URL(publicUrl).protocol === "https:",
     attempts: counts.attempts,
     mail: openMail(config.RESEND_API_KEY, config.STYLENOME_WEB_ORIGIN, logger),
-    clerk: openClerk(
-      config.CLERK_PUBLISHABLE_KEY,
-      config.CLERK_SECRET_KEY,
-      config.STYLENOME_WEB_ORIGIN,
-    ),
+    clerk,
   },
 );
 // A known test login for development. Never seeded in production.
@@ -86,6 +97,8 @@ if (
   await account.seedDevLogin();
 const library = await Library.open({
   root: databases?.designs ?? libraryRoot,
+  hidden: (id) => account.banned(id),
+  admit: (url) => account.site.requireScans(url),
   publicUrl,
   ...scans.library,
 });
@@ -93,6 +106,7 @@ const library = await Library.open({
 const app = await createApp({
   db,
   auth: { account },
+  admin,
   library,
   ai,
   allowedHosts: new Set(

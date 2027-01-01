@@ -8,9 +8,11 @@ import {
   shareToken,
 } from "@stylenome/contracts";
 import type {
+  AdminDesignAction,
   DesignComparison,
   DesignShare,
   DesignStats,
+  DesignUsage,
   LibraryItem,
   ScanChanges,
   ScanSchedule,
@@ -268,6 +270,10 @@ export class Library {
       brief?: WriteBrief;
       /** Asked for each time, because they start with the second account. */
       limits?: () => Limits | undefined;
+      /** Hides what an account shared, while it is banned. */
+      hidden?: (userId: string) => boolean;
+      /** Refuses a website, or every scan for now. */
+      admit?: (url: string) => void;
       onError: (error: unknown, id: string) => void;
     },
   ) {
@@ -414,7 +420,7 @@ export class Library {
       const missed = Math.floor((now - Date.parse(schedule.nextAt)) / step);
       const nextAt = Date.parse(schedule.nextAt) + (missed + 1) * step;
       try {
-        this.requireTurn(item.userId);
+        this.requireTurn(item.userId, item.url);
         await this.countScan?.(item.userId);
         if (item.schedule !== schedule || !this.entries.has(item.id)) continue;
         await this.rescan(item.userId, item.id, true);
@@ -428,9 +434,15 @@ export class Library {
         // The account or the server is busy, so try again later.
         if (
           error instanceof DomainError &&
-          ["SCAN_LIMIT", "SERVER_BUSY", "SERVER_FULL", "DAILY_LIMIT"].includes(
-            error.code,
-          )
+          [
+            "SCAN_LIMIT",
+            "SERVER_BUSY",
+            "SERVER_FULL",
+            "DAILY_LIMIT",
+            "ACCOUNT_BANNED",
+            "SCANS_PAUSED",
+            "SITE_BLOCKED",
+          ].includes(error.code)
         )
           continue;
         this.options.onError(error, item.id);
@@ -478,6 +490,78 @@ export class Library {
       () => undefined,
     );
     return operation;
+  }
+
+  /** For the admin panel. Names the website of a scan, and nothing it found. */
+  overview() {
+    const items = [...this.entries.values()].map(({ item }) => item);
+    const all = items
+      .map((item) => ({
+        id: item.id,
+        userId: item.userId,
+        kind: item.kind,
+        site: item.url ? new URL(item.url).hostname : "",
+        status: item.status,
+        failure: item.failure,
+        at: item.rescannedAt ?? item.createdAt,
+        shared: !!(item.share || item.usage),
+        link: this.shareOf(item)?.link ?? null,
+        calls: Object.values(item.usage?.days ?? {})
+          .flatMap((tools) => Object.values(tools))
+          .reduce((sum, count) => sum + count, 0),
+        repeats: item.schedule?.every ?? null,
+      }))
+      .sort((a, b) => b.at.localeCompare(a.at));
+    const ofKind = (wanted: Stored["kind"]) =>
+      all.flatMap(({ kind, ...rest }) => (kind === wanted ? rest : []));
+    const scans = ofKind("scan");
+    const counts = new Map<string, number>();
+    for (const { userId } of items)
+      counts.set(userId, (counts.get(userId) ?? 0) + 1);
+    const calls: DesignUsage["days"] = {};
+    for (const { usage } of items)
+      for (const [day, tools] of Object.entries(usage?.days ?? {})) {
+        const sums = (calls[day] ??= {});
+        for (const [tool, count] of Object.entries(tools))
+          sums[tool] = (sums[tool] ?? 0) + count;
+      }
+    return {
+      counts,
+      calls,
+      designs: items.length,
+      running: scans.filter((s) => s.status === "scanning").length,
+      queued: scans.filter((s) => s.status === "queued").length,
+      failed: scans.filter((s) => s.status === "failed").length,
+      scans,
+      mashups: ofKind("mashup"),
+    };
+  }
+
+  /** For the admin panel, on any account's design. Returns whose it was. */
+  async moderate(id: string, action: AdminDesignAction) {
+    const entry = this.entries.get(id);
+    if (!entry) throw new DomainError("NOT_FOUND", "Design not found.", 404);
+    const { userId } = entry.item;
+    if (action === "remove") await this.remove(userId, id);
+    else if (action === "unshare") await this.revokeShare(userId, id);
+    else if (action === "unrepeat") await this.schedule(userId, id, null);
+    else if (!this.stop(entry))
+      throw new DomainError("NOT_RUNNING", "This scan is not running.", 409);
+    return userId;
+  }
+
+  stopAll(userId: string) {
+    for (const entry of this.of(userId)) this.stop(entry);
+  }
+
+  /** The run itself saves the design as failed, or keeps its earlier result. */
+  private stop(entry: Entry) {
+    const { status } = entry.item;
+    if (status !== "queued" && status !== "scanning") return false;
+    entry.abort?.abort(
+      new DomainError("SCAN_STOPPED", "The owner of this site stopped it."),
+    );
+    return true;
   }
 
   list(userId: string): LibraryItem[] {
@@ -592,7 +676,7 @@ export class Library {
     fullText = false,
     motion = false,
   ) {
-    this.requireTurn(userId);
+    this.requireTurn(userId, url);
     const limits = this.options.limits?.();
     const entry = await this.create(userId, {
       kind: "scan",
@@ -619,7 +703,7 @@ export class Library {
       throw new DomainError("NOT_A_SCAN", "A mashup has no website.", 409);
     if (item.status === "queued" || item.status === "scanning")
       throw new DomainError("SCAN_RUNNING", "This scan is still running.", 409);
-    this.requireTurn(userId);
+    this.requireTurn(userId, item.url);
     // Changed before the first await, so that a second request is refused.
     item.status = "queued";
     const limits = this.options.limits?.();
@@ -765,7 +849,12 @@ export class Library {
   /** The design a share link opens. A revoked link looks like a missing one. */
   shared(token: string) {
     for (const { item, dna } of this.entries.values())
-      if (dna && item.share?.token === token) return item.id;
+      if (
+        dna &&
+        item.share?.token === token &&
+        !this.options.hidden?.(item.userId)
+      )
+        return item.id;
     throw new DomainError("NOT_FOUND", "Design not found.", 404);
   }
 
@@ -1002,7 +1091,8 @@ export class Library {
   }
 
   /** Refuses a scan while the account, or a shared server, has enough running. */
-  requireTurn(userId: string) {
+  requireTurn(userId: string, url: string | null) {
+    if (url) this.options.admit?.(url);
     const limits = this.options.limits?.();
     const active = [...this.entries.values()].filter(
       ({ item }) => item.status === "queued" || item.status === "scanning",
@@ -1164,6 +1254,7 @@ export class Library {
     if (!live()) return;
     const result = `results/${randomUUID()}`;
     try {
+      signal.throwIfAborted();
       item.status = "scanning";
       await this.save(item);
       const {
@@ -1206,6 +1297,7 @@ export class Library {
         await write("dna.json", JSON.stringify(dna));
       }
       if (!live()) return await this.store.discard(item.id);
+      signal.throwIfAborted();
       await this.commit(entry, dna, {
         result,
         status: "completed",
@@ -1227,8 +1319,10 @@ export class Library {
             }
           : {}),
       });
-    } catch (error) {
+    } catch (cause) {
       if (!live()) return await this.store.discard(item.id);
+      // A scanner can report a stop in its own words.
+      const error: unknown = signal.aborted ? signal.reason : cause;
       this.options.onError(error, item.id);
       const reason =
         error instanceof DomainError

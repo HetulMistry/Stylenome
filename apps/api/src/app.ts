@@ -16,6 +16,8 @@ import type { PageQuery } from "@stylenome/contracts";
 import { resolveFixture } from "@stylenome/crawler";
 import type { Database, ScanRecord } from "@stylenome/database";
 import { DomainError } from "@stylenome/errors";
+import { adminRoutes } from "./admin.js";
+import type { Admin } from "./admin.js";
 import { authRoutes, sameOrigin } from "./auth.js";
 import { tokenFrom } from "./sessions.js";
 import type { AuthOptions } from "./auth.js";
@@ -43,6 +45,7 @@ export async function createApp({
   resolveTarget = async (url) => resolveFixture(url).url,
   storage,
   auth,
+  admin,
   library,
   ai,
   allowedHosts,
@@ -57,6 +60,7 @@ export async function createApp({
   resolveTarget?: (url: string) => Promise<string>;
   storage?: Pick<StorageProvider, "get">;
   auth?: AuthOptions;
+  admin?: Admin | undefined;
   library?: Library;
   ai?: AIProvider;
   /** Host headers the MCP routes answer to. Any host when left out. */
@@ -316,6 +320,8 @@ export async function createApp({
   );
 
   if (auth) await app.register(authRoutes(auth, origin, library), { prefix });
+  if (auth && admin)
+    await app.register(adminRoutes(admin, auth.account, library), { prefix });
   if (auth && library)
     await app.register(
       libraryRoutes(library, auth.account, origin, undefined, ai),

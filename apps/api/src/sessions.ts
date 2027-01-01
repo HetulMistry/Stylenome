@@ -27,6 +27,12 @@ const now = () => Math.floor(Date.now() / 1000);
 // Use a stable public identifier without returning the stored token digest.
 const sessionId = (entry: Entry) => digest("session:" + entry.hash);
 
+function findSession(active: Entry[], user: string, id: string) {
+  const target = active.find((e) => e.user === user && sessionId(e) === id);
+  if (!target) throw new DomainError("NOT_FOUND", "Session not found.", 404);
+  return target;
+}
+
 export function tokenFrom(cookie = "") {
   return cookie
     .split(";")
@@ -144,6 +150,24 @@ export class Sessions {
       }));
   }
 
+  /** Open sessions by user. */
+  counts() {
+    const time = now();
+    const users = new Map<string, number>();
+    for (const { user, expires } of this.entries)
+      if (expires > time) users.set(user, (users.get(user) ?? 0) + 1);
+    return users;
+  }
+
+  /** The owner can end one session or every session of this account. */
+  end(user: string, id?: string) {
+    return this.update((active) => {
+      if (id === undefined) return active.filter((e) => e.user !== user);
+      const target = findSession(active, user, id);
+      return active.filter((e) => e !== target);
+    });
+  }
+
   async revokeFor(user: string, cookie: string | undefined, id: string | null) {
     const current = digest(tokenFrom(cookie) ?? "");
     await this.update((active) => {
@@ -151,9 +175,7 @@ export class Sessions {
       if (!active.some((e) => e.user === user && e.hash === current))
         throw new DomainError("LOGIN_REQUIRED", "Log in to continue.", 401);
       if (id === null) return active.filter((e) => e.user !== user);
-      const target = active.find((e) => e.user === user && sessionId(e) === id);
-      if (!target)
-        throw new DomainError("NOT_FOUND", "Session not found.", 404);
+      const target = findSession(active, user, id);
       if (target.hash === current)
         throw new DomainError(
           "CURRENT_SESSION",

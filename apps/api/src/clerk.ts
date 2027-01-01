@@ -5,7 +5,11 @@ import { DomainError } from "@stylenome/errors";
 /** Proves who came back from Google or GitHub. Sessions stay our own. */
 export interface Clerk {
   key: string;
-  identify(token: string): Promise<{ email: string; name: string }>;
+  /** `from` is the page that logged in, the web app when left out. */
+  identify(
+    token: string,
+    from?: string,
+  ): Promise<{ email: string; name: string }>;
 }
 
 const userSchema = z.object({
@@ -40,7 +44,7 @@ export function openClerk(
   const keys = createRemoteJWKSet(new URL("/.well-known/jwks.json", issuer));
   return {
     key,
-    async identify(token) {
+    async identify(token, from = origin) {
       const { payload } = await jwtVerify(token, keys, {
         algorithms: ["RS256"],
         issuer,
@@ -49,7 +53,7 @@ export function openClerk(
         throw error instanceof errors.JOSEError ? unfinished() : error;
       });
       // Issued to a page of ours, not to another site that uses the same Clerk.
-      if (payload.azp !== origin) throw unfinished();
+      if (payload.azp !== from) throw unfinished();
       const response = await fetch(
         `https://api.clerk.com/v1/users/${encodeURIComponent(payload.sub!)}`,
         {
