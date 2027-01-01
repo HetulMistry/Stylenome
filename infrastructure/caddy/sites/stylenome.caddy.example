@@ -12,3 +12,11 @@ stylenome.example.com {
 		file_server
 	}
 }
+
+# Optional admin panel. See docs/admin.md.
+admin.stylenome.example.com {
+	encode zstd gzip
+	reverse_proxy stylenome:8082 {
+		lb_try_duration 10s
+	}
+}

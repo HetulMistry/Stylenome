@@ -4,6 +4,7 @@ services:
   api:
     environment:
       STYLENOME_WEB_ORIGIN: https://${STYLENOME_DOMAIN:?Set STYLENOME_DOMAIN}
+      STYLENOME_ADMIN_ORIGIN: https://admin.${STYLENOME_DOMAIN}
   web:
     build:
       args:
