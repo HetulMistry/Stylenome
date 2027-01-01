@@ -37,7 +37,7 @@ nano stylenome.caddy
 docker compose -f ~/caddy/compose.caddy.yml exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again. Browsers that opened the domain keep refusing plain HTTP for it for a year.
+With a domain, log in at the domain. The API then accepts only that address as its origin, so signing in through the tunnel no longer works. To go back, remove `STYLENOME_DOMAIN` and deploy again. Browsers that opened the domain keep refusing plain HTTP for it and its subdomains for a year.
 
 ## Update an older setup
 
@@ -79,6 +79,14 @@ STYLENOME_FRAME_ORIGINS=https://portfolio.example.com
 ```
 
 This covers the landing page, About and the guides on the public domain. Login, sign-up, shared designs and the dashboard still refuse to load in a frame, so a click there cannot be hijacked.
+
+## Security headers
+
+Nginx sends every page with a content security policy, HSTS, `nosniff`, no referrer, and the opener, resource and permissions policies. The web app allows its own scripts by hash in [astro.config.ts](../../apps/web/astro.config.ts), so an injected script does not run. Inline styles stay allowed, because designs are shown in their own colors.
+
+- **Google and GitHub login** loads Clerk's script from `clerk.` in front of your domain, its default address. With another address, change `clerk` in that file.
+- **A new inline script** needs its hash in `inlineScripts` there, or the browser refuses it.
+- **Left out on purpose:** `Cross-Origin-Embedder-Policy` only serves features Stylenome does not use, and `Integrity-Policy` would block its own scripts.
 
 ## Add another project
 
