@@ -1,6 +1,6 @@
 import type { LibraryItem } from "@stylenome/api-client";
 import { useState, type ReactNode } from "react";
-import { usageByDay, usageByTool, usageDays } from "./insights";
+import { usageByDay, usageByTool } from "./insights";
 import { plural } from "./shared";
 
 const short = new Intl.DateTimeFormat("en", {
@@ -8,9 +8,8 @@ const short = new Intl.DateTimeFormat("en", {
   day: "numeric",
   timeZone: "UTC",
 });
-const label = (day: string) => short.format(new Date(day));
+export const dayLabel = (day: string) => short.format(new Date(day));
 
-/** Calls per day. The list doubles as the text version of the chart. */
 export function UsageChart({
   items,
   title,
@@ -18,10 +17,32 @@ export function UsageChart({
   items: LibraryItem[];
   title: ReactNode;
 }) {
+  return (
+    <DayChart
+      title={title}
+      noun="call"
+      days={usageByDay(items).map(({ day, calls }) => ({ day, count: calls }))}
+      empty="No calls yet. They appear here when Claude Code, Cursor or another tool reads a design you shared"
+    />
+  );
+}
+
+/** A count per day. The list doubles as the text version of the chart. */
+export function DayChart({
+  days,
+  noun,
+  title,
+  empty,
+}: {
+  /** UTC days, oldest first. */
+  days: { day: string; count: number }[];
+  noun: string;
+  title: ReactNode;
+  empty: string;
+}) {
   const [pointed, setPointed] = useState<string>();
-  const days = usageByDay(items);
-  const total = days.reduce((sum, { calls }) => sum + calls, 0);
-  const most = Math.max(...days.map(({ calls }) => calls));
+  const total = days.reduce((sum, { count }) => sum + count, 0);
+  const most = Math.max(...days.map(({ count }) => count));
   const shown = days.find(({ day }) => day === pointed);
   return (
     <div className="usage">
@@ -29,14 +50,14 @@ export function UsageChart({
         {title}
         <p>
           {shown
-            ? `${label(shown.day)}: ${plural(shown.calls, "call")}`
-            : `${plural(total, "call")} in ${usageDays} days`}
+            ? `${dayLabel(shown.day)}: ${plural(shown.count, noun)}`
+            : `${plural(total, noun)} in ${days.length} days`}
         </p>
       </div>
       <div className="usage-plot" data-empty={!total}>
         {total > 0 && <span aria-hidden>{most}</span>}
         <ol onPointerLeave={() => setPointed(undefined)}>
-          {days.map(({ day, calls }) => (
+          {days.map(({ day, count }) => (
             <li
               key={day}
               data-pointed={day === pointed}
@@ -44,23 +65,18 @@ export function UsageChart({
             >
               <i
                 aria-hidden
-                style={{ height: total ? `${(100 * calls) / most}%` : 0 }}
+                style={{ height: total ? `${(100 * count) / most}%` : 0 }}
               />
               <span className="sr-only">
-                {label(day)}: {plural(calls, "call")}
+                {dayLabel(day)}: {plural(count, noun)}
               </span>
             </li>
           ))}
         </ol>
-        {!total && (
-          <p>
-            No calls yet. They appear here when Claude Code, Cursor or another
-            tool reads a design you shared
-          </p>
-        )}
+        {!total && <p>{empty}</p>}
       </div>
       <div className="usage-axis" aria-hidden>
-        <span>{label(days[0]!.day)}</span>
+        <span>{dayLabel(days[0]!.day)}</span>
         <span>Today</span>
       </div>
     </div>

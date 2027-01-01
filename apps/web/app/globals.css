@@ -6358,3 +6358,28 @@ ul.pairs li {
     content: none;
   }
 }
+
+.site-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.site-notice[data-warning] {
+  border-color: var(--color-danger);
+}
+.site-notice > :first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.site-notice small {
+  color: var(--color-muted);
+}

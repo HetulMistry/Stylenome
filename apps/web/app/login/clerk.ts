@@ -1,5 +1,3 @@
-import { api } from "../../lib/api";
-
 export const providers = { google: "Google", github: "GitHub" } as const;
 export type Provider = keyof typeof providers;
 
@@ -57,7 +55,10 @@ export async function leaveFor(provider: Provider, key: string, page: string) {
 }
 
 /** Trades Clerk's session for one of our own, which is the only one used. */
-export async function comeBack(key: string, signup: boolean) {
+export async function comeBack(
+  key: string,
+  trade: (token: string) => Promise<unknown>,
+) {
   const clerk = await openClerk(key);
   if (!clerk.session) {
     const { signIn, signUp } = clerk.client;
@@ -72,7 +73,7 @@ export async function comeBack(key: string, signup: boolean) {
   const token = await clerk.session?.getToken();
   if (!token) throw new Error("Clerk returned no session.");
   try {
-    await api.loginByClerk(token, signup);
+    await trade(token);
   } finally {
     await clerk.session?.end().catch(() => {});
   }
