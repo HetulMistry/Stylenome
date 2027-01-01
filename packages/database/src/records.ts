@@ -9,10 +9,7 @@ import {
   sessions,
 } from "./schema.js";
 
-export type AccountRow = Omit<
-  typeof accounts.$inferInsert,
-  "installation" | "createdAt"
->;
+export type AccountRow = Omit<typeof accounts.$inferInsert, "installation">;
 type SessionRow = { hash: string; user: string; expires: number };
 export type DesignItem = { id: string; userId: string };
 export interface Imported {
@@ -65,22 +62,33 @@ export class Records {
   }
 
   accounts() {
-    const { id, email, name, salt, hash, onboarding } = accounts;
     return this.orm
-      .select({ id, email, name, salt, hash, onboarding })
+      .select()
       .from(accounts)
       .where(eq(accounts.installation, this.installation))
       .orderBy(asc(accounts.createdAt));
   }
 
   async saveAccount(account: AccountRow) {
-    const { salt, hash, onboarding = false } = account;
+    const { salt, hash, onboarding = false, blocked = false } = account;
+    const { banReason = null, bannedUntil = null } = account;
+    const { warnings = [], note = null, lastLoginAt = null } = account;
     await this.orm
       .insert(accounts)
       .values({ ...account, installation: this.installation })
       .onConflictDoUpdate({
         target: accounts.id,
-        set: { salt, hash, onboarding },
+        set: {
+          salt,
+          hash,
+          onboarding,
+          blocked,
+          banReason,
+          bannedUntil,
+          warnings,
+          note,
+          lastLoginAt,
+        },
       });
   }
 
@@ -91,6 +99,21 @@ export class Records {
       .where(
         and(eq(accounts.id, id), eq(accounts.installation, this.installation)),
       );
+  }
+
+  async site() {
+    const [found] = await this.orm
+      .select({ site: installations.site })
+      .from(installations)
+      .where(eq(installations.name, this.installation));
+    return found?.site;
+  }
+
+  async saveSite(site: object) {
+    await this.orm
+      .update(installations)
+      .set({ site })
+      .where(eq(installations.name, this.installation));
   }
 
   private users() {
