@@ -69,7 +69,7 @@ function Login({ clerk, mail }: { clerk: string; mail: boolean }) {
   return (
     <div className="auth admin-login">
       <h1>Admin</h1>
-      <p className="auth-intro">Only the owner of this site can log in here.</p>
+      <p className="auth-intro">Only admins of this site can log in here.</p>
       <div className="auth-providers">
         {names.map((provider) => (
           <Button
@@ -111,7 +111,7 @@ function Login({ clerk, mail }: { clerk: string; mail: boolean }) {
           </Button>
           <p role="status">
             {send.isSuccess &&
-              "If this is the owner’s address, a link is on the way. It works once, for an hour."}
+              "If this is an admin’s address, a link is on the way. It works once, for an hour."}
           </p>
         </form>
       )}

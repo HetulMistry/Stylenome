@@ -47,6 +47,16 @@ const panel = (users: object[]) => ({
     },
   ],
   mashups: [] as object[],
+  sessions: [
+    ["a", "second@example.com", false],
+    ["b", "owner@example.com", true],
+  ].map(([id, email, current]) => ({
+    id,
+    email,
+    current,
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 8 * 3600_000).toISOString(),
+  })),
   site: {
     signUpsPaused: false,
     scansPaused: false,
@@ -347,6 +357,29 @@ test("pages, sorts and filters accounts and reviews recent actions", async ({
   await page.getByLabel("Account changes only").check();
   await expect(page.getByText("Admin logged in")).toHaveCount(0);
   await expect(page.getByText("Deleted account")).toBeVisible();
+});
+
+test("an admin ends another session of the panel, but not their own", async ({
+  page,
+}) => {
+  const data = panel(users);
+  await page.route("**/api/v1/admin", (route) =>
+    route.fulfill({ json: { clerk, panel: data } }),
+  );
+  await page.route("**/api/v1/admin/sessions/a/revoke", (route) => {
+    data.sessions.shift();
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto("/admin?tab=site");
+  await expect(page.getByText("This session")).toBeVisible();
+  const end = page.getByRole("button", { name: /^End session of/ });
+  await expect(end).toHaveCount(1);
+  await end.click();
+  await expect(page.getByText("Admin session ended.")).toBeVisible();
+  await expect(end).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "End all other sessions" }),
+  ).toBeDisabled();
 });
 
 test("keeps the last data during refresh errors and hides it on session expiry", async ({

@@ -39,6 +39,7 @@ const panel = (more: Partial<AdminPanel>): AdminPanel => ({
   users: [],
   scans: [],
   mashups: [],
+  sessions: [],
   site: {
     signUpsPaused: false,
     scansPaused: false,

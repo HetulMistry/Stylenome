@@ -1,10 +1,11 @@
 import type { AdminPanel } from "@stylenome/api-client";
 import { useState } from "react";
+import { date } from "../dashboard/shared";
 import { Button } from "../ui/button";
 import { api } from "./api";
 import { useAction } from "./dialog";
 
-export function Site({ panel: { site } }: { panel: AdminPanel }) {
+export function Site({ panel: { site, sessions } }: { panel: AdminPanel }) {
   const { act, pending, outcome } = useAction();
   const [announcement, setAnnouncement] = useState(site.announcement);
   const [address, setAddress] = useState("");
@@ -143,6 +144,54 @@ export function Site({ panel: { site } }: { panel: AdminPanel }) {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="panel">
+        <h2>Admin sessions</h2>
+        <p>Every open login to this panel. Each ends after eight hours.</p>
+        <ul>
+          {sessions.map(({ id, email, current, createdAt, expiresAt }) => (
+            <li key={id}>
+              <p>
+                {email}
+                <br />
+                <small>
+                  Started {date.format(new Date(createdAt))} · Expires{" "}
+                  {date.format(new Date(expiresAt))}
+                </small>
+              </p>
+              {current ? (
+                <strong>This session</strong>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`End session of ${email}`}
+                  disabled={pending}
+                  onClick={() =>
+                    act(() => api.adminEndSession(id), "Admin session ended.")
+                  }
+                >
+                  End session
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending || sessions.length < 2}
+            onClick={() =>
+              act(
+                () => api.adminEndOthers(),
+                "Every other admin session ended.",
+              )
+            }
+          >
+            End all other sessions
+          </Button>
+        </div>
       </section>
       {outcome}
     </div>

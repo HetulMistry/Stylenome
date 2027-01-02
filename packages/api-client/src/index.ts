@@ -336,6 +336,9 @@ export function createApiClient(
       call(`/auth/warnings/${id}/confirm`, { method: "POST" }),
     adminDelete: (id: string, email: string) =>
       post(`/admin/users/${id}/delete`, { email }),
+    adminEndSession: (id: string) =>
+      call(`/admin/sessions/${id}/revoke`, { method: "POST" }),
+    adminEndOthers: () => call("/admin/sessions/logout", { method: "POST" }),
     adminLogout: () => call("/admin/logout", { method: "POST" }),
     sessions: () => call<ActiveSession[]>("/auth/sessions"),
     revokeSession: (id: string) =>

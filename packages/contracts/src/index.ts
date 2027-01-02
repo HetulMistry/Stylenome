@@ -169,6 +169,9 @@ export interface ActiveSession {
   createdAt: string;
   expiresAt: string;
 }
+export interface AdminSession extends ActiveSession {
+  email: string;
+}
 export interface AdminUser {
   id: string;
   email: string;
@@ -182,7 +185,7 @@ export interface AdminUser {
   ban: { reason: string | null; until: string | null } | null;
   /** Newest first. */
   warnings: Warning[];
-  /** Only the owner sees it. */
+  /** Only admins see it. */
   note: string;
 }
 export const adminEventSchema = z.object({
@@ -200,7 +203,10 @@ export const adminEventSchema = z.object({
     ...adminAction.shape.action.options,
     ...adminDesignAction.shape.action.options,
   ]),
+  /** Null with "revoke" and "logout" means sessions of the panel itself. */
   userId: z.string().nullable(),
+  /** The admin who did it. Absent from events of older versions. */
+  by: z.string().optional(),
 });
 export type AdminEvent = z.infer<typeof adminEventSchema>;
 export interface AdminScan {
@@ -221,6 +227,8 @@ export interface AdminScan {
 }
 export interface AdminPanel {
   users: AdminUser[];
+  /** Open logins to this panel, newest first. */
+  sessions: AdminSession[];
   site: SiteSettings;
   /** Successful actions, newest first. */
   activity: AdminEvent[];
@@ -252,7 +260,7 @@ export interface AdminState {
   clerk: string;
   /** The server can email a login link. */
   mail: boolean;
-  /** Null until the owner logs in. */
+  /** Null until an admin logs in. */
   panel: AdminPanel | null;
 }
 export interface SessionState {

@@ -14,6 +14,7 @@ import { siteFixture } from "../site-fixture.js";
 const site = "https://stylenome.test";
 const origin = "https://admin.stylenome.test";
 const owner = "owner@example.com";
+const second = "second@example.com";
 /** Tokens name the person here. The checks on real ones are in clerk.test.ts. */
 const clerk: Clerk = {
   key: "pk_test_key",
@@ -27,7 +28,7 @@ let library: Library;
 let slow = false;
 let sent: string[][];
 
-async function open(email?: string) {
+async function open(emails: string[] | undefined = [owner, second]) {
   account = await LocalAccounts.open(root, { secure: true, clerk });
   library = await Library.open({
     root: join(root, "library"),
@@ -52,7 +53,7 @@ async function open(email?: string) {
     enqueue: async () => null,
     origin: site,
     auth: { account },
-    admin: openAdmin(email, origin, clerk, root, async (...mail) => {
+    admin: openAdmin(emails, origin, clerk, root, async (...mail) => {
       sent.push(mail as string[]);
     }),
   });
@@ -73,7 +74,7 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "stylenome-admin-"));
   sent = [];
   slow = false;
-  await open(owner);
+  await open();
 });
 afterEach(async () => {
   vi.useRealTimers();
@@ -106,7 +107,7 @@ it("shows the owner every account, without any secret", async () => {
   ]);
   // The date survives a restart.
   await app.close();
-  await open(owner);
+  await open();
   expect(account.directory()[0]!.createdAt).toBe(
     list.json().panel.users[0].createdAt,
   );
@@ -205,8 +206,8 @@ it("shows and ends single sessions only for the owner and the specified account"
     expect.objectContaining({ id, sessions: 1 }),
   );
   expect(panel.activity).toEqual([
-    { action: "revoke", userId: id, at: expect.any(String) },
-    { action: "login", userId: null, at: expect.any(String) },
+    { action: "revoke", userId: id, by: owner, at: expect.any(String) },
+    { action: "login", userId: null, by: owner, at: expect.any(String) },
   ]);
 });
 
@@ -227,7 +228,7 @@ it("keeps recent successful owner actions, also after a restart", async () => {
   ]);
   expect(JSON.stringify(activity)).not.toContain("one@example.com");
   await app.close();
-  await open(owner);
+  await open();
   expect((await read({ cookie })).json().panel).toBeNull();
   expect(
     (await read({ cookie: cookieOf(await login(owner)) })).json().panel
@@ -268,7 +269,7 @@ it("bans a user out of every login until unbanned", async () => {
     }),
   );
   await app.close();
-  await open(owner);
+  await open();
   await expect(byPassword()).rejects.toMatchObject(banned);
   const again = cookieOf(await login(owner));
   expect((await act(`${id}/unban`, again)).statusCode).toBe(200);
@@ -414,7 +415,7 @@ it("pauses sign-ups and scans, blocks websites and announces", async () => {
     blockedSites: ["https://www.Shop.example/page"],
   });
   await app.close();
-  await open(owner);
+  await open();
   expect(await account.state(session)).toMatchObject({
     announcement: "Maintenance tonight",
     full: true,
@@ -510,9 +511,44 @@ it("does not exist without an address and needs Clerk with one", async () => {
   await open(loadConfig({ STYLENOME_ADMIN_EMAIL: "" }).STYLENOME_ADMIN_EMAIL);
   expect((await read()).statusCode).toBe(404);
   expect((await login(owner)).statusCode).toBe(404);
-  expect(() => openAdmin(owner, origin, undefined, root)).toThrow("Clerk");
+  expect(() => openAdmin([owner], origin, undefined, root)).toThrow("Clerk");
   expect(
-    loadConfig({ STYLENOME_ADMIN_EMAIL: "Owner@Example.com" })
-      .STYLENOME_ADMIN_EMAIL,
-  ).toBe(owner);
+    loadConfig({
+      STYLENOME_ADMIN_EMAIL: "Owner@Example.com, second@example.com",
+    }).STYLENOME_ADMIN_EMAIL,
+  ).toEqual([owner, second]);
+});
+
+it("lets each admin see and end the sessions of the panel", async () => {
+  const mine = cookieOf(await login(owner));
+  const theirs = cookieOf(await login(second));
+  const panel = async (cookie: string) => (await read({ cookie })).json().panel;
+  const { sessions } = await panel(mine);
+  expect(sessions).toMatchObject([
+    { email: second, current: false },
+    { email: owner, current: true },
+  ]);
+  const [other, own] = sessions;
+  const end = async (path: string, cookie?: string) =>
+    (await post(`sessions/${path}`, cookie)).statusCode;
+  expect(await end(`${other.id}/revoke`)).toBe(401);
+  expect(await end("logout")).toBe(401);
+  expect(await end(`${own.id}/revoke`, mine)).toBe(409);
+  expect(await end(`${other.id}/revoke`, mine)).toBe(200);
+  expect(await end(`${other.id}/revoke`, mine)).toBe(404);
+  expect(await panel(theirs)).toBeNull();
+
+  const again = cookieOf(await login(second));
+  await post("link", undefined, { email: owner });
+  const link = /#link=(.+)$/.exec(sent.at(-1)![2]!)![1];
+  expect(await end("logout", again)).toBe(200);
+  expect(await panel(mine)).toBeNull();
+  expect((await post("login", undefined, { link })).statusCode).toBe(410);
+  const { sessions: left, activity } = await panel(again);
+  expect(left).toHaveLength(1);
+  expect(activity[0]).toMatchObject({
+    action: "logout",
+    userId: null,
+    by: second,
+  });
 });
