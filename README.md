@@ -15,18 +15,12 @@
   </p>
 
   <p>
-    <a href="LICENSE">
-      <img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-161618?style=flat-square" />
-    </a>
-    <img alt="Node.js 24 LTS" src="https://img.shields.io/badge/node-24%20LTS-253fbd?style=flat-square&logo=node.js&logoColor=white" />
-    <img alt="Bun 1.4.5" src="https://img.shields.io/badge/bun-1.4.5-161618?style=flat-square&logo=bun&logoColor=white" />
-    <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-253fbd?style=flat-square&logo=typescript&logoColor=white" />
-    <a href="https://m8ven.ai/mcp/hetulmistry-stylenome-tkg6ek?s=readme">
-      <img alt="M8ven score" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fm8ven.ai%2Fbadge%2Fmcp%2Fhetulmistry-stylenome-tkg6ek&query=substring-before%28substring-after%28%2F%2A%2F%40aria-label%2C%27%3A%20%27%29%2C%27%20%C2%B7%27%29&label=M8ven&color=161618&style=flat-square" />
-    </a>
-    <a href="https://www.skillsdirectory.com/skills/hetulmistry-stylenome">
-      <img alt="Skills Directory security grade" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fwww.skillsdirectory.com%2Fapi%2Fskills%2Fhetulmistry-stylenome%2Fbadge&query=substring-after%28%2F%2A%2F%40aria-label%2C%27Grade%20%27%29&label=Skills%20Directory&color=253fbd&style=flat-square" />
-    </a>
+    <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-2964ff?style=flat-square&labelColor=2a2e39" /></a>
+    <img alt="Node.js 24 LTS" src="https://img.shields.io/badge/node-24%20LTS-913aff?style=flat-square&logo=node.js&logoColor=white&labelColor=2a2e39" />
+    <img alt="Bun 1.4.5" src="https://img.shields.io/badge/bun-1.4.5-d833cf?style=flat-square&logo=bun&logoColor=white&labelColor=2a2e39" />
+    <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-e5325b?style=flat-square&logo=typescript&logoColor=white&labelColor=2a2e39" />
+    <a href="https://m8ven.ai/mcp/hetulmistry-stylenome-tkg6ek?s=readme"><img alt="M8ven score" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fm8ven.ai%2Fbadge%2Fmcp%2Fhetulmistry-stylenome-tkg6ek&query=substring-before%28substring-after%28%2F%2A%2F%40aria-label%2C%27%3A%20%27%29%2C%27%20%C2%B7%27%29&label=M8ven&color=ff6034&style=flat-square&labelColor=2a2e39" /></a>
+    <a href="https://www.skillsdirectory.com/skills/hetulmistry-stylenome"><img alt="Skills Directory security grade" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fwww.skillsdirectory.com%2Fapi%2Fskills%2Fhetulmistry-stylenome%2Fbadge&query=substring-after%28%2F%2A%2F%40aria-label%2C%27Grade%20%27%29&label=Skills%20Directory&color=ffad28&style=flat-square&labelColor=2a2e39" /></a>
   </p>
 
   <p>
