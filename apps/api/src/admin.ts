@@ -13,6 +13,7 @@ import {
   banInput,
   emailInput,
   noteInput,
+  sessionParams,
   siteInput,
   version,
   warningInput,
@@ -20,6 +21,7 @@ import {
 import type {
   AdminEvent,
   AdminPanel,
+  AdminSession,
   AdminState,
   SiteSettings,
 } from "@stylenome/contracts";
@@ -37,8 +39,8 @@ const linkLifetime = 60 * 60_000;
 const cookieName = "stylenome_admin";
 
 export interface Admin {
-  /** The one address that gets in, in lower case. */
-  email: string;
+  /** The addresses that get in, in lower case. All may do the same. */
+  emails: string[];
   origin: string;
   clerk: Clerk;
   /** A folder on the disk to watch. */
@@ -48,42 +50,47 @@ export interface Admin {
 
 /** Off without an address. */
 export function openAdmin(
-  email: string | undefined,
+  emails: string[] | undefined,
   origin: string,
   clerk: Clerk | undefined,
   disk: string,
   mail?: SendMail,
 ): Admin | undefined {
-  if (!email) return;
+  if (!emails?.length) return;
   if (!clerk)
     throw new Error("STYLENOME_ADMIN_EMAIL needs the two Clerk keys.");
-  return { email, origin, clerk, disk, mail };
+  return { emails, origin, clerk, disk, mail };
 }
 
 /** Apart from user sessions: no account login opens it. */
 export function adminRoutes(
-  { email, origin, clerk, disk, mail }: Admin,
+  { emails, origin, clerk, disk, mail }: Admin,
   account: LocalAccounts,
   library?: Library,
 ): FastifyPluginAsync {
-  /** Expiry by token hash. Kept in memory, so a restart logs out. */
-  const sessions = new Map<string, number>();
+  /** By token hash. Kept in memory, so a restart logs out. */
+  const sessions = new Map<string, { email: string; until: number }>();
+  /** Kept for the log, also when the session ends during the action. */
+  const actors = new WeakMap<FastifyRequest, string>();
+  // A public identifier that does not give away the token hash.
+  const sessionId = (hash: string) => digest("session:" + hash);
   async function record(
     request: FastifyRequest,
     action: AdminEvent["action"],
     userId: string | null = null,
+    by = actors.get(request),
   ) {
-    request.log.info({ user: userId, action }, "Admin action");
+    request.log.info({ user: userId, action, by }, "Admin action");
     // The action is done by now, so a log that cannot be saved must not fail it.
     await account.site
-      .record({ action, userId, at: new Date().toISOString() })
+      .record({ action, userId, by, at: new Date().toISOString() })
       .catch((err: unknown) =>
         request.log.error({ err }, "Admin action not saved"),
       );
   }
   /** A newer link leaves the others valid, or strangers could cancel them. */
-  const links = new Map<string, number>();
-  const emails = new MemoryAttempts(3, linkLifetime);
+  const links = new Map<string, { email: string; until: number }>();
+  const linksSent = new MemoryAttempts(3, linkLifetime);
   const secure = origin.startsWith("https:") ? "; Secure" : "";
   const cookie = (value: string, maxAge: number) =>
     `${cookieName}=${value}; Path=/api/v1/admin; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
@@ -94,13 +101,30 @@ export function adminRoutes(
       )?.[1] ?? "",
     );
 
-  const loggedIn = ({ headers }: FastifyRequest) =>
-    (sessions.get(hashFrom(headers.cookie)) ?? 0) > Date.now();
+  const loggedIn = (request: FastifyRequest) => {
+    const session = sessions.get(hashFrom(request.headers.cookie));
+    if (!session || session.until <= Date.now()) return false;
+    actors.set(request, session.email);
+    return true;
+  };
+  const openSessions = ({ headers }: FastifyRequest): AdminSession[] => {
+    const current = hashFrom(headers.cookie);
+    return [...sessions]
+      .filter(([, { until }]) => until > Date.now())
+      .reverse()
+      .map(([hash, { email, until }]) => ({
+        id: sessionId(hash),
+        email,
+        current: hash === current,
+        createdAt: new Date(until - lifetime * 1000).toISOString(),
+        expiresAt: new Date(until).toISOString(),
+      }));
+  };
   const requireOwner = async (request: FastifyRequest) => {
     if (!loggedIn(request))
       throw new DomainError("ADMIN_LOGIN_REQUIRED", "Log in again.", 401);
   };
-  async function panel(): Promise<AdminPanel> {
+  async function panel(request: FastifyRequest): Promise<AdminPanel> {
     const { bavail, blocks, bsize } = await statfs(disk);
     const { limits } = account;
     const {
@@ -117,6 +141,7 @@ export function adminRoutes(
       users: account
         .directory()
         .map((user) => ({ ...user, designs: counts?.get(user.id) ?? 0 })),
+      sessions: openSessions(request),
       scans,
       mashups,
       calls,
@@ -161,8 +186,40 @@ export function adminRoutes(
       async (request): Promise<AdminState> => ({
         clerk: clerk.key,
         mail: !!mail,
-        panel: loggedIn(request) ? await panel() : null,
+        panel: loggedIn(request) ? await panel(request) : null,
       }),
+    );
+    app.post(
+      "/admin/sessions/:id/revoke",
+      { onRequest: requireOwner, schema: { hide: true } },
+      async (request) => {
+        const { id } = sessionParams.parse(request.params);
+        const hash = [...sessions.keys()].find((key) => sessionId(key) === id);
+        if (!hash)
+          throw new DomainError("NOT_FOUND", "Session not found.", 404);
+        if (hash === hashFrom(request.headers.cookie))
+          throw new DomainError(
+            "CURRENT_SESSION",
+            "Use logout for this session.",
+            409,
+          );
+        sessions.delete(hash);
+        await record(request, "revoke");
+        return { ok: true };
+      },
+    );
+    app.post(
+      "/admin/sessions/logout",
+      { onRequest: requireOwner, schema: { hide: true } },
+      async (request) => {
+        const current = hashFrom(request.headers.cookie);
+        for (const hash of sessions.keys())
+          if (hash !== current) sessions.delete(hash);
+        // A link that is still in an inbox would open the panel again.
+        links.clear();
+        await record(request, "logout");
+        return { ok: true };
+      },
     );
     app.get(
       "/admin/users/:id/sessions",
@@ -294,31 +351,37 @@ export function adminRoutes(
       },
       async (request, reply) => {
         const input = adminInput.parse(request.body);
+        let email: string;
         if ("link" in input) {
           const hash = digest(input.link);
-          const until = links.get(hash) ?? 0;
+          const link = links.get(hash);
           links.delete(hash);
-          if (until <= Date.now())
+          if (!link || link.until <= Date.now())
             throw new DomainError(
               "LINK_EXPIRED",
               "This link has expired or was already used. Request a new one.",
               410,
             );
-        } else if (
-          (await clerk.identify(input.token, origin)).email !== email
-        ) {
-          request.log.warn("Admin login refused");
-          throw new DomainError(
-            "NOT_ADMIN",
-            "This address cannot open the admin panel.",
-            403,
-          );
+          email = link.email;
+        } else {
+          ({ email } = await clerk.identify(input.token, origin));
+          if (!emails.includes(email)) {
+            request.log.warn("Admin login refused");
+            throw new DomainError(
+              "NOT_ADMIN",
+              "This address cannot open the admin panel.",
+              403,
+            );
+          }
         }
-        for (const [hash, until] of sessions)
+        for (const [hash, { until }] of sessions)
           if (until <= Date.now()) sessions.delete(hash);
         const value = randomBytes(32).toString("base64url");
-        sessions.set(digest(value), Date.now() + lifetime * 1000);
-        await record(request, "login");
+        sessions.set(digest(value), {
+          email,
+          until: Date.now() + lifetime * 1000,
+        });
+        await record(request, "login", null, email);
         return reply
           .header("set-cookie", cookie(value, lifetime))
           .send({ ok: true });
@@ -335,12 +398,18 @@ export function adminRoutes(
           },
         },
         async (request, reply) => {
-          const asked = emailInput.parse(request.body).email;
-          if (asked === email && (await emails.reserve(email, true))) {
-            for (const [hash, until] of links)
+          const { email } = emailInput.parse(request.body);
+          if (
+            emails.includes(email) &&
+            (await linksSent.reserve(email, true))
+          ) {
+            for (const [hash, { until }] of links)
               if (until <= Date.now()) links.delete(hash);
             const link = randomBytes(32).toString("base64url");
-            links.set(digest(link), Date.now() + linkLifetime);
+            links.set(digest(link), {
+              email,
+              until: Date.now() + linkLifetime,
+            });
             // Not awaited, so the answer is the same for every address. Mail
             // logs its failures, and the fragment stays out of server logs.
             mail(email, "admin-login", `/admin#link=${link}`).catch(() => {});
