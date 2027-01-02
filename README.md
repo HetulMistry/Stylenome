@@ -24,6 +24,9 @@
     <a href="https://m8ven.ai/mcp/hetulmistry-stylenome-tkg6ek?s=readme">
       <img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/hetulmistry-stylenome-tkg6ek?v=690e6cd43451d236aacd712a4bfe23d1" />
     </a>
+    <a href="https://www.skillsdirectory.com/skills/hetulmistry-stylenome">
+      <img alt="Security: A — Skills Directory" src="https://www.skillsdirectory.com/api/skills/hetulmistry-stylenome/badge" />
+    </a>
   </p>
 
   <p>
