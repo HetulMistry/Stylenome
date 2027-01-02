@@ -22,10 +22,10 @@
     <img alt="Bun 1.4.5" src="https://img.shields.io/badge/bun-1.4.5-161618?style=flat-square&logo=bun&logoColor=white" />
     <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-253fbd?style=flat-square&logo=typescript&logoColor=white" />
     <a href="https://m8ven.ai/mcp/hetulmistry-stylenome-tkg6ek?s=readme">
-      <img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/hetulmistry-stylenome-tkg6ek?v=690e6cd43451d236aacd712a4bfe23d1" />
+      <img alt="M8ven score" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fm8ven.ai%2Fbadge%2Fmcp%2Fhetulmistry-stylenome-tkg6ek&query=substring-before%28substring-after%28%2F%2A%2F%40aria-label%2C%27%3A%20%27%29%2C%27%20%C2%B7%27%29&label=M8ven&color=161618&style=flat-square" />
     </a>
     <a href="https://www.skillsdirectory.com/skills/hetulmistry-stylenome">
-      <img alt="Security: A — Skills Directory" src="https://www.skillsdirectory.com/api/skills/hetulmistry-stylenome/badge" />
+      <img alt="Skills Directory security grade" src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fwww.skillsdirectory.com%2Fapi%2Fskills%2Fhetulmistry-stylenome%2Fbadge&query=substring-after%28%2F%2A%2F%40aria-label%2C%27Grade%20%27%29&label=Skills%20Directory&color=253fbd&style=flat-square" />
     </a>
   </p>
 
