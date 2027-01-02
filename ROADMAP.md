@@ -12,6 +12,7 @@
 10. Choose and verify a local model. The Ollama provider is built and tested against a stand-in server. No model is bundled, downloaded or recommended yet, and quality with a real local model is unmeasured.
 11. Governed overrides and alerts for scheduled scans. Daily, weekly and monthly scans, up to ten kept results, token drift and screenshot comparison exist.
 12. Add optional GitHub Sponsors links to the public header and footer once the project can accept sponsorships.
+13. Roles for the admin panel, with access by role that the API enforces on every route. Today every named admin has full control.
 
 ## Private beta operations
 

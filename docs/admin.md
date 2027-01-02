@@ -1,14 +1,14 @@
 # Admin panel
 
-Runs a server with other people on it. It is off until you name the one address that may open it.
+Runs a server with other people on it. It is off until you name the addresses that may open it. Everyone you name has full control.
 
 | Tab      | What it does                                                                                                                                                                                                                               |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Overview | Charts for the last 7, 30 or 90 days beside the days before: scans by outcome, growth, busy hours, common problems, most scanned websites, most active users and calls by coding tools. Below them, how close the server is to its limits. |
 | Users    | Everyone with an account. The last login stays after the sessions end. **Manage** shows what a user did, warns or bans them, keeps a private note, ends their sessions, or deletes them with all they saved.                               |
 | Designs  | Every scan and mashup with its user, status, problem and tool calls. **Manage** opens a shared design, stops its link, a running scan or its repeats, blocks the website, or deletes the design.                                           |
-| Site     | Pauses sign-ups or scans, shows an announcement to every user, and lists the websites that nobody may scan.                                                                                                                                |
-| Activity | The last 500 things done in the panel, with every login, ban and deletion.                                                                                                                                                                 |
+| Site     | Pauses sign-ups or scans, shows an announcement to every user, and lists the websites that nobody may scan, and ends open admin sessions.                                                                                                  |
+| Activity | The last 500 things done in the panel, with every login, ban and deletion, and which admin did them.                                                                                                                                       |
 
 Most of a chart is a link. A day, an outcome, a website or a problem opens the scans behind it.
 
@@ -27,7 +27,7 @@ Designs that are not shared show the website's name only, not the page or anythi
 ## Set it up
 
 1. Set up [Google and GitHub login](social-login.md). With [email](email.md) on, the panel can also send you a login link.
-2. Add the address to `.env` and restart the API. It must be the verified main address of your Google or GitHub account.
+2. Add the address to `.env` and restart the API. Separate several with commas. Each must be the verified main address of a Google or GitHub account.
 
 ```sh
 STYLENOME_ADMIN_EMAIL=
@@ -42,11 +42,11 @@ A private server without a domain has no panel.
 
 ## What protects it
 
-- The API checks the token from Clerk, and that it was issued to the panel's own address. Then it asks Clerk for the verified main email address and compares it with yours.
-- A login link goes only to your address, works once and expires after an hour. At most three are sent an hour, and the page never says whether an address was right.
+- The API checks the token from Clerk, and that it was issued to the panel's own address. Then it asks Clerk for the verified main email address and compares it with the ones you named.
+- A login link goes only to an address you named, works once and expires after an hour. At most three are sent to it an hour, and the page never says whether an address was right.
 - Notes stay in the panel. No answer to a user contains them.
-- A login lasts eight hours and ends when the API restarts. It is separate from user accounts, so a password or a login link for the same address on the public site does not open the panel.
+- A login lasts eight hours and ends when the API restarts. Any admin can end the others under **Site**. Ending all of them also cancels login links that were not used yet. To remove an admin, delete the address from `.env` and restart the API. It is separate from user accounts, so a password or a login link for the same address on the public site does not open the panel.
 - Requests from any other origin are refused, including the public site.
 - Nginx serves only this page, its files and its API routes on the panel's host, and refuses them on every other host. No site can show it in a frame.
 
-Whoever controls that Google or GitHub account, your inbox, or your Clerk or Resend account can open the panel. Turn on two-factor login for all of them.
+Whoever controls one of those Google or GitHub accounts or inboxes, or your Clerk or Resend account can open the panel. Turn on two-factor login for all of them.
