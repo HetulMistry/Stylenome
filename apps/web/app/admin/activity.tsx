@@ -20,12 +20,20 @@ const actions: Record<AdminEvent["action"], string> = {
   delete: "Deleted user",
 };
 
+/** What the same actions mean for logins to the panel itself. */
+const panelActions: typeof actions = {
+  ...actions,
+  logout: "Ended other admin sessions",
+  revoke: "Ended an admin session",
+};
+
 export function Activity({ panel }: { panel: AdminPanel }) {
   const emails = new Map(panel.users.map(({ id, email }) => [id, email]));
-  const items = panel.activity.map(({ action, userId, at }, index) => ({
+  const items = panel.activity.map(({ action, userId, by, at }, index) => ({
     key: String(index),
-    action: actions[action],
+    action: (userId ? actions : panelActions)[action],
     userId,
+    by,
     email: userId && emails.get(userId),
     at,
   }));
@@ -35,11 +43,11 @@ export function Activity({ panel }: { panel: AdminPanel }) {
       <FilteredTable
         noun="action"
         hint="Search action, email or user ID"
-        head={["Action", "Account", "When"]}
+        head={["Action", "Account", "Admin", "When"]}
         items={items}
         empty="No admin actions yet."
-        search={({ action, email, userId }) =>
-          `${action} ${email ?? ""} ${userId ?? ""}`
+        search={({ action, email, userId, by }) =>
+          `${action} ${email ?? ""} ${userId ?? ""} ${by ?? ""}`
         }
         groups={{ account: "Account changes", admin: "Admin access" }}
         group={({ userId }) => (userId ? "account" : "admin")}
@@ -50,7 +58,7 @@ export function Activity({ panel }: { panel: AdminPanel }) {
             compare: (a, b) => a.at.localeCompare(b.at),
           },
         ]}
-        row={({ key, action, userId, email, at }) => ({
+        row={({ key, action, userId, email, by, at }) => ({
           key,
           name: action,
           cells: [
@@ -65,8 +73,9 @@ export function Activity({ panel }: { panel: AdminPanel }) {
                 </>
               )
             ) : (
-              "Owner"
+              "Admin panel"
             ),
+            by ?? "Owner",
             <time dateTime={at}>{date.format(new Date(at))}</time>,
           ],
         })}
