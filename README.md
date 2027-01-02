@@ -21,6 +21,9 @@
     <img alt="Node.js 24 LTS" src="https://img.shields.io/badge/node-24%20LTS-253fbd?style=flat-square&logo=node.js&logoColor=white" />
     <img alt="Bun 1.4.5" src="https://img.shields.io/badge/bun-1.4.5-161618?style=flat-square&logo=bun&logoColor=white" />
     <img alt="TypeScript strict" src="https://img.shields.io/badge/TypeScript-strict-253fbd?style=flat-square&logo=typescript&logoColor=white" />
+    <a href="https://m8ven.ai/mcp/hetulmistry-stylenome-tkg6ek?s=readme">
+      <img alt="M8ven Score" src="https://m8ven.ai/badge/mcp/hetulmistry-stylenome-tkg6ek?v=690e6cd43451d236aacd712a4bfe23d1" />
+    </a>
   </p>
 
   <p>
